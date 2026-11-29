@@ -6222,13 +6222,9 @@ class TDXNExt:
 						ann = existing
 
 				if ann is None:
-					ann = parent.create('annotateCOMP')
+					# never create(): see envoy_layout.new_annotation
+					ann = mod.envoy_layout.new_annotation(parent, name or None)
 					ann.utility = True  # Match TD UI behavior
-					if name:
-						try:
-							ann.name = name
-						except Exception:
-							pass  # annotateCOMPs can't always be renamed
 				else:
 					ann.utility = True
 
@@ -9045,7 +9041,15 @@ class TDXNExt:
 		plan = self._planPasteFromClipboard()
 		if not plan.get('ok'):
 			return plan
+		kids = lambda: target.findChildren(depth=1, includeUtility=True)
+		before = {c.path for c in kids()}
 		res = self._importPlanned(target, plan)
+		# the import lands at the TDXN's saved positions: clear what was there
+		try:
+			mod.envoy_layout.move_clear(
+				target, [c for c in kids() if c.path not in before])
+		except Exception as e:
+			self._log(f'Paste placement skipped: {e}', 'WARNING')
 		verdict = (plan.get('capability') or {}).get('verdict')
 		self._log("Pasted TDXN into %s (mode=%s, source=%s, verdict=%s)"
 				  % (target.name, plan['mode'], plan.get('source'), verdict), 'SUCCESS')
@@ -9064,16 +9068,13 @@ class TDXNExt:
 		focused. But pane.x / pane.y -- the network coordinate at the pane centre -- IS
 		writable, so assigning it reliably re-centres the view on the new COMP regardless of
 		split-pane / toolbar / multi-monitor layout."""
-		kids = [c for c in owner.children if c is not base]
+		# right of everything, annotations included (utility, so not in .children)
 		try:
-			if kids:
-				base.nodeX = max(c.nodeX + c.nodeWidth for c in kids) + 200
-				base.nodeY = sum(c.nodeY for c in kids) / float(len(kids))
-			else:
-				base.nodeX = 0.0
-				base.nodeY = 0.0
-		except Exception:
-			pass
+			layout = mod.envoy_layout
+			base.nodeX, base.nodeY = layout.beside_network(
+				layout.footprints(owner, [base]), base.nodeHeight)
+		except Exception as e:
+			self._log(f'Paste placement skipped: {e}', 'WARNING')
 		try:
 			for c in owner.children:
 				c.selected = (c is base)

@@ -65,6 +65,12 @@ resurrects the annotation with its pre-delete text.
   is `utility=False` -- set `ann.utility = True` immediately to match; a
   non-utility annotation is an ordinary COMP subtree that enumeration
   sweeps will walk into.)
+- **Never `create()` an annotation in a network the user can see** --
+  `create_annotation` instead. TD's `OnCreate` runs inside `create()` and
+  gives the title keyboard focus with its text selected, so the user's next
+  keystroke renames the note. In raw Python, copy TD's master instead:
+  `parent.copy(op.TDAnnotate.op('annotate'), name='my_note')` (it skips
+  `OnCreate` and is otherwise the same op).
 - **`utility=True` hides the op from `op()`, `parent.op()`, AND
   `.children`** -- only `findChildren(includeUtility=True)` sees it, and a
   deep `findChildren` does not even DESCEND into a utility annotate's

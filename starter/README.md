@@ -6,7 +6,7 @@
 
 1. Download [`Embody-starter.toe`](https://github.com/dylanroscover/Embody/raw/main/starter/Embody-starter.toe) into a new, empty folder and rename it to your project's name.
 2. Open it in TouchDesigner 2025.33230 or later.
-3. Embody appears in `/project1` and its setup wizard opens. Save the project to keep it.
+3. Embody appears in `/project1`, with its tracking table and an `embody_note` annotation clear of anything else, and its setup wizard opens. Save the project to keep it.
 
 Copy it out of this repository before opening it. Opened in place, Embody would set itself up inside the Embody source repo.
 

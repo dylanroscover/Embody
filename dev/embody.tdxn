@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 1333
-generator: Embody/6.3.1
+generator: Embody/6.3.8
 td_build: 099.2025.33230
 network_path: /embody
 options:
@@ -28,18 +28,6 @@ color: [0.3, 0.5, 0.9]
 tags:
 - tdxn
 operators:
-- name: ndiout1
-  type: ndioutTOP
-  parameters:
-    fps: =me.time.rate
-    grouptable: ndiout1_grouptable
-  flags:
-  - viewer
-  position: [150, -200]
-  size: [130, 90]
-  color: [0.67, 0.67, 0.67]
-  inputs:
-  - moviefilein1
 - name: unit_tests
   type: baseCOMP
   parameters:
@@ -58,17 +46,6 @@ operators:
   tags:
   - tdxn
   tdn_ref: embody/unit_tests.tdxn
-- name: moviefilein1
-  type: moviefileinTOP
-  parameters:
-    file: =app.samplesFolder+'/Map/Banana.tif'
-    index: =me.time.frame
-    timecodeop: =tdu.Timecode()
-  flags:
-  - viewer
-  position: [-50, -200]
-  size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: execute_src_ctrl
   type: executeDAT
   parameters:
@@ -84,18 +61,6 @@ operators:
   color: [0.9, 0.3, 0.4]
   tags:
   - py
-- name: ndiout1_grouptable
-  type: tableDAT
-  flags:
-  - viewer
-  - -showDocked
-  position: [150, -320]
-  size: [130, 90]
-  color: [0.67, 0.67, 0.67]
-  dock: ndiout1
-  dat_content:
-  - - groups
-  dat_content_format: table
 annotations:
 - name: annotation_execute_src_ctrl
   mode: annotate

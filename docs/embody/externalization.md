@@ -52,7 +52,7 @@ Enable or disable this check with the `Detect Duplicate Paths` parameter.
 
 ## Externalizations Table
 
-Embody maintains an `externalizations` tableDAT outside the Embody component with the following columns:
+Embody maintains an `externalizations` tableDAT outside the Embody component. On a fresh install it sits to the left of Embody, and both sit inside an `embody_note` annotation that says what they are. If that spot would overlap anything already in the network (TouchDesigner's blank project has `perform` there), the group moves to the right of the network. It has the following columns:
 
 | Column | Description |
 |--------|-------------|
