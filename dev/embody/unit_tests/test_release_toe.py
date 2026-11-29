@@ -32,6 +32,9 @@ def _load(name, path):
 admin = _load("release_toe_embody_admin", ADMIN_PY)
 tdxn = _load("release_toe_tdxnext", EMBODY_SRC / "TDXNExt.py")
 embodyext = _load("release_toe_embodyext", EMBODY_SRC / "EmbodyExt.py")
+# the collector names the install note through mod.envoy_layout, as in TD
+admin.mod = type("mod", (), {"envoy_layout": _load(
+    "release_toe_envoy_layout", EMBODY_SRC / "envoy_layout.py")})
 
 # What the collector hands the scrub: derived from the real constants, the
 # same way _release_collect derives it, never copied.
@@ -542,6 +545,40 @@ def test_a_missing_table_leaves_only_the_comp():
         EMBODY]
 
 
+def test_the_install_note_goes_last():
+    note = "/moonshine/lib/embody_note"
+    composed = admin.plan_release_toe(_state(install_note=note), save_path=TOE)
+    assert [e["path"] for e in composed["footprint"]] == [EMBODY, TABLE, note]
+
+
+def test_the_finish_script_destroys_a_utility_annotation():
+    """op() never resolves a utility annotation (measured 2026-11-28), so a
+    plain op(path) lookup would ship the install note."""
+    note_path = "/moonshine/lib/embody_note"
+    gone = []
+
+    class _Note:
+        def destroy(self):
+            gone.append(note_path)
+
+    class _Lib:
+        def findChildren(self, name=None, depth=None, includeUtility=False):
+            if includeUtility and name == "embody_note" and not gone:
+                return [_Note()]
+            return []
+
+    script = admin.release_finish_script(
+        admin.plan_release_footprint(EMBODY, "", install_note=note_path),
+        TOE, quit_after=False)
+    saved = []
+    exec(script, {
+        "op": lambda p: _Lib() if p == "/moonshine/lib" else None,
+        "project": SimpleNamespace(save=saved.append,
+                                   addPrivacy=lambda k: True),
+        "print": lambda *a: None})
+    assert gone == [note_path] and saved == [TOE]
+
+
 def test_an_unlinked_sibling_table_is_destroyed_too():
     """createExternalizationsTable re-adopts a sibling 'externalizations'
     by NAME when the par link is lost; its text is the manifest too."""
@@ -624,7 +661,8 @@ def test_the_finish_script_reaches_nothing_that_step_4_destroyed():
     tree = ast.parse(script)
     called = {n.func.attr for n in ast.walk(tree)
               if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)}
-    assert called <= {"destroy", "addPrivacy", "save", "quit"}
+    assert called <= {"destroy", "addPrivacy", "save", "quit",
+                      "findChildren", "rsplit"}
     for banned in ("ext.", "op.Embody", "mod.", "self."):
         assert banned not in script, banned
 

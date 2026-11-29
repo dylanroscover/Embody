@@ -1,5 +1,13 @@
 # Changelog
 
+## v6.3.9
+
+Embody installs and pastes land clear of your network, and new notes leave your keyboard alone.
+
+- **A tidy install.** A fresh install puts the `externalizations` table beside Embody inside an `embody_note` annotation that says what both are, and moves the group right of the network when its spot is taken (it covered `/perform` in a blank project). Export Release Toe removes the note.
+- **Pastes never overlap.** A network pasted from embody.tools lands right of everything already there, annotations included; pasted into an existing COMP, it moves clear as one block.
+- **Notes no longer steal a keystroke.** An annotation made by Envoy, a TDXN import, the install or Embot gave its title keyboard focus, so the next key you pressed renamed it. +21 tests.
+
 ## v6.3.8
 
 `get_parameter` reads every parameter mode, and the setup wizard's Unlink always unlinks.

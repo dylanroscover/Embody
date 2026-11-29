@@ -1150,7 +1150,8 @@ def plan_release_scrub(ops, *, embody_tags, exclude_tags, storage_keys,
             'colours': sorted(colours)}
 
 
-def plan_release_footprint(embody_path, table_path, extra_tables=()) -> list:
+def plan_release_footprint(embody_path, table_path, extra_tables=(),
+                           install_note='') -> list:
     """What step 4 destroys, in order. PURE.
 
     The Embody COMP FIRST, its tracking table second: the table is
@@ -1161,6 +1162,7 @@ def plan_release_footprint(embody_path, table_path, extra_tables=()) -> list:
     extra_tables: sibling 'externalizations' tables the par no longer
     links (createExternalizationsTable re-adopts one by name) -- their
     text is the manifest all the same.
+    install_note: the annotation seat_install draws around the two, last.
     """
     embody_path = str(embody_path or '')
     prefix = embody_path.rstrip('/') + '/'
@@ -1173,6 +1175,8 @@ def plan_release_footprint(embody_path, table_path, extra_tables=()) -> list:
                 or any(e['path'] == path for e in plan)):
             continue
         plan.append({'path': path, 'what': what})
+    if install_note:
+        plan.append({'path': str(install_note), 'what': 'install note'})
     return plan
 
 
@@ -1268,8 +1272,9 @@ def plan_release_toe(state, *, save_path, privacy_key=None,
             tracked_paths=state.get('tracked_paths') or (),
             embody_path=embody_path, table_path=table_path,
             extra_tables=extra_tables),
-        'footprint': plan_release_footprint(embody_path, table_path,
-                                            extra_tables),
+        'footprint': plan_release_footprint(
+            embody_path, table_path, extra_tables,
+            install_note=state.get('install_note', '')),
         'privacy': privacy,
     }
 
@@ -1295,11 +1300,17 @@ def release_finish_script(footprint, save_path, privacy_key='',
         '_path = %r' % (str(save_path),),
         '_key = %r' % (str(privacy_key or ''),),
         '_quit = %r' % (bool(quit_after),),
+        # op() never resolves a utility annotation (the install note)
+        'def _find(_p):',
+        "    _h, _n = _p.rsplit('/', 1)",
+        "    _m = op(_h or '/')",
+        '    _f = _m.findChildren(name=_n, depth=1, includeUtility=True) if _m else []',
+        '    return _f[0] if _f else None',
         'for _p in _targets:',
-        '    _o = op(_p)',
+        '    _o = _find(_p)',
         '    if _o is not None:',
         '        _o.destroy()',
-        '_left = [_p for _p in _targets if op(_p) is not None]',
+        '_left = [_p for _p in _targets if _find(_p) is not None]',
         'if _left:',
         "    print('Embody > ExportReleaseToe ABORTED: still present: %s' % _left)",
         'elif _key and not project.addPrivacy(_key):',
@@ -1378,6 +1389,10 @@ def _release_collect(ext, hook_name=RELEASE_TOE_HOOK, save_path=None) -> dict:
     except Exception:
         pass
 
+    notes = embody.parent().findChildren(
+        name=mod.envoy_layout.INSTALL_NOTE, depth=1, includeUtility=True)
+    install_note = notes[0].path if notes else ''
+
     hook = ext._findReleaseHook(product, hook_name)
     folder = str(project.folder or '')
     dir_exists, path_exists = _release_save_path_state(save_path, folder)
@@ -1391,6 +1406,7 @@ def _release_collect(ext, hook_name=RELEASE_TOE_HOOK, save_path=None) -> dict:
         'tracked_paths': tracked_paths,
         'ops': ops,
         'orphan_tables': orphan_tables,
+        'install_note': install_note,
         'refs': _release_remaining_refs(ext),
         'execute_dats': _release_execute_dats(ext),
         'op_errors': _release_op_errors(ext),

@@ -92,7 +92,7 @@ In order, each step only after the one before it succeeded — a tracked operato
 1. **Inlines** every tracked externalization (below).
 2. **Runs the `pre_release_toe` hook**, then destroys it. Everything after this is planned again against the network the hook left behind, and the readiness gate is re-run.
 3. **Scrubs** Embody's in-network footprint and retires any Embot the AI viz left in the network.
-4. **Destroys** the Embody COMP and the `externalizations` table.
+4. **Destroys** the Embody COMP, the `externalizations` table and the `embody_note` annotation around them.
 5. **Applies privacy**, when a key was given.
 6. **Saves** the release `.toe` and quits.
 

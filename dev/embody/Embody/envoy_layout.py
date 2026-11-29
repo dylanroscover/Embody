@@ -1,9 +1,18 @@
-"""Layout geometry for Envoy: network lint, dock hug, auto-position.
+"""Layout geometry for Embody and Envoy: network lint, dock hug,
+auto-position, where an install or a paste lands, and the one way to make
+an annotation (new_annotation).
 
-Module DAT (mod.envoy_layout) called by EnvoyExt on the MAIN THREAD only.
-No module-level TD access; every function takes ops explicitly. Behavior
-contract is network-layout.md -- the tool layer enforces it here.
+Module DAT (mod.envoy_layout) called by EnvoyExt, EmbodyExt, TDXNExt,
+envoy_ops and envoy_viz on
+the MAIN THREAD only. No module-level TD access; every function takes ops
+explicitly. Behavior contract is network-layout.md -- the tool layer
+enforces it here.
 """
+
+import math
+
+# the annotation that explains an Embody install to whoever opens the network
+INSTALL_NOTE = 'embody_note'
 
 
 def lint_layout(comp):
@@ -156,3 +165,100 @@ def find_non_overlapping_position(parent, new_op):
                 new_op.nodeX = int(test_x)
                 new_op.nodeY = int(test_y)
                 return
+
+
+def footprints(comp, skip=()):
+    """(x, y, w, h) of every direct child of comp except `skip`. Annotations
+    count: they are utility ops, invisible to .children. Embot's parts
+    (envoy_bot_*) never do (network-layout.md)."""
+    skip = {o.path for o in skip}
+    return [(c.nodeX, c.nodeY, c.nodeWidth, c.nodeHeight)
+            for c in comp.findChildren(depth=1, includeUtility=True)
+            if c.path not in skip and not c.name.startswith('envoy_bot_')]
+
+
+def overlaps(rect, rects):
+    """True when rect (x, y, w, h) intersects any of rects."""
+    x, y, w, h = rect
+    return any(x < rx + rw and rx < x + w and y < ry + rh and ry < y + h
+               for rx, ry, rw, rh in rects)
+
+
+def beside_network(rects, height, gap=200):
+    """Bottom-left (x, y) on the 200 grid for a block `height` tall, at least
+    `gap` right of every rect, its top level with the network's top."""
+    if not rects:
+        return 0, 0
+    right = max(x + w for x, _, w, _ in rects)
+    top = max(y + h for _, y, _, h in rects)
+    return (int(math.ceil((right + gap) / 200.0)) * 200,
+            int(math.floor((top - height) / 200.0)) * 200)
+
+
+def move_clear(comp, new_ops):
+    """Shift ops just imported into comp right of everything else in it, as
+    one block that keeps its own layout, when any of them lands on an
+    existing op. Hosts move before their docks: TD may carry a dock along."""
+    new_ops = list(new_ops)
+    others = footprints(comp, new_ops)
+    block = [(o.nodeX, o.nodeY, o.nodeWidth, o.nodeHeight) for o in new_ops]
+    if not others or not any(overlaps(r, others) for r in block):
+        return
+    dx = beside_network(others, 0)[0] - min(r[0] for r in block)
+    start = {o.path: o.nodeX for o in new_ops}
+    for o in sorted(new_ops, key=lambda o: getattr(o, 'dock', None) is not None):
+        o.nodeX = start[o.path] + dx
+
+
+def new_annotation(parent, name=None):
+    """A new annotateCOMP in parent that does not take the keyboard. Every
+    Embody path creates annotations here, never with create(): TDAnnotate's
+    OnCreate runs inside create() and focuses the title with its text
+    selected, so the user's next keystroke retitles the note (field
+    2026-11-28). A copy of TD's master skips OnCreate and is otherwise the
+    same op (probed 2025.33230). Mode 'annotate', utility False, as create()
+    leaves it; the current op is handed back."""
+    prev = parent.currentChild
+    lib = getattr(op, 'TDAnnotate', None)
+    master = lib.op('annotate') if lib is not None else None
+    if master is not None:
+        ann = parent.copy(master, name=name or 'annotate1')
+    else:
+        ann = parent.create(annotateCOMP)
+        if name:
+            ann.name = name  # create() ignores a name for annotations
+    ann.current = False
+    if prev is not None:
+        prev.current = True
+    return ann
+
+
+def _note_rect(x, y, embody):
+    """The install note around the table at (x, y) and Embody 200 right:
+    70 padding, 250 on top for the title and a five-line body."""
+    h = max(90, embody.nodeHeight)
+    return (x - 70, y - 70, 200 + embody.nodeWidth + 140, h + 320)
+
+
+def seat_install(host, embody, table, text):
+    """Seat a fresh Embody install: the tracking table left of Embody, both
+    inside one annotation. A graft or loadTox drops Embody at (0, 0), which
+    in TD's blank project puts the table on /perform, so a seat that covers
+    anything moves right of the network. Returns the note."""
+    found = host.findChildren(name=INSTALL_NOTE, depth=1, includeUtility=True)
+    note = found[0] if found else None
+    skip = [embody, table] + list(getattr(embody, 'docked', ()))
+    others = footprints(host, skip + ([note] if note else []))
+    x, y = embody.nodeX - 200, embody.nodeY
+    if overlaps(_note_rect(x, y, embody), others):
+        x, y = beside_network(others, embody.nodeHeight, gap=400)
+    table.nodeX, table.nodeY = x, y
+    embody.nodeX, embody.nodeY = x + 200, y
+    if note is None:
+        note = new_annotation(host, INSTALL_NOTE)
+        note.utility = True  # as TD draws them; hidden from tagging sweeps
+    note.par.Titletext = 'Embody'
+    note.par.Bodytext = text
+    (note.nodeX, note.nodeY,
+     note.nodeWidth, note.nodeHeight) = _note_rect(x, y, embody)
+    return note

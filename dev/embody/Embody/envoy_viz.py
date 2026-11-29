@@ -994,8 +994,8 @@ def ensureTemplate(ext):
         tmpl.nodeX, tmpl.nodeY = -1400, -1400   # parked out of the way
         skin = colorsys.hsv_to_rgb(_VIZ_COOL_HUE, 0.95, 1.0)  # default cool
         for (suffix, ox, oy, w, h, is_eye) in _VIZ_BOT_PARTS:
-            p = tmpl.create(annotateCOMP)
-            p.name = _VIZ_BOT_PREFIX + suffix
+            # never create(): see envoy_layout.new_annotation
+            p = mod.envoy_layout.new_annotation(tmpl, _VIZ_BOT_PREFIX + suffix)
             p.selected = False
             p.par.Mode = 'networkbox'
             p.par.Titletext = ''
@@ -1012,8 +1012,8 @@ def ensureTemplate(ext):
             p.nodeWidth = w
             p.nodeHeight = h
             p.nodeX, p.nodeY = _VIZ_TEMPLATE_PARK   # born canonical (issue #86)
-        sp = tmpl.create(annotateCOMP)      # the speech bubble (titled)
-        sp.name = _VIZ_BOT_PREFIX + 'speech'
+        sp = mod.envoy_layout.new_annotation(   # the speech bubble (titled)
+            tmpl, _VIZ_BOT_PREFIX + 'speech')
         sp.selected = False
         sp.par.Titletext = 'Embot'
         sp.par.Bodytext = ''

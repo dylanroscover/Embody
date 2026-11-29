@@ -13,7 +13,7 @@ Open a Specimen to see its full node graph, metadata, the capability **scan verd
 
 ## "Embody it" — copy into your project
 
-The **embody it** button copies the Specimen's TDXN to your clipboard. In a TouchDesigner project running [Embody](../embody/index.md), the clipboard watcher detects it and offers to paste it as a new COMP — see [Clipboard Auto-Paste](../embody/configuration.md). How it pastes (live, disarmed, or rejected) depends on the capability-scan verdict described below.
+The **embody it** button copies the Specimen's TDXN to your clipboard. In a TouchDesigner project running [Embody](../embody/index.md), the clipboard watcher detects it and offers to paste it as a new COMP, placed to the right of everything already in the network — see [Clipboard Auto-Paste](../embody/configuration.md). How it pastes (live, disarmed, or rejected) depends on the capability-scan verdict described below.
 
 !!! info "How community networks are imported"
     A Specimen copied from the Collection is run through a capability scanner on import, and the verdict decides how it pastes:

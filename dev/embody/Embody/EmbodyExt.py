@@ -3277,8 +3277,7 @@ class EmbodyExt:
             # NOTE: not docked to Embody so the table survives when Embody is
             # deleted during an upgrade (delete old -> drag new .tox).
             externalizations_dat = self.my.parent().create(tableDAT, table_name)
-            externalizations_dat.nodeX = self.my.nodeX - 200
-            externalizations_dat.nodeY = self.my.nodeY
+            self._seatInstall(externalizations_dat)
             externalizations_dat.color = (
                 self.my.par.Dattagcolorr,
                 self.my.par.Dattagcolorg,
@@ -3296,6 +3295,22 @@ class EmbodyExt:
             self.Log(f"reset '{table_name}' tableDAT", "INFO")
 
         self._linkExternalizationsTable(externalizations_dat)
+
+    def _seatInstall(self, table: DAT) -> None:
+        """Place a fresh install clear of the user's network, inside a note
+        saying what it is (see envoy_layout.seat_install). Never blocks the
+        table: a failed seat only costs the layout."""
+        text = (f"Embody v{self.my.par.Version.eval()} (installed "
+                f"{datetime.now():%Y-%m-%d}) saves this project's operators "
+                f"as text files for git. It also runs Envoy, an MCP server "
+                f"inside TouchDesigner, so AI assistants can build and edit "
+                f"this network. 'externalizations' is its tracking table. "
+                f"Placed here on install; move the group freely.")
+        try:
+            mod.envoy_layout.seat_install(self.my.parent(), self.my, table, text)
+        except Exception as e:
+            table.nodeX, table.nodeY = self.my.nodeX - 200, self.my.nodeY
+            self.Log(f'Install layout skipped: {e}', 'WARNING')
 
     def _linkExternalizationsTable(self, dat) -> None:
         """Point par.Externalizations at `dat` by relative path -- plain

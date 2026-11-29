@@ -11,7 +11,8 @@ No module-level TD access; every function takes the ext instance (`ext`)
 as its first argument and reaches TD through it or through the TD globals
 (op, ParMode, ...) that are available inside function bodies at call time.
 Layout geometry stays on the ext (mod.envoy_layout stubs); calls that
-route through the ext keep the `ext.` hop.
+route through the ext keep the `ext.` hop. Annotations come from
+mod.envoy_layout.new_annotation directly.
 """
 
 from __future__ import annotations
@@ -627,7 +628,8 @@ def create_annotation(ext, parent_path: str, mode: str = "annotate",
         return {'error': f'Invalid mode: {mode}. Use: {", ".join(valid_modes)}'}
 
     try:
-        ann = parent.create('annotateCOMP')
+        # never create(): see envoy_layout.new_annotation
+        ann = mod.envoy_layout.new_annotation(parent, name)
 
         # Match TD UI behavior: UI-drawn annotations are utility=True, and
         # Embody's TDXN import applies the same convention on every annotation
@@ -641,10 +643,6 @@ def create_annotation(ext, parent_path: str, mode: str = "annotate",
 
         # Set mode first (affects default sizing/appearance)
         ann.par.Mode = mode
-
-        # Rename if requested (TD ignores name param on create for annotations)
-        if name:
-            ann.name = name
 
         # Set body text
         if text:
