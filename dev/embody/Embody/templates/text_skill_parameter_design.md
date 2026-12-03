@@ -86,7 +86,7 @@ Custom parameters are one of three ways to hold state on a COMP, and the choice 
 | The state is | Use | Lives on | Survives an extension reinit | Survives a tox reload / TDXN rebuild |
 |---|---|---|---|---|
 | User-facing, persisted, part of the COMP's interface | custom parameter | the COMP | yes | yes |
-| Durable bookkeeping the user should not see | `storage` (write through `store()`) | the COMP | yes | no (wiped) |
+| Durable bookkeeping the user should not see | `storage` (write through `store()`) | the COMP | yes | tox reload: no (wiped). TDXN rebuild: the rebuilt COMP's own storage yes; operators inside it, only what the `.tdxn` holds |
 | A derived value that must recook whatever reads it | `tdu.Dependency` | the extension instance | no (rebuild in `__init__`) | no |
 
 Publish once and let readers pull; never push a value into each consumer. `comp.storage[k] = v`, in-place mutation of a stored container, and a plain `self.attr` all update the value and notify nobody; `store()` and `dep.val = x` notify. `fetch()` without a default RAISES, `fetch()` searches UP the parents, `unstore()` is glob-matched, and a bind expression to a Dependency is two-way. The measured tables, the storage pickling rules and the Dependency traps are in `references/state-lifetimes.md` in this skill's folder (`get_guidance(topic='parameter-design/state-lifetimes')`).

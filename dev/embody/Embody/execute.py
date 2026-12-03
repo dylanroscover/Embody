@@ -507,7 +507,8 @@ def _postSaveRestoreExtras(tdxn_comps, exported):
 			extras.append((p, rel, comp.id))
 	return extras
 
-def _restoreStrippedComp(comp_path, rel_path, expect_id=None):
+def _restoreStrippedComp(comp_path, rel_path, expect_id=None,
+		still_erroring=None):
 	"""Re-import one COMP from its .tdxn after the save. A failure,
 	including an {'error'} result, falls back to the newest backup -- only
 	while the COMP is still empty, so a late failure never swaps a built
@@ -542,6 +543,8 @@ def _restoreStrippedComp(comp_path, rel_path, expect_id=None):
 			restore_file_links=True, restore_tdxn_shells=False)
 		if result.get('error'):
 			raise RuntimeError(result['error'])
+		if still_erroring is not None:
+			still_erroring.extend(result.get('still_erroring', ()))
 		return True
 	except Exception as e:
 		# print() as backup - Log may fail if extensions are reinitializing
@@ -617,9 +620,12 @@ def _restoreStripped():
 			except Exception:
 				rel_path = None
 		entries.append((comp_path, rel_path, None))
+	still_erroring = []
 	for comp_path, rel_path, expect_id in sorted(
 			entries, key=lambda e: e[0].count('/')):
-		_restoreStrippedComp(comp_path, rel_path, expect_id)
+		_restoreStrippedComp(comp_path, rel_path, expect_id, still_erroring)
+	# once every COMP is back: see TDXNExt.recookStaleErrors
+	parent.Embody.ext.TDXN.recookStaleErrors(still_erroring)
 	return bool(stripped)
 
 def onProjectPostSave():

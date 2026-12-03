@@ -51,6 +51,22 @@ def _sample_tdxn():
     }
 
 
+def retry_while_locked(tc, call, still_ours):
+    """`call()` again while it answers no_tdn although the clipboard still
+    holds our text: a clipboard listener (history, remote-desktop sync) had
+    it open for that one read (three full runs on 2026-12-02, a different
+    test each time). A real routing bug fails every attempt.
+    """
+    import time
+    res = call()
+    for _ in range(tc.CLIPBOARD_ATTEMPTS):
+        if res.get('ok') or res.get('reason') != 'no_tdn' or not still_ours():
+            break
+        time.sleep(tc.CLIPBOARD_BACKOFF_S)
+        res = call()
+    return res
+
+
 def plan_or_skip(tc, wrote):
     """Plan a paste, and SKIP (not FAIL) if the OS clipboard was clobbered.
 
@@ -65,7 +81,8 @@ def plan_or_skip(tc, wrote):
     assertion fails as before. Module-level so every test class here can use
     it -- the tests that read the clipboard span four classes.
     """
-    plan = tc.tdxn_ext._planPasteFromClipboard()
+    plan = retry_while_locked(tc, tc.tdxn_ext._planPasteFromClipboard,
+                              lambda: (ui.clipboard or '') == wrote)
     if not plan.get('ok'):
         now = ui.clipboard or ''
         if now != wrote:
@@ -77,8 +94,8 @@ def plan_or_skip(tc, wrote):
     return plan
 
 
-def paste_or_skip(tc, res):
-    """Clobber guard for the copy -> paste path.
+def paste_or_skip(tc, target):
+    """pasteNetworkFromClipboard(target) behind the clobber guard.
 
     Companion to plan_or_skip for tests whose clipboard text was written by
     copyNetworkToClipboard rather than held by the test, so there is nothing
@@ -86,9 +103,12 @@ def paste_or_skip(tc, res):
     a clipboard that still holds an envelope means a real paste failure and
     the caller's assertion fires.
     """
+    marker = _tdxn_module().EMBODY_TDXN_MARKER
+    res = retry_while_locked(
+        tc, lambda: tc.tdxn_ext.pasteNetworkFromClipboard(target),
+        lambda: marker in (ui.clipboard or ''))
     if not res.get('ok'):
         raw = ui.clipboard or ''
-        marker = _tdxn_module().EMBODY_TDXN_MARKER
         if marker not in raw:
             raise SkipTest(
                 'OS clipboard clobbered between copy and paste by another '
@@ -318,11 +338,13 @@ class TestClipboardLiveRoundTrip(EmbodyTestCase):
         # grabbed the clipboard between the copy above and this read, which
         # is an environment problem rather than a copy failure.
         m = _tdxn_module()
+        held = []  # the text that passed: a second read can lose the race
         self.requireClipboardHolds(
-            lambda raw: m.unwrap_clipboard(raw) is not None,
+            lambda raw: (m.unwrap_clipboard(raw) is not None
+                         and (held.append(raw) or True)),
             what='the envelope just copied',
             reseed=lambda: self.tdxn_ext.copyNetworkToClipboard(host))
-        env = m.unwrap_clipboard(ui.clipboard)
+        env = m.unwrap_clipboard(held[-1])
         self.assertIsNotNone(env)
         self.assertEqual(env['source'], 'embody')
         # Reported sha256 matches the canonical hash of the inner tdn.
@@ -359,7 +381,7 @@ class TestClipboardLiveRoundTrip(EmbodyTestCase):
             self.assertNotIn('custom_pars', control,
                              'control: a ref entry carries no pars')
             self._copy_verified(host)
-            env = _tdxn_module().unwrap_clipboard(ui.clipboard)
+            env = _tdxn_module().unwrap_clipboard(self._copied_raw)
             entry = [o for o in env['tdn']['operators']
                      if o['name'] == 'tracked_child'][0]
             self.assertNotIn('tdn_ref', entry)
@@ -391,7 +413,8 @@ class TestClipboardLiveRoundTrip(EmbodyTestCase):
             dat.par.syncfile = True
         try:
             self._copy_verified(host)
-            ops_ = _tdxn_module().unwrap_clipboard(ui.clipboard)['tdn']['operators']
+            ops_ = _tdxn_module().unwrap_clipboard(
+                self._copied_raw)['tdn']['operators']
             top = [o for o in ops_ if o['name'] == 'linked'][0]
             nested = [c for c in [o for o in ops_ if o['name'] == 'inner'][0]
                       ['children'] if c['name'] == 'linked'][0]
@@ -444,14 +467,18 @@ class TestClipboardLiveRoundTrip(EmbodyTestCase):
         every test that copies-then-depends-on-the-clipboard funnels
         through here. Checks the RAW envelope marker, never
         clipboardHasNetwork/unwrap -- those are product code under test in
-        this very suite.
+        this very suite. The text that passed is kept as `_copied_raw`:
+        reading ui.clipboard again can find another process's text (full
+        run 2026-12-02).
         """
         res = self.tdxn_ext.copyNetworkToClipboard(host)
         marker = _tdxn_module().EMBODY_TDXN_MARKER
+        held = []
         self.requireClipboardHolds(
-            lambda raw: marker in raw,
+            lambda raw: marker in raw and (held.append(raw) or True),
             what='the envelope just copied',
             reseed=lambda: self.tdxn_ext.copyNetworkToClipboard(host))
+        self._copied_raw = held[-1]
         return res
 
     def test_clipboard_has_network_true_after_copy(self):
@@ -470,8 +497,7 @@ class TestClipboardLiveRoundTrip(EmbodyTestCase):
         host = self._build_small_network('rt_src')
         self._copy_verified(host)
         target = self.sandbox.create(baseCOMP, 'rt_target')
-        res = paste_or_skip(
-            self, self.tdxn_ext.pasteNetworkFromClipboard(target))
+        res = paste_or_skip(self, target)
         self.assertTrue(res.get('ok'), msg=repr(res))
         self.assertEqual(res['mode'], 'direct')
         self.assertEqual(res['source'], 'embody')
@@ -756,7 +782,7 @@ class TestClipboardCopySelectedAndIntegrity(EmbodyTestCase):
         # And a live paste of that plan succeeds and reconstructs the children,
         # confirming the integrity flag is advisory, not a gate.
         target = self.sandbox.create(baseCOMP, 'mut_target')
-        res = self.tdxn_ext.pasteNetworkFromClipboard(target)
+        res = paste_or_skip(self, target)
         self.assertTrue(res.get('ok'), msg=repr(res))
         child_names = sorted(c.name for c in target.children)
         self.assertIn('injected', child_names)

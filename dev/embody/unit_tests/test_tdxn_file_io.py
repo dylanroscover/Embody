@@ -5,6 +5,7 @@ Tests _resolveOutputPath, _splitPerComp, file write integrity, and
 end-to-end file export.
 """
 
+import contextlib
 import json
 import yaml
 import tempfile
@@ -1549,6 +1550,20 @@ class TestTDXNFileIO(EmbodyTestCase):
 				output_file=str(self.embody_ext.buildAbsolutePath(rel)))
 		# a live edit after the files were written: the save must keep it
 		holder.par.Speed = 7
+		with self._full_mode_save(rows) as execute:
+			execute._runPreSaveExternalization()
+			self.assertIsNone(parent.op('holder'), 'the strip destroys it')
+			self.assertTrue(execute._restoreStripped())
+			restored = parent.op('holder')
+			self.assertIsNotNone(restored)
+			self.assertEqual(restored.par.Speed.eval(), 7)
+
+	@contextlib.contextmanager
+	def _full_mode_save(self, rows):
+		"""Full TDXN mode with the tracked set limited to `rows` (tracked
+		(path, rel) pairs whose files are already written), for the real
+		pre-save strip, post-save restore or startup reconstruction. Yields
+		the execute module."""
 		embody = self.embody
 		ext_class = type(self.embody_ext)
 		saved = (embody.par.Tdxnmode.eval(),
@@ -1559,16 +1574,10 @@ class TestTDXNFileIO(EmbodyTestCase):
 		ext_class.Update = lambda self_, suppress_refresh=False: None
 		ext_class._getTDXNStrategyComps = lambda self_: list(rows)
 		ext_class._checkTDXNContentSafety = lambda self_: None
-		execute = embody.op('execute').module
 		try:
 			# a lost patch here would strip the whole live project
 			self.assertEqual(self.embody_ext._getTDXNStrategyComps(), rows)
-			execute._runPreSaveExternalization()
-			self.assertIsNone(parent.op('holder'), 'the strip destroys it')
-			self.assertTrue(execute._restoreStripped())
-			restored = parent.op('holder')
-			self.assertIsNotNone(restored)
-			self.assertEqual(restored.par.Speed.eval(), 7)
+			yield embody.op('execute').module
 		finally:
 			(ext_class.Update, ext_class._getTDXNStrategyComps,
 				ext_class._checkTDXNContentSafety) = saved[2:]
@@ -1583,6 +1592,58 @@ class TestTDXNFileIO(EmbodyTestCase):
 				embody.unstore(key)
 			self._dropTrackingRows(*[path for path, _ in rows])
 
+	def test_save_cycle_clears_errors_that_waited_on_a_nested_comp(self):
+		"""The restore rebuilds the parent while the TDXN COMP nested in it
+		is still an empty shell, so an operator that reads into it cooks
+		against nothing and kept that error after the save (issue #209)."""
+		parent, rows = self._nested_reader()
+		with self._full_mode_save(rows) as execute:
+			execute._runPreSaveExternalization()
+			self.assertTrue(execute._restoreStripped())
+		self.assertIsNotNone(parent.op('py/scene'))
+		self.assertFalse(parent.op('merge1').errors())
+
+	def test_project_open_clears_errors_that_waited_on_a_nested_comp(self):
+		"""Startup reconstruction imports COMP by COMP as well, so the same
+		reader is recooked once every COMP is built (issue #209)."""
+		parent, rows = self._nested_reader()
+		embody = self.embody
+		create_on_start = embody.par.Tdxncreateonstart.eval()
+		# reconstruction drops the live project's dirty baselines
+		fingerprints = embody.fetch('_tdn_fingerprints', None, search=False)
+		embody.par.Tdxncreateonstart = True
+		try:
+			with self._full_mode_save(rows):
+				self.embody_ext.reconstructTDXNComps()
+		finally:
+			embody.par.Tdxncreateonstart = create_on_start
+			embody.unstore('_tdn_fingerprints')
+			if fingerprints is not None:
+				embody.store('_tdn_fingerprints', fingerprints)
+		self.assertIsNotNone(parent.op('py/scene'))
+		self.assertFalse(parent.op('merge1').errors())
+
+	def _nested_reader(self):
+		"""A tracked TDXN COMP whose Merge POP reads, by expression, a module
+		in the tracked TDXN COMP nested in it; both files written. Returns
+		(parent, rows)."""
+		parent = self.sandbox.create(baseCOMP, 'reader_parent')
+		nested = parent.create(baseCOMP, 'py')
+		nested.create(textDAT, 'scene').text = (
+			"def pick():\n\treturn op('../grid1')\n")
+		parent.create(gridPOP, 'grid1')
+		merge = parent.create(mergePOP, 'merge1')
+		merge.par.input0pop.expr = "op('py/scene').module.pick()"
+		merge.par.input0pop.mode = type(merge.par.input0pop.mode).EXPRESSION
+		tail = parent.create(nullPOP, 'null1')
+		tail.inputConnectors[0].connect(merge)
+		tail.cook(force=True)
+		self.assertFalse(merge.errors(), 'test setup: the source is clean')
+		rows = [self._track_tdxn(parent), self._track_tdxn(nested)]
+		for path, rel in rows:
+			self.embody.ext.TDXN.ExportNetwork(root_path=path,
+				output_file=str(self.embody_ext.buildAbsolutePath(rel)))
+		return parent, rows
 
 	def test_auto_export_refuses_to_drop_custom_pars_from_disk(self):
 		"""An automatic save of a COMP that lost its custom pars must not

@@ -1,6 +1,6 @@
 # Testing
 
-Embody includes a comprehensive automated test suite with **169 test suites** and **5,767 test methods** (the three agent-tier suites run only on request) covering core externalization, MCP tools, TDXN format, the community/Collection safe-import path, the auto-save checkpoint engine, Envoy server/session coordination, launch/config generation, install/uninstall paths, and palette catalogs. Tests run inside TouchDesigner using a custom test runner with sandbox isolation; the pure-Python suites also run under pytest, and a few run only there.
+Embody includes a comprehensive automated test suite with **170 test suites** and **5,792 test methods** (the three agent-tier suites run only on request) covering core externalization, MCP tools, TDXN format, the community/Collection safe-import path, the auto-save checkpoint engine, Envoy server/session coordination, launch/config generation, install/uninstall paths, and palette catalogs. Tests run inside TouchDesigner using a custom test runner with sandbox isolation; the pure-Python suites also run under pytest, and a few run only there.
 
 ## Running Tests
 
@@ -209,11 +209,11 @@ unattended run can never fall through to a blocking modal.
 
 ## Test Coverage
 
-The tables below cover 163 suites. The remaining three are the
+The tables below cover 164 suites. The remaining three are the
 AI-client connectivity tier, listed separately under
 [Agent Tier](#agent-tier-ai-client-connectivity-tests).
 
-### Core Embody (43 suites, 831 tests)
+### Core Embody (43 suites, 834 tests)
 
 | Suite | Tests | Coverage |
 |-------|-------|----------|
@@ -229,7 +229,7 @@ AI-client connectivity tier, listed separately under
 | `test_ancestor_rename` | 19 | Ancestor-rename detection and folder migration |
 | `test_path_utils` | 20 | Path normalization and utilities |
 | `test_autosave` | 35 | Auto-save checkpoint engine (skip_cleanup, idle-settle drain, crash recovery, gates) |
-| `test_tag_lifecycle` | 18 | Tag application and removal |
+| `test_tag_lifecycle` | 21 | Tag application and removal |
 | `test_delete_cleanup` | 17 | Deletion and file cleanup |
 | `test_auto_externalize` | 16 | Auto-externalization flow and eligible operator handling |
 | `test_shortcuts` | 48 | Editable keyboard shortcuts: combo normalization, dispatch, TD reserved-list parsing, duplicate blocking, recorder state machine, parexec handlers, persistence whitelist |
@@ -261,13 +261,13 @@ AI-client connectivity tier, listed separately under
 | `test_thread_safety_guards` | 7 | Runtime guards from the 2026-08-17 Derivative threading advisory; TD-import-free, so they also run on the pytest matrix |
 | `test_project_externalize_scope` | 49 | Externalize Full Project keeps Embody and system COMPs out (issue #176) |
 
-### MCP Tools (24 suites, 454 tests)
+### MCP Tools (24 suites, 457 tests)
 
 | Suite | Tests | Coverage |
 |-------|-------|----------|
 | `test_envoy_tool_guards` | 67 | Envoy tool safety guards (undo blocks, parameter guards/search, rollback, docs, sample grid, host-destroy refusals) |
 | `test_recovery_hints` | 22 | Recovery-hint match table vs. real error strings + the additive `_attachRecoveryHints` decorator |
-| `test_mcp_externalization` | 26 | Embody integration via MCP (tag, save, status) |
+| `test_mcp_externalization` | 29 | Embody integration via MCP (tag, save, status) |
 | `test_mcp_operators` | 27 | Create, delete, copy, rename, query, find |
 | `test_mcp_annotations` | 31 | Creating and managing annotations |
 | `test_mcp_dat_content` | 19 | DAT text/table ops + surgical `edit_dat_content` + wipe guards |
@@ -290,18 +290,19 @@ AI-client connectivity tier, listed separately under
 | `test_shader_diagnostics` | 16 | GLSL compile failures surfaced on `get_op_errors` (TD only warns; the details live in the Info DAT) |
 | `test_mcp_describe_op_type` | 10 | `describe_op_type`: the parameter catalog for an operator type |
 
-### TDXN Format (24 suites, 915 tests)
+### TDXN Format (25 suites, 934 tests)
 
 | Suite | Tests | Coverage |
 |-------|-------|----------|
 | `test_tdxn_reconstruction` | 240 | Reconstruction round-trip fidelity + script-error reporting in the rebuild report |
-| `test_tdxn_file_io` | 107 | TDXN file output, per-comp splitting, tdn_ref / tox_ref pointers, the save cycle |
+| `test_tdxn_file_io` | 109 | TDXN file output, per-comp splitting, tdn_ref / tox_ref pointers, the save cycle |
 | `test_tdxn_helpers` | 120 | TDXN serialization utility functions, locked-content source classification and Switch to TOX |
 | `test_tdxn_export_import` | 68 | Network export/import + storage round-trip |
+| `test_tdxn_roundtrip_fidelity` | 15 | Round trips judged by the live network before and after, not by re-export: parameter modes, creation state, clones, storage values, stale errors |
 | `test_tdxn_crash_safety` | 50 | Atomic writes, backup rotation, validation |
 | `test_tdxn_sequences` | 31 | Parameter / operator sequence round-trip |
 | `test_tdxn_diff_engine` | 25 | TDXN structural diff engine |
-| `test_tdxn_palette_catalog` | 34 | Palette-clone detection and handling |
+| `test_tdxn_palette_catalog` | 36 | Palette-clone detection and handling |
 | `test_tdxn_exclude` | 27 | `tdxn_exclude` tag (app-managed subtree invisibility) |
 | `test_tdxn_stability_hardening` | 20 | Import validation, DAT editability capture, flag defaults, orphan shell recovery |
 | `test_tdxn_mode` | 16 | Tdxnmode gating (off / export / full) |

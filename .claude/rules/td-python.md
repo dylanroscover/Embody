@@ -55,7 +55,7 @@ Pull-based: operators cook when something demands their output, so a time-depend
 
 ## State
 
-User-facing state is a custom parameter; hidden durable bookkeeping is `storage` (on the COMP, survives a reinit, wiped when the contents are replaced by a tox reload or TDXN rebuild); a derived value that must recook its readers is a `tdu.Dependency` (dies with the extension instance; rebuild it in `__init__`). Write through `store()` (`comp.storage[k] = v` notifies nobody), `dep.val = 5` (`dep = 5` destroys it), `.modified()` after an in-place mutation; `fetch()` without a default RAISES and searches UP the parents; `unstore()` is glob-matched. Publish once and let readers pull; never push values into consumers. Measurements: `/parameter-design` and its `references/state-lifetimes.md`.
+User-facing state is a custom parameter; hidden durable bookkeeping is `storage` (on the COMP, survives a reinit; a tox reload wipes it; a TDXN rebuild keeps the rebuilt COMP's own storage and recreates the operators inside it, which get back only what the `.tdxn` holds); a derived value that must recook its readers is a `tdu.Dependency` (dies with the extension instance; rebuild it in `__init__`). Write through `store()` (`comp.storage[k] = v` notifies nobody), `dep.val = 5` (`dep = 5` destroys it), `.modified()` after an in-place mutation; `fetch()` without a default RAISES and searches UP the parents; `unstore()` is glob-matched. Publish once and let readers pull; never push values into consumers. Measurements: `/parameter-design` and its `references/state-lifetimes.md`.
 
 ## Everyday
 

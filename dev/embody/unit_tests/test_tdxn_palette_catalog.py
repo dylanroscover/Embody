@@ -371,6 +371,66 @@ class TestTDXNPaletteCatalog(EmbodyTestCase):
 		self.assertIsNotNone(rebuilt.op('base_a'),
 			'Master-derived child must be present after round-trip')
 
+	def test_D11_name_match_without_clone_source_never_prompts(self):
+		"""A user's own Base COMP named like a palette component (`feedback`,
+		`logger`; issue #209) has no clone source: under 'ask' it must export
+		in full without a palette prompt, on both walks that can raise one."""
+		self.tdn._palette_catalog = {
+			'feedback': {'type': 'baseCOMP', 'min_children': 2},
+		}
+		comp = self.sandbox.create(baseCOMP, 'feedback')
+		comp.create(textDAT, 'authored').text = 'mine'
+		comp.create(nullTOP, 'null_out')
+		self.assertTrue(self.tdn._isPaletteClone(comp),
+			'precondition: the name alone classifies it')
+		prompts = []
+		cls = type(self.tdn)
+		orig = cls._promptPaletteHandling
+		saved_par = self.embody.par.Tdxnpalettehandling.eval()
+
+		def recording_prompt(tdxn_self, target):
+			prompts.append(target.path)
+			return 'blackbox'
+
+		cls._promptPaletteHandling = recording_prompt
+		try:
+			self.embody.par.Tdxnpalettehandling = 'ask'
+			result = self.tdn.ExportNetwork(root_path=self.sandbox.path)
+			paths = self.tdn._collectAllPaths(self.sandbox)
+		finally:
+			cls._promptPaletteHandling = orig
+			self.embody.par.Tdxnpalettehandling = saved_par
+		self.assertEqual(prompts, [],
+			'a COMP nothing can re-clone must never raise the palette prompt')
+		self.assertTrue(result.get('success'))
+		entry = next(o for o in result['tdn']['operators']
+			if o.get('name') == 'feedback')
+		self.assertFalse(entry.get('palette_clone', False))
+		self.assertEqual(
+			sorted(o.get('name') for o in entry.get('children', [])),
+			['authored', 'null_out'])
+		self.assertIn(comp.path + '/authored', paths)
+
+	def test_D12_clone_source_diff_never_writes_a_pulse_constant(self):
+		"""A blackboxed clone is diffed against its master, and a Pulse par
+		reads 0 on the clone whatever the master's expression evaluates to:
+		writing that constant put a pulse value in the file (issue #209)."""
+		self.tdn._palette_catalog = {
+			'pulseClone': {'type': 'containerCOMP', 'min_children': 0},
+		}
+		master = self.sandbox.create(containerCOMP, 'pulse_master')
+		clone = self.sandbox.create(containerCOMP, 'pulseClone')
+		clone.par.enablecloning = True
+		clone.par.clone = 'pulse_master'
+		self.assertTrue(clone.par.enableexternaltoxpulse.isPulse)
+		master.par.enableexternaltoxpulse.expr = '1'
+		master.par.enableexternaltoxpulse.mode = ParMode.EXPRESSION
+		master.par.w = 250
+		clone.par.w = clone.par.w.default
+		diffs = self.tdn._getCloneSourceDiffs(clone)
+		self.assertIn('w', diffs, 'precondition: the diff is live')
+		self.assertNotIn('enableexternaltoxpulse', diffs)
+
 	# =================================================================
 	# E. animationCOMP DAT Content Preservation
 	# =================================================================

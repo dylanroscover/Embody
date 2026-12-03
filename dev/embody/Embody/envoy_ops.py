@@ -843,10 +843,26 @@ def externalize_op(ext, op_path: str, tag_type: Optional[str] = None) -> dict:
         # The tagger REFUSES unknown values -- an unchecked return reported
         # success while nothing was tagged. MCP never raises the locked-
         # content modal: its WARNING rides back in _logs (issue #108).
+        was_tox = op.Embody.par.Toxtag.eval() in target.tags
         with op.Embody.ext.TDXN.suppressLockedDialogs():
             tagged = op.Embody.ext.Embody.applyTagToOperator(target, tag_type)
             if tagged:
                 op.Embody.Update()
+        if (tag_type == tdxn_tag and target.family == 'COMP'
+                and tag_type not in target.tags):
+            # Past _tagRefusal a TDXN tag is only ever missing because the
+            # export failed and rolled back (_handleTDXNAddition): on the
+            # tagger's call, or in the sweep for a COMP tagged by hand.
+            kept_tox = (' It is still externalized as TOX.'
+                        if was_tox else '')
+            return {'error': f'{op_path}: the TDXN export failed, so the tag '
+                             f'was rolled back and no file was written for '
+                             f'it. The cause is the "TDXN export failed" '
+                             f'line in _logs (or get_logs); fix it and call '
+                             f'externalize_op again'
+                             + op.Embody.ext.Embody._keptTaggedChildrenNote(
+                                 target) + '.' + kept_tox,
+                    'error_code': 'envoy.embody.export_failed'}
         if not tagged:
             return {'error': f'{op_path}: tag_type {tag_type!r} was rejected. '
                              f'COMPs accept "tox" or {tdxn_tag!r} (the TDXN '

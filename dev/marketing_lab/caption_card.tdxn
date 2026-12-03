@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 1
-generator: Embody/6.2.71
+generator: Embody/6.3.9
 td_build: 099.2025.33230
 network_path: /marketing_lab/caption_card
 options:
@@ -101,6 +101,7 @@ operators:
   type: glslTOP
   parameters:
     pixeldat: glsl_caption_pixel
+    computedat: ''
     premultrgbbyalpha: false
     outputresolution: custom
     resolutionw: 1920

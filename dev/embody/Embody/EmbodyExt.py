@@ -7576,11 +7576,31 @@ class EmbodyExt:
             # a dead end -- applyTagToOperator no-ops while the tag is
             # present, so every retry would silently do nothing until the
             # user strips the tag by hand.
-            oper.tags.discard(self.my.par.Tdxntag.val)
+            for spelling in self._tdxnTags():
+                oper.tags.discard(spelling)
             self.Log(
                 f"TDXN export failed for {oper.path}: {result.get('error')} "
-                f"-- tag rolled back, fix the error and re-tag to retry",
+                f"-- tag rolled back, fix the error and re-tag to retry"
+                f"{self._keptTaggedChildrenNote(oper)}",
                 "ERROR")
+
+    def _keptTaggedChildrenNote(self, oper: OP) -> str:
+        """Sentence naming the TDXN-tagged COMPs inside oper, or ''.
+
+        Their tags are their own (a user's, or an earlier cascade's), so a
+        failed export of oper leaves them and an Update sweep externalizes
+        them on their own. Say so, or a child tracked under an untracked
+        parent appears from nowhere (issue #209).
+        """
+        tag = self.my.par.Tdxntag.val
+        kept = [c.path for c in oper.findChildren(type=COMP)
+                if tag in c.tags and self.isOpProcessable(c)]
+        if not kept:
+            return ''
+        shown = ', '.join(kept[:5]) + (
+            f' (+{len(kept) - 5} more)' if len(kept) > 5 else '')
+        return (f". COMPs inside it carry their own TDXN tag, so an Update "
+                f"externalizes them on their own: {shown}")
 
     def _cascadeTDXNTag(self, parent_comp: OP) -> None:
         """Auto-tag direct child COMPs for TDXN externalization.
@@ -10375,7 +10395,14 @@ class EmbodyExt:
         guts the widget and strands orphan files.
 
         TouchDesigner's system COMPs refuse tags too: their export skips
-        every child, so a strip then rebuilt them empty (issue #176)."""
+        every child, so a strip then rebuilt them empty (issue #176).
+
+        Returns whether oper carries the tag afterwards: False for a
+        refusal, and for a TDXN tag whose first export failed and rolled
+        back (_handleTDXNAddition). A TOX COMP switched to TDXN keeps its
+        .tox, row and link while that export runs, so a failed one leaves
+        it TOX (issue #209); a deferred one (unsaved project) drops them
+        with the tag kept, as before."""
         reason = self._tagRefusal(oper, tag)
         if reason:
             self.Log(f"Refusing to tag '{oper.path}': {reason}", 'WARNING')
@@ -10385,13 +10412,19 @@ class EmbodyExt:
             return False
 
         if tag not in oper.tags:
+            replaced_tox = False
             # Enforce mutual exclusivity: only one tag at a time
             if oper.family == 'COMP':
                 tox_tag = self.my.par.Toxtag.val
                 tdxn_tag = self.my.par.Tdxntag.val
                 other_tag = tdxn_tag if tag == tox_tag else tox_tag
                 if other_tag in oper.tags:
-                    self._removeCompStrategy(oper, other_tag)
+                    if tag == tox_tag:
+                        self._removeCompStrategy(oper, other_tag)
+                    else:
+                        # only the tag for now: it must not reach the file
+                        oper.tags.discard(tox_tag)
+                        replaced_tox = True
             elif oper.family == 'DAT':
                 dat_tags = self.getTags('DAT')
                 for existing in list(oper.tags):
@@ -10404,6 +10437,7 @@ class EmbodyExt:
                         self.Log(f"Removed existing '{existing}' tag from '{oper.path}' (replaced by '{tag}')", "INFO")
                         break
 
+            prior_color = oper.color
             oper.tags.add(tag)
             oper.color = color
             self._setDATLanguageForTag(oper, tag)
@@ -10420,8 +10454,22 @@ class EmbodyExt:
                     self.Log(f"Added existing TOX externalization to table", "SUCCESS")
             elif oper.family == "COMP" and tag in self._tdxnTags():
                 self._handleTDXNAddition(oper)
+                if tag not in oper.tags:
+                    oper.color = prior_color  # rolled back: see docstring
+                    if replaced_tox:
+                        oper.tags.add(self.my.par.Toxtag.val)
+                elif replaced_tox:
+                    # removeListerRow strips every Embody tag, the colour
+                    # and the tracker entry along with the TOX row
+                    self._removeCompStrategy(oper, self.my.par.Toxtag.val)
+                    oper.tags.add(tag)
+                    oper.color = color
+                    if self._getStrategyFilePath(oper.path, 'tdn'):
+                        self.param_tracker.updateParamStore(oper)
+                        # the export's baseline still held the .tox link
+                        self._storeTDXNFingerprint(oper)
 
-        return True
+        return tag in oper.tags
 
     # ==========================================================================
     # AUTO-EXTERNALIZATION (Envoy-created ops)
@@ -11292,6 +11340,7 @@ class EmbodyExt:
 
         self.Log(f'Reconstructing {len(tdxn_comps)} TDXN COMP(s)...', 'INFO')
         errors_total = 0
+        rebuilt, still_erroring = [], []
 
         for comp_path, rel_tdxn_path in tdxn_comps:
             # Re-check per row: at enumeration time the stripped .toe may
@@ -11405,10 +11454,17 @@ class EmbodyExt:
             self.param_tracker.updateParamStore(comp)
             self._storeTDXNFingerprint(comp)
 
-            # Phase E: Post-reconstruction error checking
-            comp_errors = self._verifyReconstructedComp(comp)
-            if comp_errors:
-                errors_total += len(comp_errors)
+            rebuilt.append(comp)
+            still_erroring.extend(result.get('still_erroring', ()))
+
+        # Phase E, once EVERY COMP is built: a reader of a nested TDXN COMP
+        # cooked while that COMP was still an empty shell (issue #209).
+        self.my.ext.TDXN.recookStaleErrors(still_erroring)
+        live = [c for c in rebuilt if c.valid]
+        for comp in live:
+            # an outer rebuilt COMP's check already walks a nested one
+            if not any(comp.path.startswith(o.path + '/') for o in live):
+                errors_total += len(self._verifyReconstructedComp(comp))
 
         # Build report
         self._logReconstructionReport(tdxn_comps, errors_total)
@@ -12830,15 +12886,8 @@ class EmbodyExt:
                 script_str = child.scriptErrors()
                 if script_str:
                     errors.append(f'{child.path}: {script_str.strip()}')
-                # An op that cooked before the import wired it keeps that
-                # cook's error ("Not enough sources specified") until it
-                # recooks (field 2026-10-24): recook only a wired non-COMP
-                # reporting one; a COMP recook would cook its whole network.
-                if child.errors() and not child.isCOMP and child.inputs:
-                    try:
-                        child.cook(force=True)
-                    except Exception as e:
-                        self.Log(f'Could not recook {child.path}: {e}', 'DEBUG')
+                # A stale pre-wire error is already gone: the import
+                # recooks those (TDXNExt.recookStaleErrors).
                 err_str = child.errors()
                 if err_str:
                     for err in err_str.split('\n'):
