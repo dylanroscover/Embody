@@ -90,7 +90,7 @@ operator your cursor is hovering over in the network editor (not the current
 selection). It opens the tagger UI for that operator:
 
 - On an **untagged** operator, the tagger lets you pick how to externalize it — a strategy (TOX or TDXN) for a COMP, or a file format for a DAT
-- On an **already-tagged** operator, the tagger lets you switch strategy, remove the tag, or save the externalization
+- On an **already-tagged** operator, the tagger lets you switch strategy, remove the tag, or save the externalization (in a project that has never been saved, a switch from TOX to TDXN leaves the COMP on TOX and logs why: save the project, then switch)
 
 ## Update Operations
 

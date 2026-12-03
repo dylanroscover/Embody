@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
-build: 1236
-generator: Embody/6.3.11
+build: 1238
+generator: Embody/6.3.13
 td_build: 099.2025.33230
 network_path: /embody/Embody
 options:
@@ -851,13 +851,12 @@ custom_pars:
     startSection: true
     readOnly: true
     help: Embody version string (read-only).
-    value: 6.3.11
+    value: 6.3.13
   - name: Touchbuild
     style: Str
     label: Touch Build
     readOnly: true
     help: TouchDesigner build number this version was developed on (read-only).
-    value: '2025.33230'
   - name: Author
     style: Str
     readOnly: true
@@ -1006,7 +1005,6 @@ operators:
     maxlines: 100
   position: [-700, 700]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   tags:
   - tdxn_exclude:dat_content
 - name: null2
@@ -1016,6 +1014,7 @@ operators:
     autoexportroot: =parent()
   position: [-300, -525]
   size: [130, 90]
+  color: [0.55, 0.55, 0.55]
   inputs:
   - select1
 - name: convoy
@@ -1076,6 +1075,7 @@ operators:
     autoexportroot: =parent()
   position: [-700, -275]
   size: [130, 90]
+  color: [0.55, 0.55, 0.55]
 - name: wizard
   type: containerCOMP
   parameters:
@@ -1190,6 +1190,7 @@ operators:
     autoexportroot: =parent()
   position: [-500, -525]
   size: [130, 90]
+  color: [0.55, 0.55, 0.55]
   inputs:
   - mousein1
 - name: toolbar
@@ -1267,6 +1268,7 @@ operators:
     autoexportroot: =parent()
   position: [-700, -525]
   size: [130, 90]
+  color: [0.55, 0.55, 0.55]
 - name: EmbodyExt
   type: textDAT
   parameters:
@@ -1393,7 +1395,6 @@ operators:
     bgalpha: 1
   position: [700, 475]
   size: [160, 130]
-  color: [0.67, 0.67, 0.67]
   storage:
     dd_trace:
     - 'hover on dropzone: [''ParGroup''] -> True'
@@ -1477,7 +1478,6 @@ operators:
       w: 372
       h: 28
     size: [160, 130]
-    color: [0.67, 0.67, 0.67]
   - name: dropzone
     type: containerCOMP
     parameters:
@@ -1493,7 +1493,6 @@ operators:
       dragdropcallbacks: dragdrop_callbacks
     position: [540, 0]
     size: [160, 130]
-    color: [0.67, 0.67, 0.67]
     children:
     - name: drop_hint
       type: textCOMP
@@ -1513,7 +1512,6 @@ operators:
         h: 40
         clickthrough: true
       size: [160, 130]
-      color: [0.67, 0.67, 0.67]
     - name: drop_hint_callbacks
       type: textDAT
       parameters:
@@ -1523,7 +1521,6 @@ operators:
       - -showDocked
       position: [0, -160]
       size: [160, 130]
-      color: [0.67, 0.67, 0.67]
       dock: drop_hint
       dat_content: "# Text Component callbacks\n\nfrom typing import Any, Dict\n\ndef onValueChange(comp: textCOMP, value: str, prevValue: str):\n\t\"\"\"\n\tCalled whenever the text component's value parameter changes for any reason\n\tincluding typing in the text window or changing the parameter directly. The\n\tcallback is equivalent to the onValueChange in the parameter exectute DAT.\n\t\n\tArgs:\n\t\tcomp: the text component\n\t\tvalue: the new value\n\t\tprevValue: the previous value\n\t\"\"\"\n\t#debug('\\nonValueChange comp:', comp.path, '- new value: ', value,\n\t#\t  ', prev value: ', prevValue )\n\treturn\n\t\ndef onFocus(comp: textCOMP):\n\t\"\"\"\n\tCalled when one of the text components viewers gets keyboard focus. \n\t\n\tArgs:\n\t\tcomp: the text component\n\t\"\"\"\n\t#debug('\\nonFocus comp:', comp.path)\n\treturn\n\ndef onFocusEnd(comp: textCOMP, info: Dict[str, str]):\n\t\"\"\"\n\tCalled when one of the text component's viewers loses keyboard focus. In\n\tregular editing mode this is right after the contents are saved back to the\n\tvalue parameter. This function is called everytime the viewer loses focus,\n\teven if the text does not change.\n\t\n\tArgs:\n\t\tcomp: the text component\n\t\tinfo: a dictionary containing information about the event including:\n\t\t\treason: a string indicating what caused the viewer to lose focus\n\t\t\t\te.g. 'enter', 'escape', 'tab', 'unknown'\n\t\n\t\"\"\"\n\t#debug('\\nonFocusEnd comp:', comp.path, '- info:\\n', info)\n\treturn\n\t\ndef onTextEdit(comp: textCOMP):\n\t\"\"\"\n\tCalled each time the contents of the text component viewer change i.e. when\n\ttyping a character, deleting text, cutting or pasting. \n\t\n\tArgs:\n\t\tcomp: the text component\n\t\"\"\"\n\t#debug('\\nonTextEdit comp:', comp.path, '- text: ', comp.editText)\n\treturn\n\t\ndef onTextEditEnd(comp: textCOMP, value: str, prevValue: str):\n\t\"\"\"\n\tCalled when the user finishes editing and the value has been changed. Not\n\tcalled in 'Continuous Edit' mode. Use onTextEdit and onFocusEnd when using\n\tcontinuous editing.\n\n\tNote: Any Python undo blocks created by this callback will be included in\n\tthe undo step for the change to the text field.\n\t\n\tArgs:\n\t\tcomp: the text component\n\t\tvalue: the new value\n\t\tprevValue: the previous value\n\t\"\"\"\n\t#debug('\\nonTextEditEnd comp:', comp.path, '- new value: ', value,\n\t#\t  ', prev value: ', prevValue )\n\treturn\n"
       dat_content_format: text
@@ -1543,7 +1540,6 @@ operators:
       h: 18
     position: [200, 0]
     size: [160, 130]
-    color: [0.67, 0.67, 0.67]
   - name: list_omits
     type: listCOMP
     parameters:
@@ -1563,7 +1559,6 @@ operators:
       bgalpha: 1
     position: [1000, 0]
     size: [160, 130]
-    color: [0.67, 0.67, 0.67]
   - name: list_header
     type: textCOMP
     parameters:
@@ -1580,7 +1575,6 @@ operators:
       h: 18
     position: [800, 0]
     size: [160, 130]
-    color: [0.67, 0.67, 0.67]
   - name: title_callbacks
     type: textDAT
     parameters:
@@ -1590,7 +1584,6 @@ operators:
     - -showDocked
     position: [0, -160]
     size: [160, 130]
-    color: [0.67, 0.67, 0.67]
     dock: title
     dat_content: "# Text Component callbacks\n\nfrom typing import Any, Dict\n\ndef onValueChange(comp: textCOMP, value: str, prevValue: str):\n\t\"\"\"\n\tCalled whenever the text component's value parameter changes for any reason\n\tincluding typing in the text window or changing the parameter directly. The\n\tcallback is equivalent to the onValueChange in the parameter exectute DAT.\n\t\n\tArgs:\n\t\tcomp: the text component\n\t\tvalue: the new value\n\t\tprevValue: the previous value\n\t\"\"\"\n\t#debug('\\nonValueChange comp:', comp.path, '- new value: ', value,\n\t#\t  ', prev value: ', prevValue )\n\treturn\n\t\ndef onFocus(comp: textCOMP):\n\t\"\"\"\n\tCalled when one of the text components viewers gets keyboard focus. \n\t\n\tArgs:\n\t\tcomp: the text component\n\t\"\"\"\n\t#debug('\\nonFocus comp:', comp.path)\n\treturn\n\ndef onFocusEnd(comp: textCOMP, info: Dict[str, str]):\n\t\"\"\"\n\tCalled when one of the text component's viewers loses keyboard focus. In\n\tregular editing mode this is right after the contents are saved back to the\n\tvalue parameter. This function is called everytime the viewer loses focus,\n\teven if the text does not change.\n\t\n\tArgs:\n\t\tcomp: the text component\n\t\tinfo: a dictionary containing information about the event including:\n\t\t\treason: a string indicating what caused the viewer to lose focus\n\t\t\t\te.g. 'enter', 'escape', 'tab', 'unknown'\n\t\n\t\"\"\"\n\t#debug('\\nonFocusEnd comp:', comp.path, '- info:\\n', info)\n\treturn\n\t\ndef onTextEdit(comp: textCOMP):\n\t\"\"\"\n\tCalled each time the contents of the text component viewer change i.e. when\n\ttyping a character, deleting text, cutting or pasting. \n\t\n\tArgs:\n\t\tcomp: the text component\n\t\"\"\"\n\t#debug('\\nonTextEdit comp:', comp.path, '- text: ', comp.editText)\n\treturn\n\t\ndef onTextEditEnd(comp: textCOMP, value: str, prevValue: str):\n\t\"\"\"\n\tCalled when the user finishes editing and the value has been changed. Not\n\tcalled in 'Continuous Edit' mode. Use onTextEdit and onFocusEnd when using\n\tcontinuous editing.\n\n\tNote: Any Python undo blocks created by this callback will be included in\n\tthe undo step for the change to the text field.\n\t\n\tArgs:\n\t\tcomp: the text component\n\t\tvalue: the new value\n\t\tprevValue: the previous value\n\t\"\"\"\n\t#debug('\\nonTextEditEnd comp:', comp.path, '- new value: ', value,\n\t#\t  ', prev value: ', prevValue )\n\treturn\n"
     dat_content_format: text
@@ -1598,7 +1591,6 @@ operators:
     type: textDAT
     position: [1200, 0]
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
     dat_content: "# TDN Exclusions drop zone. A native par-dialog drag delivers\n# ParGroup items (field-verified 2026-08-24), a network-editor drag\n# delivers OPs, a scripted drag can deliver bare Pars -- accept Pars\n# (unwrapped from groups) and COMPs; EmbodyExt.omitPanelDrop toggles\n# tdn_omit:<par> / tdn_exclude accordingly.\n\ndef _trace(msg):\n\t# Diagnostic ring on the panel (read via fetch('dd_trace')).\n\ttry:\n\t\tlog = parent().fetch('dd_trace', [], search=False)\n\t\tlog.append(msg)\n\t\tparent().store('dd_trace', log[-40:])\n\texcept Exception:\n\t\tpass\n\ndef _itemsFromDrag(items):\n\tout = []\n\tfor i in items:\n\t\tif isinstance(i, Par):\n\t\t\tout.append(i)\n\t\telif isinstance(i, ParGroup):\n\t\t\tout.extend(p for p in i if p is not None)\n\t\telif isinstance(i, COMP):\n\t\t\tout.append(i)\n\treturn out\n\ndef onHoverStartGetAccept(comp, info):\n\titems = info.get('dragItems', [])\n\tusable = _itemsFromDrag(items)\n\t_trace(f'hover on {comp.name}: {[type(i).__name__ for i in items]} -> {bool(usable)}')\n\treturn bool(usable)\n\ndef onDropGetResults(comp, info):\n\titems = info.get('dragItems', [])\n\tusable = _itemsFromDrag(items)\n\t_trace(f'drop on {comp.name}: {[getattr(i, \"name\", \"?\") for i in usable]}')\n\tif usable:\n\t\tparent.Embody.ext.Embody.omitPanelDrop(usable)\n\treturn {'droppedOn': comp}\n"
     dat_content_format: text
   - name: subtitle_callbacks
@@ -1610,7 +1602,6 @@ operators:
     - -showDocked
     position: [200, -160]
     size: [160, 130]
-    color: [0.67, 0.67, 0.67]
     dock: subtitle
     dat_content: "# Text Component callbacks\n\nfrom typing import Any, Dict\n\ndef onValueChange(comp: textCOMP, value: str, prevValue: str):\n\t\"\"\"\n\tCalled whenever the text component's value parameter changes for any reason\n\tincluding typing in the text window or changing the parameter directly. The\n\tcallback is equivalent to the onValueChange in the parameter exectute DAT.\n\t\n\tArgs:\n\t\tcomp: the text component\n\t\tvalue: the new value\n\t\tprevValue: the previous value\n\t\"\"\"\n\t#debug('\\nonValueChange comp:', comp.path, '- new value: ', value,\n\t#\t  ', prev value: ', prevValue )\n\treturn\n\t\ndef onFocus(comp: textCOMP):\n\t\"\"\"\n\tCalled when one of the text components viewers gets keyboard focus. \n\t\n\tArgs:\n\t\tcomp: the text component\n\t\"\"\"\n\t#debug('\\nonFocus comp:', comp.path)\n\treturn\n\ndef onFocusEnd(comp: textCOMP, info: Dict[str, str]):\n\t\"\"\"\n\tCalled when one of the text component's viewers loses keyboard focus. In\n\tregular editing mode this is right after the contents are saved back to the\n\tvalue parameter. This function is called everytime the viewer loses focus,\n\teven if the text does not change.\n\t\n\tArgs:\n\t\tcomp: the text component\n\t\tinfo: a dictionary containing information about the event including:\n\t\t\treason: a string indicating what caused the viewer to lose focus\n\t\t\t\te.g. 'enter', 'escape', 'tab', 'unknown'\n\t\n\t\"\"\"\n\t#debug('\\nonFocusEnd comp:', comp.path, '- info:\\n', info)\n\treturn\n\t\ndef onTextEdit(comp: textCOMP):\n\t\"\"\"\n\tCalled each time the contents of the text component viewer change i.e. when\n\ttyping a character, deleting text, cutting or pasting. \n\t\n\tArgs:\n\t\tcomp: the text component\n\t\"\"\"\n\t#debug('\\nonTextEdit comp:', comp.path, '- text: ', comp.editText)\n\treturn\n\t\ndef onTextEditEnd(comp: textCOMP, value: str, prevValue: str):\n\t\"\"\"\n\tCalled when the user finishes editing and the value has been changed. Not\n\tcalled in 'Continuous Edit' mode. Use onTextEdit and onFocusEnd when using\n\tcontinuous editing.\n\n\tNote: Any Python undo blocks created by this callback will be included in\n\tthe undo step for the change to the text field.\n\t\n\tArgs:\n\t\tcomp: the text component\n\t\tvalue: the new value\n\t\tprevValue: the previous value\n\t\"\"\"\n\t#debug('\\nonTextEditEnd comp:', comp.path, '- new value: ', value,\n\t#\t  ', prev value: ', prevValue )\n\treturn\n"
     dat_content_format: text
@@ -1623,7 +1614,6 @@ operators:
     - -showDocked
     position: [1400, 0]
     size: [160, 130]
-    color: [0.67, 0.67, 0.67]
     dock: list_omits
     dat_content: "# Omit-panel exclusions list. Rows come from the panel's storage\n# ('omit_rows': [[op_path, label, par_name], ...] written by\n# EmbodyExt.refreshOmitPanel); col 0 = label, col 1 = remove (×).\n# Clicking × removes that tdn_omit tag via omitPanelRemove.\n\nTEXT = (0.92, 0.92, 0.92, 1)\nMUTED = (0.60, 0.61, 0.60, 1)\nBG = (0.11, 0.12, 0.115, 1)\n\ndef _rows():\n\treturn parent().fetch('omit_rows', [], search=False)\n\ndef onInitTable(comp, attribs):\n\tattribs.bgColor = BG\n\tattribs.textColor = TEXT\n\tattribs.fontSizeX = 12\n\tattribs.rowHeight = 24\n\tattribs.textOffsetX = 4\n\tattribs.textJustify = JustifyType.CENTERLEFT\n\treturn\n\ndef onInitCol(comp, col, attribs):\n\tif col == 1:\n\t\tattribs.colWidth = 28\n\t\tattribs.textJustify = JustifyType.CENTER\n\telse:\n\t\tattribs.colWidth = 100\n\t\tattribs.colStretch = True\n\treturn\n\ndef onInitCell(comp, row, col, attribs):\n\trows = _rows()\n\tif not rows:\n\t\tif row == 0 and col == 0:\n\t\t\tattribs.text = '(none yet)'\n\t\t\tattribs.textColor = MUTED\n\t\treturn\n\tif row >= len(rows):\n\t\treturn\n\tif col == 0:\n\t\tattribs.text = rows[row][1]\n\telse:\n\t\tattribs.text = '×'\n\t\tattribs.textColor = MUTED\n\treturn\n\ndef onSelect(comp, startRow, startCol, startCoords, endRow, endCol, endCoords, start, end):\n\tif not end:\n\t\treturn\n\trows = _rows()\n\tif endRow is None or endRow < 0 or endRow >= len(rows):\n\t\treturn\n\tif endCol == 1:\n\t\tr = rows[endRow]\n\t\tkind = r[3] if len(r) > 3 else 'par'\n\t\tparent.Embody.ext.Embody.omitPanelRemove(r[0], r[2], kind)\n\treturn\n"
     dat_content_format: text
@@ -1636,7 +1626,6 @@ operators:
     - -showDocked
     position: [800, -160]
     size: [160, 130]
-    color: [0.67, 0.67, 0.67]
     dock: list_header
     dat_content: "# Text Component callbacks\n\nfrom typing import Any, Dict\n\ndef onValueChange(comp: textCOMP, value: str, prevValue: str):\n\t\"\"\"\n\tCalled whenever the text component's value parameter changes for any reason\n\tincluding typing in the text window or changing the parameter directly. The\n\tcallback is equivalent to the onValueChange in the parameter exectute DAT.\n\t\n\tArgs:\n\t\tcomp: the text component\n\t\tvalue: the new value\n\t\tprevValue: the previous value\n\t\"\"\"\n\t#debug('\\nonValueChange comp:', comp.path, '- new value: ', value,\n\t#\t  ', prev value: ', prevValue )\n\treturn\n\t\ndef onFocus(comp: textCOMP):\n\t\"\"\"\n\tCalled when one of the text components viewers gets keyboard focus. \n\t\n\tArgs:\n\t\tcomp: the text component\n\t\"\"\"\n\t#debug('\\nonFocus comp:', comp.path)\n\treturn\n\ndef onFocusEnd(comp: textCOMP, info: Dict[str, str]):\n\t\"\"\"\n\tCalled when one of the text component's viewers loses keyboard focus. In\n\tregular editing mode this is right after the contents are saved back to the\n\tvalue parameter. This function is called everytime the viewer loses focus,\n\teven if the text does not change.\n\t\n\tArgs:\n\t\tcomp: the text component\n\t\tinfo: a dictionary containing information about the event including:\n\t\t\treason: a string indicating what caused the viewer to lose focus\n\t\t\t\te.g. 'enter', 'escape', 'tab', 'unknown'\n\t\n\t\"\"\"\n\t#debug('\\nonFocusEnd comp:', comp.path, '- info:\\n', info)\n\treturn\n\t\ndef onTextEdit(comp: textCOMP):\n\t\"\"\"\n\tCalled each time the contents of the text component viewer change i.e. when\n\ttyping a character, deleting text, cutting or pasting. \n\t\n\tArgs:\n\t\tcomp: the text component\n\t\"\"\"\n\t#debug('\\nonTextEdit comp:', comp.path, '- text: ', comp.editText)\n\treturn\n\t\ndef onTextEditEnd(comp: textCOMP, value: str, prevValue: str):\n\t\"\"\"\n\tCalled when the user finishes editing and the value has been changed. Not\n\tcalled in 'Continuous Edit' mode. Use onTextEdit and onFocusEnd when using\n\tcontinuous editing.\n\n\tNote: Any Python undo blocks created by this callback will be included in\n\tthe undo step for the change to the text field.\n\t\n\tArgs:\n\t\tcomp: the text component\n\t\tvalue: the new value\n\t\tprevValue: the previous value\n\t\"\"\"\n\t#debug('\\nonTextEditEnd comp:', comp.path, '- new value: ', value,\n\t#\t  ', prev value: ', prevValue )\n\treturn\n"
     dat_content_format: text
@@ -1656,7 +1645,6 @@ operators:
     justifyv: center
   position: [1200, 475]
   size: [160, 130]
-  color: [0.67, 0.67, 0.67]
   children:
   - name: rowbox_0
     type: containerCOMP
@@ -1666,7 +1654,6 @@ operators:
       display: =int(parent().op('status_table')['row0','show'].val or 0)
       align: horizlr
     size: [160, 130]
-    color: [0.67, 0.67, 0.67]
     children:
     - name: cell_0
       type: textCOMP
@@ -1684,7 +1671,6 @@ operators:
         vmode: fill
         display: =int(parent().parent().op('status_table')['r0c0','show'].val or 0)
       size: [160, 130]
-      color: [0.67, 0.67, 0.67]
     - name: cell_1
       type: textCOMP
       parameters:
@@ -1703,7 +1689,6 @@ operators:
         display: =int(parent().parent().op('status_table')['r0c1','show'].val or 0)
       position: [260, 0]
       size: [160, 130]
-      color: [0.67, 0.67, 0.67]
   - name: rowbox_1
     type: containerCOMP
     parameters:
@@ -1714,7 +1699,6 @@ operators:
       align: horizlr
     position: [0, -260]
     size: [160, 130]
-    color: [0.67, 0.67, 0.67]
     children:
     - name: cell_0
       type: textCOMP
@@ -1732,7 +1716,6 @@ operators:
         vmode: fill
         display: =int(parent().parent().op('status_table')['r1c0','show'].val or 0)
       size: [160, 130]
-      color: [0.67, 0.67, 0.67]
     - name: cell_1
       type: textCOMP
       parameters:
@@ -1751,7 +1734,6 @@ operators:
         display: =int(parent().parent().op('status_table')['r1c1','show'].val or 0)
       position: [260, 0]
       size: [160, 130]
-      color: [0.67, 0.67, 0.67]
   - name: rowbox_2
     type: containerCOMP
     parameters:
@@ -1762,7 +1744,6 @@ operators:
       align: horizlr
     position: [0, -520]
     size: [160, 130]
-    color: [0.67, 0.67, 0.67]
     children:
     - name: cell_0
       type: textCOMP
@@ -1780,7 +1761,6 @@ operators:
         vmode: fill
         display: =int(parent().parent().op('status_table')['r2c0','show'].val or 0)
       size: [160, 130]
-      color: [0.67, 0.67, 0.67]
     - name: cell_1
       type: textCOMP
       parameters:
@@ -1799,7 +1779,6 @@ operators:
         display: =int(parent().parent().op('status_table')['r2c1','show'].val or 0)
       position: [260, 0]
       size: [160, 130]
-      color: [0.67, 0.67, 0.67]
   - name: rowbox_3
     type: containerCOMP
     parameters:
@@ -1810,7 +1789,6 @@ operators:
       align: horizlr
     position: [0, -780]
     size: [160, 130]
-    color: [0.67, 0.67, 0.67]
     children:
     - name: cell_0
       type: textCOMP
@@ -1828,7 +1806,6 @@ operators:
         vmode: fill
         display: =int(parent().parent().op('status_table')['r3c0','show'].val or 0)
       size: [160, 130]
-      color: [0.67, 0.67, 0.67]
     - name: cell_1
       type: textCOMP
       parameters:
@@ -1846,7 +1823,6 @@ operators:
         display: =int(parent().parent().op('status_table')['r3c1','show'].val or 0)
       position: [260, 0]
       size: [160, 130]
-      color: [0.67, 0.67, 0.67]
   - name: rowbox_4
     type: containerCOMP
     parameters:
@@ -1857,7 +1833,6 @@ operators:
       align: horizlr
     position: [0, -1040]
     size: [160, 130]
-    color: [0.67, 0.67, 0.67]
     children:
     - name: cell_0
       type: textCOMP
@@ -1875,7 +1850,6 @@ operators:
         vmode: fill
         display: =int(parent().parent().op('status_table')['r4c0','show'].val or 0)
       size: [160, 130]
-      color: [0.67, 0.67, 0.67]
     - name: cell_1
       type: textCOMP
       parameters:
@@ -1893,11 +1867,9 @@ operators:
         display: =int(parent().parent().op('status_table')['r4c1','show'].val or 0)
       position: [260, 0]
       size: [160, 130]
-      color: [0.67, 0.67, 0.67]
   - name: status_table
     type: tableDAT
     position: [300, 0]
-    color: [0.67, 0.67, 0.67]
     tags:
     - tdxn_exclude:dat_content
   - name: parexec_status
@@ -1907,7 +1879,6 @@ operators:
       pars: Status Autosavestatus Envoystatus Convoystatus Version Updatestatus Autoupdate
     position: [600, 0]
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
     dat_content: "# Any parameter the status readout SHOWS is an event: republish, once.\n# Scoped to those parameters (see the Parameters par) so unrelated Embody\n# parameter traffic -- which is constant -- never redraws the panel.\n#\n# me.parent() rather than a relative op() path: inside a DAT, op('../x')\n# resolves a level above this network and silently returns None, which is\n# exactly how this callback failed quietly the first time.\n\ndef onValueChange(par, prev):\n\tpublisher = me.parent().op('status_publish')\n\tif publisher is not None:\n\t\tpublisher.module.Refresh()\n\treturn\n"
     dat_content_format: text
   - name: status_publish
@@ -1951,6 +1922,7 @@ operators:
     fromop: =parent()
   position: [-300, -275]
   size: [130, 90]
+  color: [0.55, 0.55, 0.55]
   dat_read_only: true
 - name: window_omit
   type: windowCOMP
@@ -1964,7 +1936,6 @@ operators:
     winh: 400
   position: [700, 675]
   size: [160, 130]
-  color: [0.67, 0.67, 0.67]
 - name: embody_admin
   type: textDAT
   parameters:
@@ -2062,7 +2033,6 @@ operators:
     winh: 520
   position: [1200, 675]
   size: [160, 130]
-  color: [0.67, 0.67, 0.67]
 - name: _envoy_perform
   type: performCHOP
   parameters:
@@ -2083,60 +2053,67 @@ operators:
     autoexportroot: =parent()
   position: [-700, -650]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   comment: Envoy project performance monitor
   tags:
   - embody_internal
 - name: embot_template
   type: baseCOMP
   position: [-700, -1200]
-  color: [0.67, 0.67, 0.67]
   annotations:
   - name: envoy_bot_arm_l
     mode: networkbox
     size: [10, 26]
     color: [0.05, 0.544, 1.0]
+    utility: false
     titleHeight: 0
   - name: envoy_bot_arm_r
     mode: networkbox
     size: [10, 26]
     color: [0.05, 0.544, 1.0]
+    utility: false
     titleHeight: 0
   - name: envoy_bot_body
     mode: networkbox
     size: [30, 34]
     color: [0.05, 0.544, 1.0]
+    utility: false
     titleHeight: 0
   - name: envoy_bot_eye_l
     mode: networkbox
     size: [10, 10]
     color: [0.0, 0.0, 0.0]
+    utility: false
     titleHeight: 0
   - name: envoy_bot_eye_r
     mode: networkbox
     size: [10, 10]
     color: [0.0, 0.0, 0.0]
+    utility: false
     titleHeight: 0
   - name: envoy_bot_head
     mode: networkbox
     size: [34, 26]
     color: [0.05, 0.544, 1.0]
+    utility: false
     titleHeight: 0
   - name: envoy_bot_leg_l
     mode: networkbox
     size: [11, 24]
     color: [0.05, 0.544, 1.0]
+    utility: false
     titleHeight: 0
   - name: envoy_bot_leg_r
     mode: networkbox
     size: [11, 24]
     color: [0.05, 0.544, 1.0]
+    utility: false
     titleHeight: 0
   - name: envoy_bot_speech
     mode: annotate
     title: Embot
     size: [185, 74]
     color: [0.12, 0.12, 0.17]
+    utility: false
     backAlpha: 0.95
     bodyFontSize: 11
 - name: window_manager
@@ -2276,7 +2253,6 @@ operators:
 - name: tdxn_export_progress
   type: baseCOMP
   position: [1000, 475]
-  color: [0.67, 0.67, 0.67]
   comment: Chunked TDXN export progress dialog
   children:
   - name: win
@@ -2290,7 +2266,6 @@ operators:
       winh: 160
     position: [200, 0]
     size: [160, 130]
-    color: [0.67, 0.67, 0.67]
   - name: dialog
     type: containerCOMP
     parameters:
@@ -2302,7 +2277,6 @@ operators:
       bgalpha: 1
     position: [200, 200]
     size: [160, 130]
-    color: [0.67, 0.67, 0.67]
     children:
     - name: title
       type: textCOMP
@@ -2323,7 +2297,6 @@ operators:
         bgalpha: 1
       position: [200, 0]
       size: [160, 130]
-      color: [0.67, 0.67, 0.67]
     - name: bar_bg
       type: containerCOMP
       parameters:
@@ -2337,7 +2310,6 @@ operators:
         bgalpha: 1
       position: [200, -400]
       size: [160, 130]
-      color: [0.67, 0.67, 0.67]
       children:
       - name: bar_fill
         type: containerCOMP
@@ -2349,7 +2321,6 @@ operators:
           bgalpha: 1
         position: [200, 0]
         size: [160, 130]
-        color: [0.67, 0.67, 0.67]
     - name: status
       type: textCOMP
       parameters:
@@ -2369,7 +2340,6 @@ operators:
         bgalpha: 1
       position: [200, -200]
       size: [160, 130]
-      color: [0.67, 0.67, 0.67]
     - name: cancel_btn
       type: buttonCOMP
       parameters:
@@ -2396,6 +2366,7 @@ operators:
         - viewer
         position: [275, 175]
         size: [130, 90]
+        color: [0.55, 0.55, 0.55]
         inputs:
         - par1
       - name: par1
@@ -2410,6 +2381,7 @@ operators:
         - viewer
         position: [65, 175]
         size: [130, 90]
+        color: [0.55, 0.55, 0.55]
       - name: text
         type: textCOMP
         parameters:
@@ -2446,6 +2418,7 @@ operators:
         - viewer
         position: [74, 26]
         size: [113, 96]
+        color: [0.55, 0.55, 0.55]
       - name: parexec1
         type: parameterexecuteDAT
         parameters:
@@ -2458,6 +2431,7 @@ operators:
         - viewer
         position: [66, -83]
         size: [128, 66]
+        color: [0.55, 0.55, 0.55]
         dat_content: "# par - the Par object that has changed\n# prev - the previous value\n\ndef onValueChange(par, prev):\n\tif not parent().panel.select :\n\t\tparent().panel.state = par.eval()\n\treturn"
         dat_content_format: text
       - name: panelexec1
@@ -2473,6 +2447,7 @@ operators:
         - viewer
         position: [247, -81]
         size: [126, 62]
+        color: [0.55, 0.55, 0.55]
         dat_content: "# panelValue - the PanelValue object that changed\n# Make sure the corresponding toggle is enabled in the Panel Execute DAT.\n\ndef onValueChange(panelValue):\n\tparent().par.value0 = panelValue\n\treturn"
         dat_content_format: text
     - name: title_callbacks
@@ -2484,7 +2459,6 @@ operators:
       - -showDocked
       position: [200, -160]
       size: [160, 130]
-      color: [0.67, 0.67, 0.67]
       dock: title
       dat_content: "# Text Component callbacks\n\nfrom typing import Any, Dict\n\ndef onValueChange(comp: textCOMP, value: str, prevValue: str):\n\t\"\"\"\n\tCalled whenever the text component's value parameter changes for any reason\n\tincluding typing in the text window or changing the parameter directly. The\n\tcallback is equivalent to the onValueChange in the parameter exectute DAT.\n\t\n\tArgs:\n\t\tcomp: the text component\n\t\tvalue: the new value\n\t\tprevValue: the previous value\n\t\"\"\"\n\t#debug('\\nonValueChange comp:', comp.path, '- new value: ', value,\n\t#\t  ', prev value: ', prevValue )\n\treturn\n\t\ndef onFocus(comp: textCOMP):\n\t\"\"\"\n\tCalled when one of the text components viewers gets keyboard focus. \n\t\n\tArgs:\n\t\tcomp: the text component\n\t\"\"\"\n\t#debug('\\nonFocus comp:', comp.path)\n\treturn\n\ndef onFocusEnd(comp: textCOMP, info: Dict[str, str]):\n\t\"\"\"\n\tCalled when one of the text component's viewers loses keyboard focus. In\n\tregular editing mode this is right after the contents are saved back to the\n\tvalue parameter. This function is called everytime the viewer loses focus,\n\teven if the text does not change.\n\t\n\tArgs:\n\t\tcomp: the text component\n\t\tinfo: a dictionary containing information about the event including:\n\t\t\treason: a string indicating what caused the viewer to lose focus\n\t\t\t\te.g. 'enter', 'escape', 'tab', 'unknown'\n\t\n\t\"\"\"\n\t#debug('\\nonFocusEnd comp:', comp.path, '- info:\\n', info)\n\treturn\n\t\ndef onTextEdit(comp: textCOMP):\n\t\"\"\"\n\tCalled each time the contents of the text component viewer change i.e. when\n\ttyping a character, deleting text, cutting or pasting. \n\t\n\tArgs:\n\t\tcomp: the text component\n\t\"\"\"\n\t#debug('\\nonTextEdit comp:', comp.path, '- text: ', comp.editText)\n\treturn\n\t\ndef onTextEditEnd(comp: textCOMP, value: str, prevValue: str):\n\t\"\"\"\n\tCalled when the user finishes editing and the value has been changed. Not\n\tcalled in 'Continuous Edit' mode. Use onTextEdit and onFocusEnd when using\n\tcontinuous editing.\n\n\tNote: Any Python undo blocks created by this callback will be included in\n\tthe undo step for the change to the text field.\n\t\n\tArgs:\n\t\tcomp: the text component\n\t\tvalue: the new value\n\t\tprevValue: the previous value\n\t\"\"\"\n\t#debug('\\nonTextEditEnd comp:', comp.path, '- new value: ', value,\n\t#\t  ', prev value: ', prevValue )\n\treturn\n"
       dat_content_format: text
@@ -2497,7 +2471,6 @@ operators:
       - -showDocked
       position: [200, -360]
       size: [160, 130]
-      color: [0.67, 0.67, 0.67]
       dock: status
       dat_content: "# Text Component callbacks\n\nfrom typing import Any, Dict\n\ndef onValueChange(comp: textCOMP, value: str, prevValue: str):\n\t\"\"\"\n\tCalled whenever the text component's value parameter changes for any reason\n\tincluding typing in the text window or changing the parameter directly. The\n\tcallback is equivalent to the onValueChange in the parameter exectute DAT.\n\t\n\tArgs:\n\t\tcomp: the text component\n\t\tvalue: the new value\n\t\tprevValue: the previous value\n\t\"\"\"\n\t#debug('\\nonValueChange comp:', comp.path, '- new value: ', value,\n\t#\t  ', prev value: ', prevValue )\n\treturn\n\t\ndef onFocus(comp: textCOMP):\n\t\"\"\"\n\tCalled when one of the text components viewers gets keyboard focus. \n\t\n\tArgs:\n\t\tcomp: the text component\n\t\"\"\"\n\t#debug('\\nonFocus comp:', comp.path)\n\treturn\n\ndef onFocusEnd(comp: textCOMP, info: Dict[str, str]):\n\t\"\"\"\n\tCalled when one of the text component's viewers loses keyboard focus. In\n\tregular editing mode this is right after the contents are saved back to the\n\tvalue parameter. This function is called everytime the viewer loses focus,\n\teven if the text does not change.\n\t\n\tArgs:\n\t\tcomp: the text component\n\t\tinfo: a dictionary containing information about the event including:\n\t\t\treason: a string indicating what caused the viewer to lose focus\n\t\t\t\te.g. 'enter', 'escape', 'tab', 'unknown'\n\t\n\t\"\"\"\n\t#debug('\\nonFocusEnd comp:', comp.path, '- info:\\n', info)\n\treturn\n\t\ndef onTextEdit(comp: textCOMP):\n\t\"\"\"\n\tCalled each time the contents of the text component viewer change i.e. when\n\ttyping a character, deleting text, cutting or pasting. \n\t\n\tArgs:\n\t\tcomp: the text component\n\t\"\"\"\n\t#debug('\\nonTextEdit comp:', comp.path, '- text: ', comp.editText)\n\treturn\n\t\ndef onTextEditEnd(comp: textCOMP, value: str, prevValue: str):\n\t\"\"\"\n\tCalled when the user finishes editing and the value has been changed. Not\n\tcalled in 'Continuous Edit' mode. Use onTextEdit and onFocusEnd when using\n\tcontinuous editing.\n\n\tNote: Any Python undo blocks created by this callback will be included in\n\tthe undo step for the change to the text field.\n\t\n\tArgs:\n\t\tcomp: the text component\n\t\tvalue: the new value\n\t\tprevValue: the previous value\n\t\"\"\"\n\t#debug('\\nonTextEditEnd comp:', comp.path, '- new value: ', value,\n\t#\t  ', prev value: ', prevValue )\n\treturn\n"
       dat_content_format: text
@@ -2507,7 +2480,6 @@ operators:
       panels: dialog/cancel_btn
     position: [200, -200]
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
     dat_content: "# Cancel button for the chunked TDN export progress dialog.\n\ndef onOffToOn(panelValue):\n\tparent.Embody.ext.TDXN.cancelExport()\n\treturn\n"
     dat_content_format: text
 annotations:
@@ -2518,6 +2490,8 @@ annotations:
   position: [-770, -1270]
   size: [600, 370]
   color: [0.45, 0.45, 0.45]
+  utility: false
+  colorFromNode: true
 - name: annotate2
   mode: annotate
   title: Collection -- community / embody.tools client
@@ -2525,6 +2499,8 @@ annotations:
   position: [130, -620]
   size: [300, 370]
   color: [0.45, 0.45, 0.45]
+  utility: false
+  colorFromNode: true
 - name: annotate3
   mode: annotate
   title: Updater -- in-place self-update
@@ -2550,6 +2526,7 @@ annotations:
   position: [-2570, 230]
   size: [2070, 1330]
   color: [0.485, 0.0, 0.2748]
+  utility: false
   opacity: 0.9
 - name: annotation_tagging
   mode: annotate
@@ -2558,6 +2535,8 @@ annotations:
   position: [-800, -700]
   size: [700, 597]
   color: [0.1981, 0.5, 0.1765]
+  utility: false
+  nodeColor: [0.55, 0.55, 0.55]
   opacity: 0.9
 - name: annotation_ui
   mode: annotate
@@ -2565,6 +2544,8 @@ annotations:
   text: 'All user-facing components: toolbar, list view, tagger panel, manager window, and popup windows.'
   size: [1620, 1000]
   color: [0.45, 0.45, 0.45]
+  utility: false
+  colorFromNode: true
   opacity: 0.9
 - name: annotation_windows
   mode: annotate
@@ -2573,4 +2554,5 @@ annotations:
   position: [100, 600]
   size: [1398, 310]
   color: [0.574, 0.574, 0.574]
+  utility: false
   opacity: 0.9

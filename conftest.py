@@ -38,6 +38,7 @@ Popen.kill on win32); any kill made INSIDE a spawned child or script
 from __future__ import annotations
 
 import base64
+import glob
 import inspect
 import operator
 import os
@@ -408,9 +409,13 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     heartbeat left under THIS pid (a stale one is what killed TD)."""
     if _fence is None:
         return
-    beat = os.path.join(_fence.run_dir, 'envoy-bridge-%d.heartbeat'
-                        % os.getpid())
-    if os.path.exists(beat):  # the run dir is fresh: this run wrote it
+    name = 'envoy-bridge-%d.heartbeat' % os.getpid()
+    # a bridge writes in an embody-bridge-* folder of the run's temp dir,
+    # and wrote in the temp dir itself through 6.3.11. The run dir is fresh:
+    # this run wrote whatever is found.
+    run_dir = glob.escape(_fence.run_dir)
+    for beat in (glob.glob(os.path.join(run_dir, name))
+                 + glob.glob(os.path.join(run_dir, 'embody-bridge-*', name))):
         session.exitstatus = 1
         print('\nKILL FENCE: %s exists -- a bridge heartbeat naming this '
               'pid is what a later stale-bridge cleanup killed' % beat)

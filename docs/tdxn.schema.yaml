@@ -157,7 +157,7 @@ properties:
       maximum: 1
     minItems: 3
     maxItems: 3
-    description: Target COMP's node color [r, g, b] if different from default. Added in v1.1.
+    description: Target COMP's node color [r, g, b]. Omitted when it is the color TouchDesigner gives the type at creation; a rebuild (clear_first) from a file that names the target's `type` then sets a COMP with no TOX or TDXN tag back to it. Added in v1.1.
   tags:
     type: array
     items:
@@ -575,7 +575,19 @@ $defs:
           maximum: 1
         minItems: 3
         maxItems: 3
-        description: Background color [r, g, b] as floats 0.0-1.0.
+        description: Background color [r, g, b] as floats 0.0-1.0, as it evaluates at export.
+      colorFromNode:
+        type: boolean
+        description: True when the background still follows the node color, as on a new annotation.
+      nodeColor:
+        type: array
+        items:
+          type: number
+          minimum: 0
+          maximum: 1
+        minItems: 3
+        maxItems: 3
+        description: The annotation's own node color, when the background does not follow it.
       opacity:
         type: number
         minimum: 0
@@ -592,6 +604,24 @@ $defs:
       bodyFontSize:
         type: number
         description: Body font size. Omitted when 10.
+      utility:
+        type: boolean
+        description: False for an annotation that is not a utility operator. Absent means utility.
+      parameters:
+        type: object
+        additionalProperties:
+          $ref: '#/$defs/parameterValue'
+        description: Parameters on the annotation's own pages that differ from a new annotation's,
+          and any summary parameter held by an expression or bind. A name that is not one of the
+          annotation's own parameters is ignored on import.
+      tags:
+        type: array
+        items:
+          type: string
+        description: Annotation operator tags.
+      comment:
+        type: string
+        description: Comment on the annotation operator.
   operator:
     type: object
     required:
@@ -619,7 +649,7 @@ $defs:
           type: integer
         minItems: 2
         maxItems: 2
-        description: 'Node tile size [width, height]. Default: [200, 100].'
+        description: 'Node tile size [width, height]. Omitted only when [200, 100] on a type created at that size.'
       color:
         type: array
         items:
@@ -628,7 +658,7 @@ $defs:
           maximum: 1
         minItems: 3
         maxItems: 3
-        description: 'Node color [r, g, b] as floats 0.0-1.0. Default: [0.545, 0.545, 0.545].'
+        description: 'Node color [r, g, b] as floats 0.0-1.0. Omitted when it is the color TouchDesigner gives the type at creation.'
       comment:
         type: string
         description: Annotation text on the node.
@@ -712,7 +742,7 @@ $defs:
         type: array
         items:
           $ref: '#/$defs/operator'
-        description: Child operators (COMPs only, excluding palette clones).
+        description: Child operators (COMPs only, excluding palette clones). An empty array means the COMP holds nothing.
       annotations:
         type: array
         items:

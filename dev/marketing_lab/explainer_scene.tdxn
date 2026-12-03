@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 1
-generator: Embody/6.2.71
+generator: Embody/6.3.11
 td_build: 099.2025.33230
 network_path: /marketing_lab/explainer_scene
 options:
@@ -10,12 +10,10 @@ options:
 type_defaults:
   tableDAT:
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   textDAT:
     flags:
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   textTOP:
     parameters:
       alignx: left
@@ -26,7 +24,6 @@ type_defaults:
       resolutionh: 1080
       resolutionw: 1920
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
 type: baseCOMP
 custom_pars:
   Scene:
@@ -62,7 +59,6 @@ operators:
   - display
   position: [1400, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - glsl_scene
 - name: texts
@@ -949,7 +945,6 @@ operators:
       arraytype: texturebuffer
   position: [1000, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - text_glyphs
   - text_title
@@ -979,7 +974,6 @@ operators:
     autoexportroot: =parent()
   position: [600, -600]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: text_glyphs
   type: textTOP
   parameters:
@@ -1001,7 +995,6 @@ operators:
     callbacks: script_layout_callbacks
   position: [200, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   dat_read_only: true
 - name: glsl_scene_info
   type: infoDAT
@@ -1011,7 +1004,6 @@ operators:
   - viewer
   position: [1075, -120]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   dock: glsl_scene
   dat_read_only: true
 - name: glsl_scene_pixel

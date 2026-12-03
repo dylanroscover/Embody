@@ -111,6 +111,7 @@ class _FakeTD:
         self.busy_traps = 0     # latches armed between a probe and an apply
         self.errors = 0
         self.ext_count = 3
+        self.cleans_paths = True
         self.source_dats = {}
         self.log_n = 0
         self.settle_at = 0.0
@@ -207,6 +208,10 @@ class _FakeTD:
                     'errors': [], 'warnings': []}
         if name == 'get_externalizations':
             return {'count': self.ext_count, 'externalizations': []}
+        if name == 'get_op_flags':
+            handed = arguments['op_path']
+            return {'path': '/' + handed.strip('/') if self.cleans_paths
+                    else handed}
         raise RuntimeError(f'{name}: unscripted tool')
 
     def py(self, port, code):
@@ -337,7 +342,8 @@ class TestHappyPath(_Case):
         for name in ('installed_version', 'dialog_guard', 'manifest',
                      'stage_update', 'apply_update', 'verify_update',
                      'update_identity', 'update_health', 'externalizations',
-                     'custom_pars', 'source_dats', 'up_to_date', 'backup',
+                     'custom_pars', 'source_dats', 'up_to_date',
+                     'clean_paths', 'backup',
                      'rollback_trigger',
                      'rollback',
                      'rollback_version', 'rollback_identity',
@@ -842,6 +848,15 @@ class TestFailureModes(_Case):
     def test_no_git_history_answers_for_all_source(self):
         self._old_tox_holds_old_code()
         self.assertFalse(self._run()['ok'])
+
+    def test_an_updated_build_that_takes_a_doubled_path_as_written_fails(self):
+        """The fresh-install probe ran on the previous release, so this
+        step is the only one that reads the path cleaning of the build
+        under test."""
+        self.td.cleans_paths = False
+        res = self._run()
+        self.assertFalse(res['ok'])
+        self.assertFalse(self._step(res, 'clean_paths')['ok'])
 
     def test_a_check_that_does_not_read_up_to_date_fails(self):
         ctx = self._ctx()

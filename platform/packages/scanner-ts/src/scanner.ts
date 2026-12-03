@@ -131,7 +131,7 @@ interface SourceScanResult {
 
 export function scanTdxn(
   tdxn: Record<string, unknown>,
-  scannerVersion = "v6-scan-ts-1"
+  scannerVersion = "v6-scan-ts-2"
 ): CapabilityJson {
   const counts = emptyCapabilityCounts();
   const findings: ScanFinding[] = [];
@@ -320,6 +320,19 @@ function scanOperatorLike(
   scanSequences(opData.sequences, opPath, opType, params, state);
   scanStorage(opData, opPath, state);
   scanExternalRefs(opData, opPath, state);
+  scanAnnotations(opData.annotations, opPath, state);
+}
+
+// The importer applies an annotation entry's `parameters` like an operator's,
+// so an expression there is live code surface.
+function scanAnnotations(annotations: unknown, opPath: string, state: ScanState): void {
+  for (const ann of safeList(annotations)) {
+    if (!isRecord(ann) || !isRecord(ann.parameters)) {
+      continue;
+    }
+    const name = typeof ann.name === "string" && ann.name ? ann.name : "<unnamed>";
+    scanParameters(ann.parameters, joinPath(opPath, name), state);
+  }
 }
 
 function scanExternalRefs(opData: TdxnRecord, opPath: string, state: ScanState): void {

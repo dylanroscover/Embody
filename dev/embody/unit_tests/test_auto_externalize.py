@@ -81,6 +81,40 @@ class TestAutoExternalize(EmbodyTestCase):
         self.assertEqual(self._decide(c), self.embody.par.Tdxntag.val)
         self.assertIsNotNone(self._decide(d))
 
+    # --- palette components ---
+
+    def test_only_a_palette_component_td_can_refill_is_skipped(self):
+        """A user's own COMP that shares a palette name (`feedback`, issue
+        #209) was skipped with everything inside it, on the name alone."""
+        saved = self.embody.ext.TDXN._palette_catalog
+        self.embody.ext.TDXN._palette_catalog = {
+            'feedback': {'type': 'baseCOMP', 'min_children': 1},
+            'widget': {'type': 'baseCOMP', 'min_children': 0}}
+        try:
+            self.embody.par.Autoexternalize = 'both'
+            mine = self._box.create('baseCOMP', 'feedback')
+            inside = mine.create('textDAT', 'authored')
+            self.assertTrue(self.embody.ext.TDXN._isPaletteClone(mine),
+                            'precondition: the name alone classifies it')
+            self.assertEqual(self._decide(mine), self.embody.par.Tdxntag.val)
+            self.assertIsNotNone(self._decide(inside))
+            self._box.create('baseCOMP', 'master').create('textDAT', 'stock')
+            clone = self._box.create('baseCOMP', 'widget')
+            clone.par.enablecloning = True
+            clone.par.clone = 'master'
+            clone.cook(force=True)
+            stock = clone.op('stock')
+            self.assertIsNotNone(stock, 'precondition: the clone synced')
+            self.assertIsNone(self._decide(clone))
+            self.assertIsNone(self._decide(stock))
+            # cloning off: TD refills nothing, the export writes it in
+            # full, so it is content to this walk as well
+            clone.par.enablecloning = False
+            self.assertEqual(self._decide(clone), self.embody.par.Tdxntag.val)
+            self.assertIsNotNone(self._decide(stock))
+        finally:
+            self.embody.ext.TDXN._palette_catalog = saved
+
     # --- non-externalizable family ---
 
     def test_top_never_externalized(self):

@@ -143,7 +143,8 @@ class TestDeleteCleanup(EmbodyTestCase):
 
         self.embody_ext.removeListerRow(old_path, old_rel)
 
-        default_color = (0.55, 0.55, 0.55)
+        default_color = tuple(
+            self.workspace.create(baseCOMP, 'fresh_color').color)
         color = comp.color
         close = all(abs(a - b) < 0.02 for a, b in zip(color, default_color))
         self.assertTrue(close, f'Color should reset to default, got {color}')
@@ -202,7 +203,8 @@ class TestDeleteCleanup(EmbodyTestCase):
         self.assertNotIn(py_tag, swapped.tags, 'tag must be removed')
         # Color reset runs AFTER the par-clearing that used to raise --
         # it completing proves the cleanup no longer aborts mid-way.
-        default_color = (0.55, 0.55, 0.55)
+        default_color = tuple(
+            self.workspace.create(selectDAT, 'fresh_color').color)
         close = all(abs(a - b) < 0.02
                     for a, b in zip(swapped.color, default_color))
         self.assertTrue(close,
@@ -237,6 +239,126 @@ class TestDeleteCleanup(EmbodyTestCase):
         """RemoveListerRow with a path not in the table should not crash."""
         # Should not raise
         self.embody_ext.removeListerRow('/nonexistent/path', 'fake/file.tox')
+
+    # =========================================================================
+    # the folder a deleted file leaves empty
+    # =========================================================================
+
+    def _removeNow(self, remove) -> None:
+        """Run `remove`, then the deletes the extension put off to a later
+        frame (after it, as the frames would)."""
+        mod = self.embody.op('EmbodyExt').module
+        delayed, later = run, []
+        had, prior = 'run' in vars(mod), vars(mod).get('run')
+
+        def collect(target, *args, **kwargs):
+            if callable(target):
+                return later.append(lambda: target(*args))
+            return delayed(target, *args, **kwargs)
+        mod.run = collect
+        try:
+            remove()
+        finally:
+            if had:
+                mod.run = prior
+            else:
+                del mod.run
+        for call in later:
+            call()
+
+    def test_a_removed_tdxn_file_takes_its_emptied_folder(self):
+        """A removed .tox or .py did; a nested TDXN COMP's folder stayed."""
+        inner = self.workspace.create(baseCOMP, 'outer_tdxn').create(
+            baseCOMP, 'inner')
+        inner.tags.add(self.embody.par.Tdxntag.val)
+        self.embody_ext.handleAddition(inner)
+        rel = self.embody_ext.Externalizations[inner.path, 'rel_file_path'].val
+        file = self.embody_ext.buildAbsolutePath(
+            self.embody_ext.normalizePath(rel)).resolve()
+        self.assertTrue(file.is_file(), rel)
+        self.assertEqual(file.parent.name, 'outer_tdxn')
+        try:
+            self._removeNow(lambda: self.embody_ext.removeTDXNEntry(
+                inner.path, delete_file=True))
+            self.assertFalse(file.exists())
+            self.assertFalse(file.parent.exists(), 'the emptied folder')
+        finally:
+            file.unlink(missing_ok=True)
+            self._rmdirEmpty(file.parent)
+
+    @staticmethod
+    def _rmdirEmpty(*folders) -> None:
+        for folder in folders:
+            if folder.is_dir() and not any(folder.iterdir()):
+                folder.rmdir()
+
+    def _workspaceFolder(self):
+        return self.embody_ext.buildAbsolutePath(
+            self.embody_ext._buildTDXNRelPath(self.workspace)).with_suffix('')
+
+    def test_emptied_folders_stop_at_the_first_one_in_use(self):
+        import tempfile
+        from pathlib import Path
+        base = self._workspaceFolder()
+        deep = base / 'a' / 'b'
+        deep.mkdir(parents=True, exist_ok=True)
+        keep = base / 'keep.txt'
+        keep.write_text('in use')
+        outside = Path(tempfile.mkdtemp(prefix='embody-test-'))
+        try:
+            self.embody_ext._removeEmptyParents(deep / 'gone.tdxn')
+            self.assertFalse((base / 'a').exists())
+            self.assertTrue(keep.is_file())
+            # '..' inside the project: the walk ends at it, on its side
+            (base / 'a').mkdir()
+            (base / 'c').mkdir()
+            self.embody_ext._removeEmptyParents(
+                base / 'a' / '..' / 'c' / 'gone.tdxn')
+            self.assertFalse((base / 'c').exists())
+            self.assertTrue((base / 'a').is_dir())
+            # outside the project: left alone, empty or not
+            self.embody_ext._removeEmptyParents(outside / 'gone.tdxn')
+            self.assertTrue(outside.is_dir())
+            # nor by a row that spells its way out with '..'
+            beside = Path(tempfile.mkdtemp(
+                prefix='embody-test-', dir=Path(project.folder).parent))
+            try:
+                self.embody_ext._removeEmptyParents(
+                    Path(project.folder) / '..' / beside.name / 'gone.tdxn')
+                self.assertTrue(beside.is_dir())
+            finally:
+                if beside.is_dir():
+                    beside.rmdir()
+        finally:
+            outside.rmdir()
+            keep.unlink()
+            self._rmdirEmpty(deep, deep.parent, base / 'c', base)
+
+    def test_a_linked_folder_is_never_pruned(self):
+        """rmdir on a link removes the link whatever it points at, and an
+        emptied target leaves it dangling. The walk stops at a link."""
+        import os
+        import sys
+        base = self._workspaceFolder() / 'link_case'
+        real, link = base / 'real', base / 'link'
+        real.mkdir(parents=True, exist_ok=True)
+        if sys.platform == 'win32':
+            import _winapi
+            _winapi.CreateJunction(str(real), str(link))
+        else:
+            os.symlink(real, link, target_is_directory=True)
+        try:
+            (link / 'sub').mkdir()
+            self.embody_ext._removeEmptyParents(link / 'sub' / 'gone.tdxn')
+            self.assertFalse((real / 'sub').exists(), 'below the link')
+            self.assertTrue(real.is_dir(), 'the target of the link')
+            self.assertTrue(os.path.lexists(link), 'the link')
+        finally:
+            self._rmdirEmpty(real / 'sub')
+            if os.path.lexists(link):
+                # removes the link alone, never what it points at
+                os.rmdir(link) if sys.platform == 'win32' else os.unlink(link)
+            self._rmdirEmpty(real, base, base.parent)
 
     # =========================================================================
     # _checkFileReferences

@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 5
-generator: Embody/6.2.74
+generator: Embody/6.3.11
 td_build: 099.2025.33230
 network_path: /specimen_lab/tile_zoom_type
 options:
@@ -12,8 +12,9 @@ type_defaults:
     parameters:
       alpha4: 0
       blue3: 0
+    flags:
+    - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   rampTOP:
     parameters:
       format: rgba32float
@@ -22,14 +23,14 @@ type_defaults:
       premultrgbbyalpha: false
       resolutionh: =parent.Specimen.par.Resolution
       resolutionw: =parent.Specimen.par.Resolution
+    flags:
+    - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   tableDAT:
     flags:
     - -showDocked
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
 type: baseCOMP
 custom_pars:
   Tile Zoom:
@@ -215,6 +216,8 @@ custom_pars:
     value: =min(1.0, max(0.0, (me.par.Phasenow.eval() - me.par.Thold.eval()) / max(0.001, me.par.Tout.eval() - me.par.Thold.eval())))
 parameters:
   parentshortcut: Specimen
+flags:
+- viewer
 color: [0.3, 0.5, 0.9]
 tags:
 - tdxn
@@ -223,11 +226,8 @@ operators:
   type: outTOP
   parameters:
     label: =me.name
-  flags:
-  - display
   position: [3200, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - remap_tiles
 - name: ramp_x
@@ -254,7 +254,6 @@ operators:
     format: rgba32float
   position: [2000, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - channelmix_rest
   - ramp_y
@@ -294,9 +293,10 @@ operators:
     outputresolution: custom
     resolutionw: =parent.Specimen.par.Resolution
     resolutionh: =parent.Specimen.par.Resolution
+  flags:
+  - viewer
   position: [0, -900]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: ramp_x_keys
   type: tableDAT
   position: [1200, -120]
@@ -343,9 +343,10 @@ operators:
   type: remapTOP
   parameters:
     extend: hold
+  flags:
+  - viewer
   position: [2800, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - text_glyph
   - cross_uv

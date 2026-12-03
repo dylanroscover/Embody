@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 23
-generator: Embody/6.2.73
+generator: Embody/6.3.12
 td_build: 099.2025.33230
 network_path: /specimen_lab/thermite_and_freon
 options:
@@ -13,10 +13,8 @@ type_defaults:
       autoexportroot: =parent()
       file: =app.configFolder+'/Audio/Notify.aiff'
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   blurTOP:
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   constantTOP:
     parameters:
       alpha: 0
@@ -25,50 +23,40 @@ type_defaults:
       colorr: 0
       outputresolution: custom
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   feedbackPOP:
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   feedbackTOP:
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   geometryCOMP:
     parameters:
       material: sprite_sediment
     size: [160, 130]
-    color: [0.67, 0.67, 0.67]
   glslPOP:
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   glslTOP:
     parameters:
       premultrgbbyalpha: false
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   glslmultiTOP:
     parameters:
+      computedat: ''
       premultrgbbyalpha: false
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   gridPOP:
     parameters:
       surftype: points
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   infoDAT:
     flags:
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   nullPOP:
     flags:
     - display
     - render
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   nullTOP:
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   renderTOP:
     parameters:
       antialias: aa1
@@ -78,26 +66,22 @@ type_defaults:
       resolutionh: =parent.Specimen.par.Resolution
       resolutionw: =parent.Specimen.par.Resolution * parent.Specimen.par.Aspect
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   tableDAT:
     flags:
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   textDAT:
     parameters:
       language: glsl
     flags:
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   toptoCHOP:
     parameters:
       autoexportroot: =parent()
       outputcolorspace: passthrough
       rate: =me.time.rate
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
 type: baseCOMP
 custom_pars:
   World:
@@ -558,7 +542,6 @@ operators:
     label: =me.name
   position: [8000, -800]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - glsl_finish
 - name: blur_heat
@@ -846,6 +829,7 @@ operators:
   type: glslTOP
   parameters:
     pixeldat: glsl_orbit_pixel
+    computedat: ''
     outputresolution: custom
     resolutionw: 6
     resolutionh: 1
@@ -932,6 +916,7 @@ operators:
   type: glslTOP
   parameters:
     pixeldat: glsl_bright_pixel
+    computedat: ''
     outputresolution: half
     format: rgba16float
   position: [6400, -1200]
@@ -941,6 +926,7 @@ operators:
   type: glslTOP
   parameters:
     pixeldat: glsl_canopy_pixel
+    computedat: ''
     outputresolution: custom
     resolutionw: =512 * parent.Specimen.par.Aspect
     resolutionh: 512
@@ -999,6 +985,7 @@ operators:
   type: glslTOP
   parameters:
     pixeldat: glsl_ground_pixel
+    computedat: ''
     format: rgba16float
   sequences:
     vec:
@@ -1020,6 +1007,7 @@ operators:
   type: glslTOP
   parameters:
     pixeldat: glsl_stream_pixel
+    computedat: ''
     outputresolution: custom
     resolutionw: =parent.Specimen.par.Simresolution * parent.Specimen.par.Aspect
     resolutionh: =parent.Specimen.par.Simresolution
@@ -1067,7 +1055,6 @@ operators:
     orthowidth: =parent.Specimen.par.Aspect
   position: [2400, -2800]
   size: [160, 130]
-  color: [0.67, 0.67, 0.67]
   children:
   - name: file1
     type: fileinPOP
@@ -1077,7 +1064,6 @@ operators:
     - display
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
 - name: geo_sediment
   type: geometryCOMP
   position: [2400, -2400]
@@ -1342,6 +1328,7 @@ operators:
   type: glslTOP
   parameters:
     pixeldat: glsl_streaks_pixel
+    computedat: ''
     format: rgba16float
   sequences:
     vec:
@@ -1358,6 +1345,7 @@ operators:
   type: glslTOP
   parameters:
     pixeldat: glsl_terrain_pixel
+    computedat: ''
     outputresolution: custom
     resolutionw: =parent.Specimen.par.Resolution * parent.Specimen.par.Aspect / 2
     resolutionh: =parent.Specimen.par.Resolution // 2
@@ -1392,7 +1380,6 @@ operators:
     format: rgba32float
   position: [2000, -600]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: sound_events
   type: executeDAT
   parameters:
@@ -1400,7 +1387,6 @@ operators:
     framestart: true
   position: [2400, -4800]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   dat_content: |
     """Sound for the thermite_and_freon specimen.
 
@@ -1535,6 +1521,7 @@ operators:
   type: glslTOP
   parameters:
     pixeldat: glsl_pressure_pixel
+    computedat: ''
     npasses: =parent.Specimen.par.Pressureiterations
     format: rgba32float
   sequences:
@@ -1812,7 +1799,6 @@ operators:
     depthwriting: false
   position: [2000, -2400]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: const_bed_levels
   type: constantCHOP
   parameters:
@@ -1828,7 +1814,6 @@ operators:
       value: =me.fetch('beds', (0.0, 0.0, 0.0))[2]
   position: [1600, -4800]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: const_drops_seed
   type: constantTOP
   parameters:

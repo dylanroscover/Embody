@@ -98,18 +98,26 @@ class TestMCPParameters(EmbodyTestCase):
     def test_get_parameter_broken_bind(self):
         dst = self.sandbox.create(geometryCOMP, 'bind_broken')
         dst.par.tx.bindExpr = "op('missing_src').par.tx"
-        result = self.envoy._get_parameter(op_path=dst.path, par_name='tx')
+        try:
+            result = self.envoy._get_parameter(op_path=dst.path, par_name='tx')
+        finally:
+            left = self.clearHeldErrors(dst.par.tx)
         self.assertNotIn('error', result)
         self.assertIsNone(result['bindMaster'])
+        self.assertEqual(left, [], 'the test leaves no error behind')
 
     def test_get_parameter_unevaluable_expression(self):
         # a failing eval must not hide the mode and expression (issue 201)
         comp = self.sandbox.create(geometryCOMP, 'bad_expr')
         comp.par.tx.expr = "op('does_not_exist').par.tx + 1"
-        result = self.envoy._get_parameter(op_path=comp.path, par_name='tx')
+        try:
+            result = self.envoy._get_parameter(op_path=comp.path, par_name='tx')
+        finally:
+            left = self.clearHeldErrors(comp.par.tx)
         self.assertNotIn('error', result)
         self.assertEqual(result['expression'], "op('does_not_exist').par.tx + 1")
         self.assertStartsWith(result['value'], '<eval error:')
+        self.assertEqual(left, [], 'the test leaves no error behind')
 
     # an export only applies on a later frame, so the source naming is
     # tested directly: a Channel's or Cell's bool() and str() are its value

@@ -36,11 +36,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
           130,
           90
         ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
-        ],
         "inputs": [
           "bloom_glow"
         ]
@@ -56,11 +51,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
           130,
           90
         ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
-        ],
         "inputs": [
           "glsl_flock"
         ]
@@ -75,11 +65,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ],
         "inputs": [
           "render_swarm"
@@ -117,11 +102,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -134,11 +114,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -151,11 +126,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ],
         "inputs": [
           "source_points"
@@ -171,11 +141,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -184,11 +149,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -233,11 +193,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ],
         "inputs": [
           "particle_pop"
@@ -341,11 +296,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
           130,
           90
         ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
-        ],
         "inputs": [
           "res_up"
         ]
@@ -360,11 +310,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ],
         "inputs": [
           "glsl_colorize"
@@ -406,11 +351,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ],
         "inputs": [
           "glsl_seed"
@@ -557,11 +497,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -574,11 +509,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ],
         "inputs": [
           "glsl_kaleido"
@@ -613,11 +543,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ],
         "inputs": [
           "glsl_source",
@@ -740,11 +665,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
             "size": [
               130,
               90
-            ],
-            "color": [
-              0.67,
-              0.67,
-              0.67
             ]
           }
         ]
@@ -773,11 +693,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
               130,
               90
             ],
-            "color": [
-              0.67,
-              0.67,
-              0.67
-            ],
             "inputs": [
               "facet_normals"
             ]
@@ -793,11 +708,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
               130,
               90
             ],
-            "color": [
-              0.67,
-              0.67,
-              0.67
-            ],
             "inputs": [
               "grid_terrain"
             ]
@@ -808,11 +718,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
             "size": [
               130,
               90
-            ],
-            "color": [
-              0.67,
-              0.67,
-              0.67
             ]
           },
           {
@@ -825,11 +730,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
             "size": [
               130,
               90
-            ],
-            "color": [
-              0.67,
-              0.67,
-              0.67
             ],
             "inputs": [
               "glsl_terrain"
@@ -864,11 +764,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
           130,
           90
         ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
-        ],
         "inputs": [
           "comp_sky"
         ]
@@ -900,11 +795,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
             "size": [
               130,
               90
-            ],
-            "color": [
-              0.67,
-              0.67,
-              0.67
             ],
             "inputs": [
               "tube_attenuated"
@@ -969,11 +859,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
             "size": [
               130,
               90
-            ],
-            "color": [
-              0.67,
-              0.67,
-              0.67
             ]
           },
           {
@@ -986,11 +871,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
             "size": [
               130,
               90
-            ],
-            "color": [
-              0.67,
-              0.67,
-              0.67
             ]
           },
           {
@@ -1003,11 +883,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
             "size": [
               130,
               90
-            ],
-            "color": [
-              0.67,
-              0.67,
-              0.67
             ]
           },
           {
@@ -1028,11 +903,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
             "size": [
               130,
               90
-            ],
-            "color": [
-              0.67,
-              0.67,
-              0.67
             ]
           },
           {
@@ -1045,11 +915,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
             "size": [
               130,
               90
-            ],
-            "color": [
-              0.67,
-              0.67,
-              0.67
             ],
             "inputs": [
               "pointgen1"
@@ -1081,11 +946,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
             "size": [
               130,
               90
-            ],
-            "color": [
-              0.67,
-              0.67,
-              0.67
             ],
             "inputs": [
               "merge3"
@@ -1135,11 +995,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
               130,
               90
             ],
-            "color": [
-              0.67,
-              0.67,
-              0.67
-            ],
             "inputs": [
               "merge_pointLight",
               "merge1",
@@ -1175,11 +1030,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
           130,
           90
         ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
-        ],
         "inputs": [
           "render_scene",
           "glsl_sky"
@@ -1195,11 +1045,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -1212,11 +1057,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -1229,11 +1069,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -1358,11 +1193,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
           130,
           90
         ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
-        ],
         "inputs": [
           "glsl_plasma"
         ]
@@ -1377,11 +1207,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -1394,11 +1219,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -1455,11 +1275,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
           130,
           90
         ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
-        ],
         "inputs": [
           "glsl_mandelbulb"
         ]
@@ -1474,11 +1289,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -1491,11 +1301,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -1552,11 +1357,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
           130,
           90
         ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
-        ],
         "inputs": [
           "bloom"
         ]
@@ -1571,11 +1371,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ],
         "inputs": [
           "glsl_streaks"
@@ -1614,11 +1409,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -1667,11 +1457,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -1848,11 +1633,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
           160,
           130
         ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
-        ],
         "operators": [
           {
             "name": "file1",
@@ -1860,11 +1640,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
             "size": [
               130,
               90
-            ],
-            "color": [
-              0.67,
-              0.67,
-              0.67
             ]
           }
         ]
@@ -1880,11 +1655,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
           130,
           90
         ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
-        ],
         "inputs": [
           "glsl_wear"
         ]
@@ -1899,11 +1669,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -1916,11 +1681,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ],
         "inputs": [
           "render",
@@ -1937,11 +1697,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ],
         "inputs": [
           "comp_bg"
@@ -2021,11 +1776,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -2165,11 +1915,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
               130,
               90
             ],
-            "color": [
-              0.67,
-              0.67,
-              0.67
-            ],
             "inputs": [
               "params"
             ]
@@ -2258,11 +2003,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
             "size": [
               130,
               90
-            ],
-            "color": [
-              0.67,
-              0.67,
-              0.67
             ]
           }
         ]
@@ -2473,11 +2213,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -2609,11 +2344,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ],
         "inputs": [
           {
@@ -3100,11 +2830,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
           130,
           90
         ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
-        ],
         "inputs": [
           "glsl_finish"
         ]
@@ -3441,11 +3166,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
           160,
           130
         ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
-        ],
         "operators": [
           {
             "name": "file1",
@@ -3453,11 +3173,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
             "size": [
               130,
               90
-            ],
-            "color": [
-              0.67,
-              0.67,
-              0.67
             ]
           }
         ]
@@ -3653,11 +3368,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -3670,11 +3380,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -3884,11 +3589,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -3901,11 +3601,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -4212,11 +3907,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
           130,
           90
         ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
-        ],
         "inputs": [
           "remap_tiles"
         ]
@@ -4254,11 +3944,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
           130,
           90
         ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
-        ],
         "inputs": [
           "channelmix_rest",
           "ramp_y"
@@ -4293,11 +3978,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -4326,11 +4006,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ],
         "inputs": [
           "text_glyph",
@@ -4449,11 +4124,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
           130,
           90
         ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
-        ],
         "inputs": [
           "bloom_glow"
         ]
@@ -4468,11 +4138,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ],
         "inputs": [
           "render_embers"
@@ -4508,11 +4173,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
           130,
           90
         ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
-        ],
         "inputs": [
           "pointgenerator_emit"
         ]
@@ -4546,11 +4206,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -4563,11 +4218,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ],
         "inputs": [
           "null_feedback"
@@ -4584,11 +4234,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
           130,
           90
         ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
-        ],
         "inputs": [
           "particle_sim"
         ]
@@ -4603,11 +4248,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ],
         "inputs": [
           "forceradial_lift"
@@ -4639,11 +4279,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -4657,11 +4292,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
           130,
           90
         ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
-        ],
         "inputs": [
           "mathmix_agenorm"
         ]
@@ -4672,11 +4302,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       }
     ],
@@ -4753,11 +4378,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
           130,
           90
         ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
-        ],
         "inputs": [
           "bloom_glow"
         ]
@@ -4772,11 +4392,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ],
         "inputs": [
           "render_attractor"
@@ -4825,11 +4440,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -4842,11 +4452,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ],
         "inputs": [
           "pointgenerator_seed"
@@ -4881,11 +4486,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -4898,11 +4498,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -4923,11 +4518,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -4944,11 +4534,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -5033,11 +4618,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
           130,
           90
         ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
-        ],
         "inputs": [
           "level_grade"
         ]
@@ -5052,11 +4632,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ],
         "inputs": [
           "level_fade",
@@ -5122,11 +4697,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
           130,
           90
         ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
-        ],
         "inputs": [
           "lookuptexture_color"
         ]
@@ -5168,11 +4738,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -5185,11 +4750,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -5280,11 +4840,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ]
       },
       {
@@ -5305,11 +4860,6 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         "size": [
           130,
           90
-        ],
-        "color": [
-          0.67,
-          0.67,
-          0.67
         ],
         "inputs": [
           "topto_points"

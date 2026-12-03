@@ -10,6 +10,8 @@ Embody adds and updates an **About** page on every externalized COMP with:
 
 This provides robust version tracking directly on your components.
 
+The stamps are `Build` (Int), `Date` and `Touchbuild` (Str) on a page named `About`. A parameter of your own that carries one of those names, on another page or in another style, is yours: Embody leaves it alone, adds only the stamps whose names are free, and keeps the build number in `externalizations.tsv`. The one case Embody cannot tell apart: an Int `Build`, or a Str `Date` or `Touchbuild`, of your own on a page you named `About` is taken for a stamp and written on every save, so give such a parameter or its page another name. Versions before 6.3.13 took such a parameter over; see [Troubleshooting](troubleshooting.md#my-own-build-date-or-touchbuild-parameter-was-relabelled-and-locked).
+
 ## Folder Configuration
 
 The externalization folder can be configured in several ways:
@@ -448,7 +450,7 @@ Both conditions matter: hooks alone would be too eager, because third-party comp
 
 ## Palette Handling During TDXN Export
 
-When a TDXN export encounters a TD palette COMP (e.g. `abletonLink`, Widget components, anything under `Samples/Palette/`), Embody consults the `Tdxnpalettehandling` parameter on the TDXN page to decide how to handle it:
+When a TDXN export encounters a TD palette COMP (e.g. `abletonLink`, Widget components, anything under `Samples/Palette/`), Embody consults the `Tdxnpalettehandling` parameter on the TDXN page to decide how to handle it. This applies to a palette COMP TouchDesigner can refill from its master. One with **Enable Cloning** off, or with no master in the project, is ordinary content everywhere: it is exported in full, Auto-Externalize treats it like any other COMP, and its DATs count in the content check. So is a COMP of your own that only shares a palette component's name.
 
 - **Ask** (default): Prompts with four buttons on first encounter of each palette COMP.
     - *Black Box* — this COMP: reference only, skip children. Decision stored on the COMP via `comp.store('_tdn_palette_handling', 'blackbox')`.

@@ -1,6 +1,6 @@
 # Testing
 
-Embody includes a comprehensive automated test suite with **170 test suites** and **5,792 test methods** (the three agent-tier suites run only on request) covering core externalization, MCP tools, TDXN format, the community/Collection safe-import path, the auto-save checkpoint engine, Envoy server/session coordination, launch/config generation, install/uninstall paths, and palette catalogs. Tests run inside TouchDesigner using a custom test runner with sandbox isolation; the pure-Python suites also run under pytest, and a few run only there.
+Embody includes a comprehensive automated test suite with **172 test suites** and **5,990 tests** (the three agent-tier suites run only on request) covering core externalization, MCP tools, TDXN format, the community/Collection safe-import path, the auto-save checkpoint engine, Envoy server/session coordination, launch/config generation, install/uninstall paths, and palette catalogs. Tests run inside TouchDesigner using a custom test runner with sandbox isolation; the pure-Python suites also run under pytest, and about twenty run only there.
 
 ## Running Tests
 
@@ -10,7 +10,8 @@ Most suites run only inside TouchDesigner, but the TD-import-free ones
 (listed in `pytest.ini`: the Convoy host app plus the pure-Python Embody
 suites) also run headless under pytest -- the same set CI runs on the
 windows + macOS matrix. Suites written as plain pytest functions run only
-there (see the pytest-only table under [Test Coverage](#test-coverage)).
+there (the pytest-only table under [Test Coverage](#test-coverage) lists
+most of them).
 
 Use a **dedicated venv built from TouchDesigner's own interpreter**. The
 version has to match what ships (`conftest.py` refuses any other), but the
@@ -209,11 +210,11 @@ unattended run can never fall through to a blocking modal.
 
 ## Test Coverage
 
-The tables below cover 164 suites. The remaining three are the
+The tables below cover 169 suites. The remaining three are the
 AI-client connectivity tier, listed separately under
 [Agent Tier](#agent-tier-ai-client-connectivity-tests).
 
-### Core Embody (43 suites, 834 tests)
+### Core Embody (44 suites, 863 tests)
 
 | Suite | Tests | Coverage |
 |-------|-------|----------|
@@ -229,15 +230,16 @@ AI-client connectivity tier, listed separately under
 | `test_ancestor_rename` | 19 | Ancestor-rename detection and folder migration |
 | `test_path_utils` | 20 | Path normalization and utilities |
 | `test_autosave` | 35 | Auto-save checkpoint engine (skip_cleanup, idle-settle drain, crash recovery, gates) |
-| `test_tag_lifecycle` | 21 | Tag application and removal |
-| `test_delete_cleanup` | 17 | Deletion and file cleanup |
-| `test_auto_externalize` | 16 | Auto-externalization flow and eligible operator handling |
+| `test_tag_lifecycle` | 34 | Tag application and removal |
+| `test_annotation_focus` | 6 | Annotations Embody creates never take the keyboard: the helper, Envoy `create_annotation`, TDXN import and the install seat |
+| `test_delete_cleanup` | 20 | Deletion and file cleanup |
+| `test_auto_externalize` | 17 | Auto-externalization flow and eligible operator handling |
 | `test_shortcuts` | 48 | Editable keyboard shortcuts: combo normalization, dispatch, TD reserved-list parsing, duplicate blocking, recorder state machine, parexec handlers, persistence whitelist |
 | `test_strategy_handlers` | 22 | TOX/TDXN strategy switch, remove, DAT convert |
 | `test_issue21_safe_cell` | 14 | Safe table-cell handling |
 | `test_glsl_externalize` | 11 | GLSL shader auto-externalization |
-| `test_setup_wizard` | 21 | Setup Wizard flow and first-run prompts |
-| `test_toxdrop_expr` | 15 | Dropped `.tox` expression cleanup choices |
+| `test_setup_wizard` | 24 | Setup Wizard flow and first-run prompts |
+| `test_toxdrop_expr` | 18 | Dropped `.tox` expression cleanup choices |
 | `test_layout_lint` | 16 | `execute_python` layout-warning linting |
 | `test_logging` | 10 | Logging system and ring buffer |
 | `test_advanced_guard` | 9 | Advanced-mode and guarded operation behavior |
@@ -261,7 +263,7 @@ AI-client connectivity tier, listed separately under
 | `test_thread_safety_guards` | 7 | Runtime guards from the 2026-08-17 Derivative threading advisory; TD-import-free, so they also run on the pytest matrix |
 | `test_project_externalize_scope` | 49 | Externalize Full Project keeps Embody and system COMPs out (issue #176) |
 
-### MCP Tools (24 suites, 457 tests)
+### MCP Tools (24 suites, 472 tests)
 
 | Suite | Tests | Coverage |
 |-------|-------|----------|
@@ -271,10 +273,10 @@ AI-client connectivity tier, listed separately under
 | `test_mcp_operators` | 27 | Create, delete, copy, rename, query, find |
 | `test_mcp_annotations` | 31 | Creating and managing annotations |
 | `test_mcp_dat_content` | 19 | DAT text/table ops + surgical `edit_dat_content` + wipe guards |
-| `test_mcp_diagnostics` | 21 | Error checking across all three surfaces (cook, script tracebacks, shader), class introspection, module help, log retrieval |
+| `test_mcp_diagnostics` | 31 | Error checking across all three surfaces (cook, script tracebacks, shader), class introspection, module help, log retrieval |
 | `test_mcp_flags_position` | 17 | Operator flags, positioning, and `get_network_layout` |
 | `test_mcp_project_performance` | 14 | Project-level FPS, memory, hotspots |
-| `test_mcp_parameters` | 11 | Get/set parameters, modes, expressions |
+| `test_mcp_parameters` | 16 | Get/set parameters, modes, expressions |
 | `test_mcp_top_capture` | 15 | TOP image capture (format, quality, resolution) + black/flat/transparent quality verdict |
 | `test_mcp_tdxn_tools` | 12 | `read_tdn`, `export_network`/`import_network` round-trip |
 | `test_mcp_batch` | 9 | Batched multi-operation requests |
@@ -290,57 +292,57 @@ AI-client connectivity tier, listed separately under
 | `test_shader_diagnostics` | 16 | GLSL compile failures surfaced on `get_op_errors` (TD only warns; the details live in the Info DAT) |
 | `test_mcp_describe_op_type` | 10 | `describe_op_type`: the parameter catalog for an operator type |
 
-### TDXN Format (25 suites, 934 tests)
+### TDXN Format (25 suites, 976 tests)
 
 | Suite | Tests | Coverage |
 |-------|-------|----------|
-| `test_tdxn_reconstruction` | 240 | Reconstruction round-trip fidelity + script-error reporting in the rebuild report |
+| `test_tdxn_reconstruction` | 243 | Reconstruction round-trip fidelity + script-error reporting in the rebuild report |
 | `test_tdxn_file_io` | 109 | TDXN file output, per-comp splitting, tdn_ref / tox_ref pointers, the save cycle |
 | `test_tdxn_helpers` | 120 | TDXN serialization utility functions, locked-content source classification and Switch to TOX |
 | `test_tdxn_export_import` | 68 | Network export/import + storage round-trip |
-| `test_tdxn_roundtrip_fidelity` | 15 | Round trips judged by the live network before and after, not by re-export: parameter modes, creation state, clones, storage values, stale errors |
+| `test_tdxn_roundtrip_fidelity` | 50 | Round trips judged by the live network before and after, not by re-export: parameter modes, creation state, clones, storage values, stale errors |
 | `test_tdxn_crash_safety` | 50 | Atomic writes, backup rotation, validation |
 | `test_tdxn_sequences` | 31 | Parameter / operator sequence round-trip |
 | `test_tdxn_diff_engine` | 25 | TDXN structural diff engine |
-| `test_tdxn_palette_catalog` | 36 | Palette-clone detection and handling |
+| `test_tdxn_palette_catalog` | 37 | Palette-clone detection and handling |
 | `test_tdxn_exclude` | 27 | `tdxn_exclude` tag (app-managed subtree invisibility) |
 | `test_tdxn_stability_hardening` | 20 | Import validation, DAT editability capture, flag defaults, orphan shell recovery |
 | `test_tdxn_mode` | 16 | Tdxnmode gating (off / export / full) |
 | `test_dat_restoration` | 23 | DAT restoration from disk on startup |
 | `test_tdxn_safety_guards` | 35 | Save-time TDXN content report: storage severity per mode, the DAT tripwire, deferred filing, managed-type filters |
 | `test_tdxn_yaml` | 14 | TDXN v2.0 YAML emitter / parser |
-| `test_tdxn_diff` | 11 | `diff_tdn` tool (live-vs-disk, project-wide) |
-| `test_tdxn_fingerprint` | 23 | Param-aware dirty detection (fingerprint) |
+| `test_tdxn_diff` | 12 | `diff_tdn` tool (live-vs-disk, project-wide) |
+| `test_tdxn_fingerprint` | 24 | Param-aware dirty detection (fingerprint) |
 | `test_tdxn_annotation_export` | 10 | Annotation-only `.tdxn` export (annotateCOMP not double-captured) |
 | `test_tdxn_external_connections` | 6 | External wire capture/restore across strip |
-| `test_tdxn_export_progress` | 6 | Chunked TDXN export progress dialog + cancellation (and that it leaves no transient state behind) |
+| `test_tdxn_export_progress` | 7 | Chunked TDXN export progress dialog + cancellation (and that it leaves no transient state behind) |
 | `test_tdxn_roundtrip_invariant` | 6 | Writer/reader contract: the exporter must never emit a document its own importer rejects (no empty sequence lists, no sequence silently dropped from an uncooked POP) |
 | `test_tdxn_migration` | 18 | The v6.1 migration of existing `.tdn` files (`migrateToTDXN`), the one path that moves user files, on a full three-level project |
 | `test_tdxn_par_key_migration` | 7 | `config.json` key migration for the renamed TDXN parameters, so a stored setting survives the rename |
 | `test_tdxn_schema` | 2 | Every committed TDXN document validates against the shipped `docs/tdxn.schema.yaml` (contract C7) |
 | `test_tdxn_op_refs` | 16 | Constant OP references written as authored (sequence blocks, custom pars, unresolved names, patterns); absolute in-root values repaired owner-relative on export and on import; clone re-sync and rename (issue #132) |
 
-### Community & Collection (7 suites, 132 tests)
+### Community & Collection (7 suites, 133 tests)
 
 | Suite | Tests | Coverage |
 |-------|-------|----------|
 | `test_clipboard_paste` | 45 | Clipboard auto-paste import flow |
 | `test_collection_scanner` | 22 | Capability scanner verdicts (clean / flagged / blocked) |
 | `test_specimen_publish` | 19 | Specimen publish hook |
-| `test_collection_safe_import` | 18 | Safe-import `make_inert` disarming |
+| `test_collection_safe_import` | 19 | Safe-import `make_inert` disarming |
 | `test_collection_pure` | 14 | Pure-value-expression preservation (live-if-clean) |
 | `test_clipboard_watch` | 9 | Clipboard watcher poll + gating (incl. outbound-copy suppression) |
 | `test_scanner_parity` | 5 | Capability-scanner parity between `scanner.py` and `scanner-ts` over the shared fixture corpus (contract C8) |
 
-### Envoy Server & Bridge (20 suites, 1251 tests)
+### Envoy Server & Bridge (20 suites, 1327 tests)
 
 | Suite | Tests | Coverage |
 |-------|-------|----------|
-| `test_envoy_bridge` | 526 | STDIO bridge: forwarding, reconciler, registry, meta-tools, and `crash_detected` lifecycle TRANSITIONS (reconnect clears, pid re-resolution honours the session pin, a foreign instance on the port never clears a real crash) |
+| `test_envoy_bridge` | 563 | STDIO bridge: forwarding, reconciler, registry, meta-tools, and `crash_detected` lifecycle TRANSITIONS (reconnect clears, pid re-resolution honours the session pin, a foreign instance on the port never clears a real crash) |
 | `test_claude_config` | 142 | AI client config generation and the restore-on-open probes (Claude Code/OpenCode/Codex/Gemini/VS Code/Cursor/Windsurf/GitHub Copilot) |
-| `test_envoy_sessions` | 57 | Multi-session awareness, scope claims, peer advisories, destructive-operation gates |
+| `test_envoy_sessions` | 61 | Multi-session awareness, scope claims, peer advisories, destructive-operation gates |
 | `test_server_lifecycle` | 24 | Envoy MCP server start/stop |
-| `test_envoy_watchdog` | 80 | Envoy liveness watchdog (revive on dropped socket / save) |
+| `test_envoy_watchdog` | 83 | Envoy liveness watchdog (revive on dropped socket / save) |
 | `test_version_sync` | 22 | Version badge / minimum-build statements stay in lock-step with `par.Version` and `app.build` |
 | `test_envoy_thread_comm` | 20 | Worker/main thread queues and throttling |
 | `test_launch_aiclient` | 54 | Launch AI Client launcher (launch table with per-OS install specs, CLI resolution, `.command`/`.bat` generation, missing-CLI install guards and their shell escaping, failure dialogs, env sanitization) |
@@ -350,14 +352,14 @@ AI-client connectivity tier, listed separately under
 | `test_ai_clients` | 58 | The `ai_clients` registry (row schema, launch-alias resolution, uninstall footprint) and the per-client MCP config writers -- Cursor/VS Code/Copilot/Gemini/Codex/Antigravity dialects, conservative merging, JSONC safety, and the launch-target vs Configure-For split |
 | `test_agent_runner` | 15 | AGENT-tier runner machinery in TestRunnerExt (the runner itself, no LLM) |
 | `test_envoy_lifecycle_hardening` | 15 | Save/reinit lifecycle hardening, and the cached-repo-root guard (a non-absolute root must never reach the job layer, task ledger, or docs catalog) |
-| `test_envoy_agent_ux` | 60 | Agent-ergonomics surface: `get_guidance`, the write-effect footer, `get_focus` |
-| `test_job_layer` | 30 | Background-job layer backing `get_job_status` / `save_project` / `run_tests background=True` -- the operations that outlive the 30 s MCP timeout |
+| `test_envoy_agent_ux` | 62 | Agent-ergonomics surface: `get_guidance`, the write-effect footer, `get_focus` |
+| `test_job_layer` | 59 | Background-job layer backing `get_job_status` / `save_project` / `run_tests background=True` -- the operations that outlive the 30 s MCP timeout |
 | `test_task_ledger` | 15 | Shared task ledger (`.embody/tasks.json`): work-STATE across AI sessions, including `done_uncommitted` |
-| `test_envoy_bridge_dialogs` | 22 | `list_dialogs` / `dismiss_dialog` bridge meta-tools: finding TD-drawn dialogs by window ownership and closing them |
+| `test_envoy_bridge_dialogs` | 23 | `list_dialogs` / `dismiss_dialog` bridge meta-tools: finding TD-drawn dialogs by window ownership and closing them |
 | `test_envoy_bridge_instance_arg` | 12 | Per-call `instance` routing in the STDIO bridge: one call reaches a named instance without moving the session pin |
 | `test_envoy_first_run` | 14 | The first-run Envoy consent decision |
 
-### Convoy (10 suites, 911 tests)
+### Convoy (10 suites, 914 tests)
 
 The LAN work relay: the node-side reconciler, the host-app client and installer, and the panel contracts. The host app itself is stdlib-only by design, so most of this tier also runs under plain pytest on the windows+macos CI matrix -- see `pytest.ini`.
 
@@ -370,11 +372,11 @@ The LAN work relay: the node-side reconciler, the host-app client and installer,
 | `test_convoy_parameter_contract` | 47 | Off-TD contract for Convoy's user-facing parameter scaffold |
 | `test_convoy_host_ladder` | 86 | The runtime ladder that decides WHICH interpreter the daemon runs under, the register-success revive, the spawn-blocked verdict (supervisor-launched TD), and the startup construction kick |
 | `test_convoy_realm_recovery` | 23 | The TD-side realm-conflict recovery: `Resolve Realm Conflict` / `Join Other Realm` worker bodies and the rejoin rebind |
-| `test_wizard_convoy_contract` | 20 | Plain-Python contracts for Convoy's setup-wizard routing |
+| `test_wizard_convoy_contract` | 23 | Plain-Python contracts for Convoy's setup-wizard routing |
 | `test_convoy_forget_ux` | 5 | The Forget Offline Nodes daemon -> panel contract |
 | `test_convoy_machine_rows` | 33 | The Convoy Machines page and project auto-join |
 
-### Install, Uninstall & Release (26 suites, 1019 tests)
+### Install, Uninstall & Release (27 suites, 1067 tests)
 
 | Suite | Tests | Coverage |
 |-------|-------|----------|
@@ -389,9 +391,10 @@ The LAN work relay: the node-side reconciler, the host-app client and installer,
 | `test_release_hooks` | 59 | `ExportPortableTox` release hooks (issue #74) |
 | `test_updater` | 116 | UpdaterExt self-update logic (no network, no swap) |
 | `test_config_migration` | 49 | Repo-config writers across a VERSION BUMP -- the migration axis a single-run test cannot see (duplicate managed headers, block consolidation that never swallows user content, `.gitattributes` backfill, the order-dependent `.embody/*` / `!.embody/project.json` pair, and the `git check-ignore` respect for a repo that deliberately ignores `project.json`), and retiring the old `.tdxn` git diff driver |
-| `test_embody_pyenv` | 79 | The shared project Python environment -- constraints, declared extras stewardship, DLL-path parity, tdPyEnvManager detection, the venv interpreter probe and in-place repair |
-| `test_smoke_run` | 103 | The fresh-install smoke orchestrator and the pure helpers of its in-TD bootstrap: manifest-driven `.tox` selection, seeded-dialog parity + sentinel, sidecar/flag directory, flag parsing (PENDING vs SKIP), staging, the MCP probe with an injected transport (identity check, fail-closed replies, delete verification, budget), the pid ownership guard and the quit ladder, exit codes |
-| `test_smoke_leg_upgrade` | 50 | The `upgrade` smoke leg on a scripted TD: staged asset, `ApplyUpdate` driven through the product API, the port re-read across a swap, identity/health/rollback failure modes, a busy updater, a foreign project on the port |
+| `test_embody_pyenv` | 81 | The shared project Python environment -- constraints, declared extras stewardship, DLL-path parity, tdPyEnvManager detection, the venv interpreter probe and in-place repair |
+| `test_smoke_run` | 106 | The fresh-install smoke orchestrator and the pure helpers of its in-TD bootstrap: manifest-driven `.tox` selection, seeded-dialog parity + sentinel, sidecar/flag directory, flag parsing (PENDING vs SKIP), staging, the MCP probe with an injected transport (identity check, fail-closed replies, delete verification, budget), the pid ownership guard and the quit ladder, exit codes |
+| `test_smoke_leg_upgrade` | 55 | The `upgrade` smoke leg on a scripted TD: staged asset, `ApplyUpdate` driven through the product API, the port re-read across a swap, identity/health/rollback failure modes, a busy updater, a foreign project on the port |
+| `test_smoke_leg_wizard` | 23 | The `wizard` smoke leg on recorded results: each claim has a broken result that turns it red, and a failed leg halts no other |
 | `test_smoke_leg_faults` | 103 | The `faults` smoke leg on a fake TD (fake clock, fake ports, a real temp run dir): each of the four recoveries is a switch a test flips off, deferred-only kills, the target gate, the probe kit |
 | `test_smoke_leg_uninstall` | 84 | The `uninstall` smoke leg on a fake TD with a real run directory: the manifest-derived plan, planted user content that must survive, the summary handed back through a file once Envoy dies, the run-dir and plan-root gates, and the repo-checkout fence |
 | `test_pyenv_context` | 36 | TD pre-cook venv context authoring -- render/classify/status/refresh, the foreign-context hands-off contract, gitignore + manifest footprint helpers |
@@ -399,15 +402,15 @@ The LAN work relay: the node-side reconciler, the host-app client and installer,
 | `test_dialog_wrap` | 5 | Every dialog's prose wraps to readable lines (`ui.messageBox` sizes itself to its longest line) |
 | `test_embody_bootstrap` | 29 | `embody_bootstrap.py`: offline install of Embody into a `.toe` (toc parsing, graft planning, provisioning DAT, manifest verification), run end to end against `starter/Embody-starter.toe`; the starter's install script on faked TouchDesigner globals (download and sha256 on a worker that touches no TD object, the pick-a-tox fallback, self-removal) and the committed `.toe` against its source; the smoke template's baked script deletes nothing |
 | `test_release_artifact_contract` | 2 | What the shipped `.tox` must not carry: expands the newest release with `toeexpand` and checks its storage and table link |
-| `test_release_toe` | 93 | `ExportReleaseToe` planners, off-TD: one test per refusal, the save path, and the scrub plan |
+| `test_release_toe` | 95 | `ExportReleaseToe` planners, off-TD: one test per refusal, the save path, and the scrub plan |
 | `test_release_toe_live` | 4 | The read side of `ExportReleaseToe`, in TD (the export itself destroys Embody and quits, so it never runs under the runner) |
 | `test_catalog_default_patch` | 6 | CatalogManager cross-build default repair (`_patchComp`) for parameters whose default TD changed between builds |
 | `test_pyenv_context_live` | 9 | The live gating state machine around the TD pre-cook venv context (`_ensurePyEnvContext`) |
-| `test_smoke_bootstrap` | 50 | The in-TD half of the fresh-install smoke, on a frame-scheduled fake TouchDesigner |
+| `test_smoke_bootstrap` | 52 | The in-TD half of the fresh-install smoke, on a frame-scheduled fake TouchDesigner |
 
-### pytest-only suites (9 suites, 201 tests)
+### pytest-only suites (12 suites, 232 tests)
 
-Plain pytest functions, which the in-TD runner does not collect: these run only under pytest, locally and on the CI matrix.
+Suites that run only under pytest, locally and on the CI matrix. Most are plain pytest functions, which the in-TD runner does not collect; `test_pytest_kill_fence` is class-based and skips itself in TouchDesigner. Nine more function-only suites are listed with their subject above: `test_convoy_forget_ux`, `test_convoy_machine_rows`, `test_convoy_parameter_contract`, `test_convoy_realm_recovery`, `test_envoy_first_run`, `test_project_saved_gate`, `test_release_toe`, `test_thread_safety_guards` and `test_wizard_convoy_contract`.
 
 | Suite | Tests | Coverage |
 |-------|-------|----------|
@@ -418,8 +421,11 @@ Plain pytest functions, which the in-TD runner does not collect: these run only 
 | `test_pytest_kill_fence` | 20 | The repo-root `conftest.py` fence: a run may terminate only processes it spawned, and gets its own temp dir |
 | `test_specimen_bindings` | 6 | Published Specimens carry no dev-only file bindings, so a pasted Specimen never writes into the user project |
 | `test_skill_surface` | 15 | The shipped guidance surface as files: skill frontmatter, every shipped skill routed in the prerequisites table, the CLAUDE.md and AGENTS.md templates and the docs, reference files mapped both ways, client-neutral wording, dev-only rules declared, release sync table in step with the maps |
-| `test_envoy_soak` | 17 | The `run_soak_test` verdict math: perturbation exclusion, dropped-frame ratio, fps floor share, memory slope, GPU headroom, downsampling, heartbeat-aware staleness (its in-TD lifecycle class runs only in TouchDesigner) |
+| `test_envoy_soak` | 18 | The `run_soak_test` verdict math: perturbation exclusion, dropped-frame ratio, fps floor share, memory slope, GPU headroom, downsampling, heartbeat-aware staleness (its in-TD lifecycle class runs only in TouchDesigner) |
 | `test_envoy_lifecycle_state` | 14 | What a node tells the host before Convoy restarts it |
+| `test_install_seat` | 13 | Where a fresh install and a pasted COMP land (`envoy_layout.seat_install` / `beside_network`), on fake ops |
+| `test_embody_audit_guards` | 6 | EmbodyExt defects found by reading, pinned on a fake `self` (audit 2026-11-10) |
+| `test_envoy_audit_guards` | 11 | EnvoyExt paths that failed inside their own error handling (audit 2026-11-10) |
 
 ## Execution Modes
 

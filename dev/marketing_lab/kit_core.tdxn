@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 1
-generator: Embody/6.2.71
+generator: Embody/6.3.11
 td_build: 099.2025.33230
 network_path: /marketing_lab/kit_core
 options:
@@ -12,7 +12,6 @@ type_defaults:
     flags:
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
 type: baseCOMP
 parameters:
   parentshortcut: Kitcore

@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 1
-generator: Embody/6.3.6
+generator: Embody/6.3.12
 td_build: 099.2025.33230
 network_path: /specimen_lab/ember_plume
 options:
@@ -10,16 +10,13 @@ options:
 type_defaults:
   nullPOP:
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   rampTOP:
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   tableDAT:
     flags:
     - -showDocked
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
 type: baseCOMP
 custom_pars:
   Embers:
@@ -110,7 +107,6 @@ operators:
     label: =me.name
   position: [5600, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - bloom_glow
 - name: bloom_glow
@@ -119,7 +115,6 @@ operators:
     bloomthreshold: 0.6
   position: [5200, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - render_embers
 - name: null_color
@@ -153,7 +148,6 @@ operators:
     initdrag: =parent.Specimen.par.Drag
   position: [400, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - pointgenerator_emit
 - name: ramp_palette
@@ -184,7 +178,6 @@ operators:
     format: rgba16float
   position: [4800, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: mathmix_agenorm
   type: mathmixPOP
   sequences:
@@ -196,7 +189,6 @@ operators:
       result: AgeNorm
   position: [2400, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - null_feedback
 - name: forceradial_lift
@@ -210,7 +202,6 @@ operators:
     globforcemult: 1
   position: [800, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - particle_sim
 - name: noise_turbulence
@@ -224,7 +215,6 @@ operators:
     outputattrscope: PartForce
   position: [1200, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - forceradial_lift
 - name: ramp_sprite_keys
@@ -299,7 +289,6 @@ operators:
     depthwriting: false
   position: [4400, -200]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: lookuptexture_color
   type: lookuptexturePOP
   parameters:
@@ -309,7 +298,6 @@ operators:
     outputattrscope: Color
   position: [2800, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - mathmix_agenorm
 - name: pointgenerator_emit
@@ -320,7 +308,6 @@ operators:
     radiusy: 0.02
     radiusz: 0.3
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 annotations:
 - name: annotate1
   mode: annotate

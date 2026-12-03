@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 2
-generator: Embody/6.2.71
+generator: Embody/6.3.11
 td_build: 099.2025.33230
 network_path: /specimen_lab/packet_fabric
 options:
@@ -16,20 +16,16 @@ type_defaults:
       resolutionh: =parent().par.Resh.eval()
       resolutionw: =parent().par.Resw.eval()
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   glslPOP:
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   glslTOP:
     parameters:
       outputresolution: custom
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   infoDAT:
     flags:
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   textDAT:
     parameters:
       language: glsl
@@ -170,7 +166,6 @@ operators:
     label: =me.name
   position: [6000, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - comp_bloom
 - name: geo_seed
@@ -178,12 +173,10 @@ operators:
   parameters:
     rows: 64
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: null_sim
   type: nullPOP
   position: [1800, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - glsl_advect
 - name: res_down
@@ -195,7 +188,6 @@ operators:
     format: rgba16float
   position: [4200, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - comp_over
 - name: comp_over
@@ -242,7 +234,6 @@ operators:
     depthwriting: false
   position: [600, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: sprite_dot
   type: glslTOP
   parameters:
@@ -297,7 +288,6 @@ operators:
     timeintegration: false
   position: [600, -320]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - geo_seed
 - name: render_swarm
@@ -316,7 +306,6 @@ operators:
     format: rgba16float
   position: [3000, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: glsl_bloomblur
   type: glslTOP
   parameters:

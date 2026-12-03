@@ -22,7 +22,7 @@ version: '2.0'
 - **Custom parameters**: Page-grouped format, template references (`$t`), all 32 parameter styles
 - **Type defaults**: Per-type shared properties (parameters, flags, size, color, tags)
 - **Parameter templates**: Reusable custom parameter page definitions
-- **Annotations**: Mode, title, text, position, size, color, opacity
+- **Annotations**: Mode, title, text, position, size, color, opacity, extra parameters, tags, comment
 - **Value types**: Constants (string, number, or boolean), plus expression (`=` prefix) and bind (`~` prefix) string shorthands
 - **DAT content**: Both text and table formats
 

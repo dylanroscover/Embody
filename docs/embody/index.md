@@ -32,7 +32,7 @@ Embody watches every externalized operator for parameter changes. When something
 
 ### Non-Destructive File Management
 
-Embody only manages files it created. It tracks every externalized file it owns and will never delete or overwrite a file it didn't create. If you remove an externalization tag, Embody untracks the file but leaves it on disk. Untracked files are never touched.
+Embody only manages files it created. It tracks every externalized file it owns and will never delete or overwrite a file it didn't create. If you remove an externalization tag, Embody untracks the file but leaves it on disk, and the operator gets back the node color TouchDesigner gives its type. Untracked files are never touched.
 
 ### Build Metadata
 

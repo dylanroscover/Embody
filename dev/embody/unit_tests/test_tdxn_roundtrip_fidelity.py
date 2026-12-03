@@ -2,8 +2,9 @@
 Test suite: TDXN round-trip fidelity, judged by an INDEPENDENT oracle.
 
 Every test here exports a network, imports it into a fresh COMP and compares
-the two LIVE networks parameter by parameter (mode, expression, bind, value),
-read straight from TD. Nothing is compared through the exporter's own output
+the two LIVE networks: every parameter (mode, expression, bind, value) and
+every operator's flags, wires, dock, tags, position, size, colour, comment,
+DAT text and storage, read straight from TD. Nothing is compared through the exporter's own output
 or its skip tables: an oracle that shares the implementation's exclusions
 cannot see what the implementation drops.
 
@@ -28,6 +29,14 @@ ORACLE_EXCLUDED_PARS = {
     'externaltox',   # Embody-managed; a tox_ref entry restores it
     'pageindex',     # UI state: which parameter page tab is showing
 }
+
+
+# Flags an author sets. `current` and `selected` are UI state.
+ORACLE_FLAGS = ('bypass', 'lock', 'display', 'render', 'viewer', 'expose',
+                'allowCooking')
+
+# DAT types whose text is authored (others compute theirs).
+ORACLE_TEXT_TYPES = ('textDAT', 'tableDAT')
 
 
 class Colour(enum.IntEnum):
@@ -68,8 +77,32 @@ class TestTDXNRoundtripFidelity(EmbodyTestCase):
             val = round(val, 6)
         return ('CONSTANT', val)
 
+    def _op_state(self, root, o):
+        """What an author sets on one operator besides its parameters."""
+        def rel(x):
+            if x is None:
+                return None
+            return '.' if x == root else root.relativePath(x)
+        state = {
+            'flags': {f: getattr(o, f) for f in ORACLE_FLAGS if hasattr(o, f)},
+            'inputs': [[(rel(c.owner), c.index) for c in conn.connections]
+                       for conn in o.inputConnectors],
+            'dock': rel(o.dock),
+            'tags': sorted(o.tags),
+            'position': (o.nodeX, o.nodeY),
+            'size': (o.nodeWidth, o.nodeHeight),
+            'color': tuple(round(c, 3) for c in o.color),
+            'comment': o.comment,
+            'storage': dict(o.storage),
+        }
+        if o.OPType in ORACLE_TEXT_TYPES:
+            state['text'] = o.text
+        return state
+
     def _live_state(self, root):
-        """{relative op path: {par name: state}} for root and its subtree."""
+        """{relative op path: (type, parameters, operator state)} for root
+        and its subtree. The root carries parameters only: the copy is a
+        different COMP in a different place."""
         state = {}
         for o in [root] + root.findChildren(includeUtility=True):
             pars = {}
@@ -79,13 +112,17 @@ class TestTDXNRoundtripFidelity(EmbodyTestCase):
                 st = self._par_state(p)
                 if st is not None:
                     pars[p.name] = st
-            key = '.' if o == root else root.relativePath(o)
-            state[key] = (o.OPType, pars)
+            if o == root:
+                state['.'] = (o.OPType, pars, {})
+            else:
+                state[root.relativePath(o)] = (
+                    o.OPType, pars, self._op_state(root, o))
         return state
 
     def _roundtrip(self, src, name='rt_dst'):
         doc = self.tdn.ExportNetwork(
-            root_path=src.path, output_file=None, interactive=False)
+            root_path=src.path, output_file=None, interactive=False,
+            include_storage=True, include_dat_content=True)
         self.assertTrue(doc.get('success'), doc.get('error'))
         # The document must survive its own serializer and parser.
         mod = self.embody.op('TDXNExt').module
@@ -98,26 +135,20 @@ class TestTDXNRoundtripFidelity(EmbodyTestCase):
 
     def _assert_same_network(self, src, dst):
         a, b = self._live_state(src), self._live_state(dst)
-        # KNOWN GAP, not intended: TD creates a docked `<name>_callbacks`
-        # DAT with some operators (a Button COMP's text) and the importer
-        # keeps it when the source had none. A pass that destroyed it
-        # coincided with one TD crash that never reproduced (2026-12-02);
-        # not worth the risk on every project open.
-        for path in set(b) - set(a):
-            extra = dst.op(path)
-            if (extra.family == 'DAT' and extra.dock is not None
-                    and extra.name == extra.dock.name + '_callbacks'):
-                del b[path]
         self.assertEqual(sorted(a), sorted(b), 'operators differ')
         diffs = []
         for path in sorted(a):
-            (atype, apars), (btype, bpars) = a[path], b[path]
+            (atype, apars, aop), (btype, bpars, bop) = a[path], b[path]
             if atype != btype:
                 diffs.append(f'{path}: type {atype} -> {btype}')
             for pn in sorted(set(apars) | set(bpars)):
                 if apars.get(pn) != bpars.get(pn):
                     diffs.append(
                         f'{path}.{pn}: {apars.get(pn)} -> {bpars.get(pn)}')
+            for key in sorted(set(aop) | set(bop)):
+                if aop.get(key) != bop.get(key):
+                    diffs.append(
+                        f'{path} {key}: {aop.get(key)!r} -> {bop.get(key)!r}')
         self.assertEqual([], diffs, 'lost in the round trip:\n' + '\n'.join(diffs))
 
     # --- issue #209 finding 2: Pulse expressions and binds -----------------
@@ -168,13 +199,16 @@ class TestTDXNRoundtripFidelity(EmbodyTestCase):
                          'parent().par.Go')
 
     def test_a_constant_pulse_value_in_a_file_is_never_applied(self):
-        """The reader half of test_a_latched_pulse_never_exports_a_value: a
-        file carrying `value: true` on a Pulse must not fire it on load."""
+        """A file carrying `value: true` on a Pulse or Momentary must not
+        fire or latch it on load. The Momentary is the observable one: a
+        constant holds on it, where a Pulse reads 0 again at once."""
         doc = {'format': 'tdn', 'version': '2.0', 'type': 'baseCOMP',
                'operators': [{
                    'name': 'host', 'type': 'baseCOMP',
                    'custom_pars': {'Custom': [
-                       {'name': 'Go', 'style': 'Pulse', 'value': True}]},
+                       {'name': 'Go', 'style': 'Pulse', 'value': True},
+                       {'name': 'Hold', 'style': 'Momentary',
+                        'value': True}]},
                    'children': [{
                        'name': 'timer1', 'type': 'timerCHOP',
                        'parameters': {'start': True}}]}]}
@@ -183,9 +217,10 @@ class TestTDXNRoundtripFidelity(EmbodyTestCase):
                                    clear_first=True)
         self.assertTrue(r.get('success'), r.get('error'))
         host = dst.op('host')
-        self.assertEqual(host.par.Go.mode, self.modes.CONSTANT)
-        self.assertFalse(host.par.Go.eval(), 'a constant pulse was applied')
-        self.assertFalse(host.op('timer1').par.start.eval())
+        for par in (host.par.Hold, host.par.Go,
+                    host.op('timer1').par.start):
+            self.assertEqual(par.mode, self.modes.CONSTANT)
+            self.assertFalse(par.val, f'{par.name}: a constant pulse was applied')
 
     def test_an_action_par_in_a_sequence_block_ships_only_its_reference(self):
         """Sequence blocks are written by their own path: a held Momentary
@@ -276,14 +311,873 @@ class TestTDXNRoundtripFidelity(EmbodyTestCase):
 
     # --- companions TD spawns with an operator ------------------------------
 
-    def test_a_file_without_a_companion_entry_keeps_the_one_td_spawns(self):
-        """A file that names only the host still gets a working host."""
+    def test_a_companion_dat_the_author_removed_stays_removed(self):
+        """TD docks a callbacks DAT to a new Timer CHOP and to the text
+        inside a Button COMP. Deleted by the author (the Button ships
+        without one), it grew back on every rebuild."""
+        src = self.sandbox.create(baseCOMP, 'companion_src')
+        src.create(buttonCOMP, 'btn1')
+        bare = src.create(timerCHOP, 'bare1')
+        src.op('bare1_callbacks').destroy()
+        bare.par.callbacks = ''
+        # deleted and nothing else: TD leaves the parameter naming it
+        src.create(timerCHOP, 'dangling1')
+        src.op('dangling1_callbacks').destroy()
+        # an info DAT is named by no parameter of its host at all
+        src.create(glslTOP, 'glsl1')
+        src.op('glsl1_info').destroy()
+        src.create(timerCHOP, 'kept1')
+        dst = self._roundtrip(src)
+        self.assertIsNone(dst.op('bare1_callbacks'))
+        self.assertIsNone(dst.op('dangling1_callbacks'))
+        self.assertIsNone(dst.op('glsl1_info'))
+        self.assertIsNotNone(dst.op('glsl1_pixel'))
+        self.assertEqual(dst.op('dangling1').par.callbacks.val,
+                         'dangling1_callbacks')
+        self.assertIsNotNone(dst.op('kept1_callbacks'))
+        self._assert_same_network(src, dst)
+
+    def test_a_companion_is_removed_only_on_the_word_of_a_full_file(self):
+        """A host naming a sibling the file does not list proves a removal
+        only where the exporter lists every child (6.3.12 on). An older
+        file, or an entry written by hand without the parameter, keeps
+        what TD creates."""
+        named = {'name': 'timer1', 'type': 'timerCHOP',
+                 'parameters': {'callbacks': 'timer1_callbacks'}}
+        cases = (('Embody/6.3.12', named, False),
+                 ('Embody/6.3.11', named, True),
+                 (None, named, True),
+                 ('Embody/6.3.12', {'name': 'timer1', 'type': 'timerCHOP'},
+                  True))
+        for n, (generator, entry, kept) in enumerate(cases):
+            dst = self.sandbox.create(baseCOMP, f'word_dst{n}')
+            doc = {'operators': [dict(entry)]}
+            if generator:
+                doc['generator'] = generator
+            r = self.tdn.ImportNetwork(
+                target_path=dst.path, clear_first=True, tdn=doc)
+            self.assertTrue(r.get('success'), r.get('error'))
+            self.assertEqual(dst.op('timer1_callbacks') is not None, kept,
+                             (generator, entry))
+
+    def test_a_companion_the_author_undocked_stays_undocked(self):
+        """An entry reuses the DAT TD docked to its host: an export that
+        wrote no `dock` for it means the author undocked it. A file no
+        export wrote says nothing either way and keeps TD's dock."""
+        src = self.sandbox.create(baseCOMP, 'undock_src')
+        src.create(timerCHOP, 'timer1')
+        src.op('timer1_callbacks').dock = None
+        src.create(timerCHOP, 'timer2')
+        dst = self._roundtrip(src, 'undock_dst')
+        self.assertIsNone(dst.op('timer1_callbacks').dock)
+        self.assertEqual(dst.op('timer2_callbacks').dock, dst.op('timer2'))
+        # written by hand, or before an export wrote `dock` (5.0.203)
+        for n, generator in enumerate((None, 'Embody/5.0.190')):
+            hand = self.sandbox.create(baseCOMP, f'undock_hand{n}')
+            doc = {'operators': [
+                {'name': 'timer1', 'type': 'timerCHOP'},
+                {'name': 'timer1_callbacks', 'type': 'textDAT'}]}
+            if generator:
+                doc['generator'] = generator
+            r = self.tdn.ImportNetwork(
+                target_path=hand.path, clear_first=True, tdn=doc)
+            self.assertTrue(r.get('success'), r.get('error'))
+            self.assertEqual(
+                hand.op('timer1_callbacks').dock, hand.op('timer1'),
+                generator)
+
+    def test_only_a_colour_an_author_set_is_written(self):
+        """TD colours a new operator by its type (0.67 for most, 0.55 for a
+        Button COMP on 2025.33230). Compared with one fixed grey, every
+        untouched operator wrote its colour and a colour near that grey
+        was dropped."""
+        src = self.sandbox.create(baseCOMP, 'colour_src')
+        src.create(noiseTOP, 'noise1')
+        src.create(buttonCOMP, 'btn1')
+        # never create(): that takes the keyboard in the live session
+        self.embody.op('envoy_layout').module.new_annotation(src, 'note1')
+        grey = src.create(nullTOP, 'grey1')
+        grey.color = (0.545, 0.545, 0.545)
+        grey.nodeWidth, grey.nodeHeight = 200, 100
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False)
+        self.assertTrue(doc.get('success'), doc.get('error'))
+        tdn = doc['tdn']
+        entries = {e['name']: e for e in tdn['operators']}
+        self.assertNotIn('color', tdn)
+        self.assertNotIn('color', entries['noise1'])
+        self.assertNotIn('color', entries['btn1'])
+        self.assertIn('color', entries['grey1'])
+        self.assertEqual(entries['grey1']['size'], [200, 100])
+        self._assert_same_network(src, self._roundtrip(src))
+
+    def test_an_untouched_operator_takes_nothing_from_its_siblings(self):
+        """type_defaults lifts a colour or size only when every operator of
+        the type carries it. With absent now meaning "as TD made it", one
+        lifted from the painted ones would repaint the untouched one."""
+        src = self.sandbox.create(baseCOMP, 'mixed_src')
+        for i, name in enumerate(('painted1', 'painted2')):
+            painted = src.create(noiseTOP, name)
+            painted.nodeX = 400 * i
+            painted.color = (0.2, 0.6, 0.9)
+            painted.nodeWidth, painted.nodeHeight = 300, 150
+        plain = src.create(noiseTOP, 'plain')
+        plain.nodeX = 800
+        created = (tuple(plain.color), plain.nodeWidth, plain.nodeHeight)
+        dst = self._roundtrip(src)
+        back = dst.op('plain')
+        self.assertEqual(
+            (tuple(back.color), back.nodeWidth, back.nodeHeight), created)
+        self._assert_same_network(src, dst)
+
+    def test_an_untouched_operator_is_still_written(self):
+        """An entry with nothing but a name and a type was left out as
+        something TD recreates. Only the stale grey kept that from costing
+        every untouched operator: each one wrote a colour."""
+        src = self.sandbox.create(baseCOMP, 'bare_src')
+        src.create(noiseTOP, 'noise1')
+        inner = src.create(baseCOMP, 'inner1')
+        inner.create(nullCHOP, 'null1')
+        dst = self._roundtrip(src)
+        self.assertIsNotNone(dst.op('noise1'))
+        self.assertIsNotNone(dst.op('inner1/null1'))
+        self._assert_same_network(src, dst)
+
+    def test_what_td_creates_inside_a_comp_stays_deleted(self):
+        """A Geometry COMP is created with torus1 inside. Deleted by the
+        author and nothing put in its place, it came back on a rebuild;
+        left alone, it must still be there."""
+        src = self.sandbox.create(baseCOMP, 'spawn_src')
+        src.create(geometryCOMP, 'emptied1').op('torus1').destroy()
+        src.create(geometryCOMP, 'stock1')
+        dst = self._roundtrip(src)
+        self.assertEqual(dst.op('emptied1').children, [])
+        self.assertIsNotNone(dst.op('stock1/torus1'))
+        self._assert_same_network(src, dst)
+
+    def test_a_file_that_lists_no_children_keeps_what_td_creates(self):
+        """Older files have no `children` key on a COMP
+        whose contents were left out as defaults."""
+        dst = self.sandbox.create(baseCOMP, 'old_file_dst')
+        r = self.tdn.ImportNetwork(
+            target_path=dst.path, clear_first=True,
+            tdn={'operators': [{'name': 'geo1', 'type': 'geometryCOMP'}]})
+        self.assertTrue(r.get('success'), r.get('error'))
+        self.assertIsNotNone(dst.op('geo1/torus1'))
+
+    def test_children_with_nothing_under_it_is_no_list_of_children(self):
+        """`children:` followed by nothing loads as None. The import
+        cleared the destination, emptied the new COMP and then raised."""
+        for doc in (
+                [{'name': 'geo1', 'type': 'geometryCOMP', 'children': None}],
+                {'type_defaults': {'geometryCOMP': {'flags': ['-viewer']}},
+                 'operators': [{'name': 'geo1', 'type': 'geometryCOMP',
+                                'children': None}]}):
+            dst = self.sandbox.create(baseCOMP, 'null_children_dst')
+            r = self.tdn.ImportNetwork(
+                target_path=dst.path, clear_first=True, tdn=doc)
+            self.assertTrue(r.get('success'), r.get('error'))
+            self.assertIsNotNone(dst.op('geo1/torus1'))
+            dst.destroy()
+
+    def test_docks_into_a_comp_being_cleared_are_released_first(self):
+        """TD raises past any except when a dock target goes before the
+        operator docked to it. A kept pair stays docked."""
+        comp = self.sandbox.create(baseCOMP, 'undock_src')
+        doomed = comp.create(textDAT, 'doomed_dock')
+        doomed.dock = comp.create(nullTOP, 'doomed_host')
+        host = comp.create(nullTOP, 'kept_host')
+        kept = comp.create(textDAT, 'kept_dock')
+        kept.dock = host
+        self.tdn._undockChildren(comp, keep={host.path, kept.path})
+        self.assertIsNone(doomed.dock)
+        self.assertEqual(kept.dock, host)
+
+    def test_a_rebuild_resets_a_root_colour_the_file_leaves_out(self):
+        """A file says nothing about a colour TD gives the type itself. The
+        COMP it rebuilds is not recreated, so one painted since (or on
+        another machine) kept its paint. A merge leaves it alone."""
+        src = self.sandbox.create(baseCOMP, 'root_colour_src')
+        src.create(noiseTOP, 'noise1')
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False)
+        self.assertTrue(doc.get('success'), doc.get('error'))
+        self.assertNotIn('color', doc['tdn'])
+        dst = self.sandbox.create(baseCOMP, 'root_colour_dst')
+        created = tuple(dst.color)
+        painted = (0.9, 0.1, 0.1)
+        dst.color = painted
+        r = self.tdn.ImportNetwork(
+            target_path=dst.path, clear_first=False, tdn=doc['tdn'])
+        self.assertTrue(r.get('success'), r.get('error'))
+        self.assertEqual([round(c, 2) for c in dst.color], list(painted))
+        r = self.tdn.ImportNetwork(
+            target_path=dst.path, clear_first=True, tdn=doc['tdn'])
+        self.assertTrue(r.get('success'), r.get('error'))
+        self.assertEqual(tuple(dst.color), created)
+
+    def test_a_rebuild_resets_no_colour_the_document_has_no_say_in(self):
+        """A dict of operators alone says nothing of the COMP they go
+        into, and a file imported into a COMP Embody painted for its tag
+        is not that COMP's own (its own carries the tag's colour)."""
+        painted = [0.9, 0.1, 0.1]
+        dst = self.sandbox.create(baseCOMP, 'no_say_dst')
+        dst.color = painted
+        r = self.tdn.ImportNetwork(
+            target_path=dst.path, clear_first=True,
+            tdn={'operators': [{'name': 'noise1', 'type': 'noiseTOP'}]})
+        self.assertTrue(r.get('success'), r.get('error'))
+        self.assertEqual([round(c, 2) for c in dst.color], painted)
+        src = self.sandbox.create(baseCOMP, 'no_say_src')
+        src.create(noiseTOP, 'noise1')
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False)
+        self.assertNotIn('color', doc['tdn'])
+        for tag in (self.tdn.tdxnTags()[0], self.embody.par.Toxtag.eval()):
+            dst.tags = [tag]
+            r = self.tdn.ImportNetwork(
+                target_path=dst.path, clear_first=True, tdn=doc['tdn'])
+            self.assertTrue(r.get('success'), r.get('error'))
+            self.assertEqual([round(c, 2) for c in dst.color], painted, tag)
+        dst.tags = []
+
+    def test_an_annotation_keeps_more_than_its_summary(self):
+        """An annotation entry held nine properties. A rebuild lost the
+        rest: the OP Viewer page, alignment, word wrap, an expression,
+        tags, a comment, the utility flag, and the background's link to
+        the node colour."""
+        src = self.sandbox.create(baseCOMP, 'note_src')
+        src.create(noiseTOP, 'noise1')
+        new_annotation = self.embody.op('envoy_layout').module.new_annotation
+        linked = new_annotation(src, 'linked1')
+        linked.color = (0.2, 0.4, 0.6)
+        fixed = new_annotation(src, 'fixed1')
+        fixed.utility = True
+        fixed.color = (0.9, 0.1, 0.1)
+        fixed.par.Backcolorr, fixed.par.Backcolorg = 0.3, 0.5
+        fixed.par.Backcolorb = 0.7
+        fixed.par.Titlealign = 'center'
+        fixed.par.Bodywordwrap = False
+        fixed.par.Opviewerdisplay = True
+        fixed.par.Opviewer = 'noise1'
+        fixed.par.Titletext.expr = "me.parent().name"
+        fixed.par.Titletext.mode = self.modes.EXPRESSION
+        fixed.tags.add('keep')
+        fixed.comment = 'why this is here'
+        dst = self._roundtrip(src)
+        self.assertFalse(dst.op('linked1').utility)
+        self._assert_same_network(src, dst)
+
+    def test_a_reused_annotation_follows_its_node_colour_again(self):
+        """An import that finds the annotation already there (clear_first
+        off) left constants in a background the file says follows the node
+        colour."""
+        new_annotation = self.embody.op('envoy_layout').module.new_annotation
+        src = self.sandbox.create(baseCOMP, 'relink_src')
+        new_annotation(src, 'note1').color = (0.2, 0.4, 0.6)
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False)
+        self.assertTrue(doc.get('success'), doc.get('error'))
+        dst = self.sandbox.create(baseCOMP, 'relink_dst')
+        stale = new_annotation(dst, 'note1')
+        for name in self.tdn._ANNOTATION_BACKCOLOR:
+            stale.par[name] = 0.9
+        r = self.tdn.ImportNetwork(
+            target_path=dst.path, clear_first=False, tdn=doc['tdn'])
+        self.assertTrue(r.get('success'), r.get('error'))
+        self.assertEqual(len(dst.findChildren(
+            type=annotateCOMP, depth=1, includeUtility=True)), 1)
+        stale.color = (0.1, 0.8, 0.3)
+        self.assertEqual(
+            [round(stale.par[name].eval(), 2)
+             for name in self.tdn._ANNOTATION_BACKCOLOR], [0.1, 0.8, 0.3])
+
+    def test_a_reused_annotation_takes_the_colour_with_no_master_to_copy(self):
+        """With no TDAnnotate master to copy the expressions from, the
+        background kept whatever constants it held."""
+        layout = self.embody.op('envoy_layout').module
+        src = self.sandbox.create(baseCOMP, 'nomaster_src')
+        layout.new_annotation(src, 'note1').color = (0.2, 0.4, 0.6)
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False)
+        self.assertTrue(doc.get('success'), doc.get('error'))
+        self.assertTrue(doc['tdn']['annotations'][0].get('colorFromNode'))
+        dst = self.sandbox.create(baseCOMP, 'nomaster_dst')
+        stale = layout.new_annotation(dst, 'note1')
+        for name in self.tdn._ANNOTATION_BACKCOLOR:
+            stale.par[name] = 0.9
+        real = layout.annotate_master
+        layout.annotate_master = lambda: None
+        try:
+            r = self.tdn.ImportNetwork(
+                target_path=dst.path, clear_first=False, tdn=doc['tdn'])
+        finally:
+            layout.annotate_master = real
+        self.assertTrue(r.get('success'), r.get('error'))
+        self.assertEqual(
+            [round(stale.par[name].eval(), 2)
+             for name in self.tdn._ANNOTATION_BACKCOLOR], [0.2, 0.4, 0.6])
+
+    def test_a_creation_probe_that_failed_is_retried_at_the_next_export(self):
+        """A probe that raised once pinned its type to the par.default diff
+        for the rest of the session, and the issue #209 losses with it."""
+        src = self.sandbox.create(baseCOMP, 'probe_src')
+        bare = src.create(timerCHOP, 'bare1')
+        src.op('bare1_callbacks').destroy()
+        bare.par.callbacks = ''
+        tdn = self.tdn
+        tdn._creation_state_cache.pop('timerCHOP', None)
+        tdn._creation_probe_retried.discard('timerCHOP')
+
+        def entry():
+            doc = tdn.ExportNetwork(
+                root_path=src.path, output_file=None, interactive=False)
+            self.assertTrue(doc.get('success'), doc.get('error'))
+            return doc['tdn']['operators'][0]
+
+        def broken():
+            raise RuntimeError('forced (test)')
+
+        tdn._scanWorkspace = broken
+        try:
+            self.assertNotIn('callbacks', entry().get('parameters', {}))
+        finally:
+            del tdn._scanWorkspace
+        self.assertEqual(entry()['parameters']['callbacks'], '')
+
+    def test_a_failed_probe_is_retried_once(self):
+        """The next export retries it, so one bad moment cannot flip a file
+        for the session. A type that fails again keeps its fallback: every
+        export after that paid a failing create() and a WARNING for it."""
+        tdn = self.tdn
+        marker = '_noSuchTypeForTest'
+        fallback = {'spawns': None}
+        tdn._creation_probe_failed.add(marker)
+        tdn._creation_state_cache[marker] = fallback
+        tdn._runtime_creation_cache[marker] = {}
+        try:
+            tdn._beginExport()
+            self.assertNotIn(marker, tdn._creation_probe_failed)
+            self.assertNotIn(marker, tdn._creation_state_cache)
+            self.assertNotIn(marker, tdn._runtime_creation_cache)
+            tdn._creation_probe_failed.add(marker)
+            tdn._creation_state_cache[marker] = fallback
+            tdn._beginExport()
+            self.assertIs(tdn._creation_state_cache.get(marker), fallback)
+        finally:
+            tdn._creation_probe_failed.discard(marker)
+            tdn._creation_probe_retried.discard(marker)
+            tdn._creation_state_cache.pop(marker, None)
+            tdn._runtime_creation_cache.pop(marker, None)
+
+    def test_an_export_hook_that_runs_late_leaves_the_next_export_alone(self):
+        """An async export may start once the one before it has handed its
+        batches to the worker. That one's completion hook then cleared the
+        new export's state: it never finished and timed out 5 minutes on."""
+        tdn = self.tdn
+        prev = tdn._export_state
+        running = {'done': False, 'result': None}
+        tdn._export_state = running
+        tdn._log = lambda *args, **kwargs: None
+        try:
+            tdn._onExportSuccess({'done': True, 'result': None})
+            self.assertIs(tdn._export_state, running)
+            tdn._onExportError(RuntimeError('forced (test)'),
+                               {'done': True, 'result': None})
+            self.assertIs(tdn._export_state, running)
+        finally:
+            del tdn._log
+            tdn._export_state = prev
+
+    def test_both_exports_begin_with_the_reset(self):
+        """The async export once skipped it, so a probe that failed stayed
+        failed for every shortcut export and project snapshot."""
+        tdn = self.tdn
+        src = self.sandbox.create(baseCOMP, 'reset_src')
+        calls = []
+        reset = tdn._beginExport
+
+        class Stop(Exception):
+            pass
+
+        def stop(*args, **kwargs):
+            raise Stop()
+        prev_state = tdn._export_state
+        tdn._export_state = None
+        tdn._beginExport = lambda: (calls.append(1), reset())
+        try:
+            tdn.ExportNetwork(root_path=src.path)
+            self.assertEqual(len(calls), 1, 'the sync export')
+            tdn._collectAllPaths = stop  # before any frame or thread starts
+            with self.assertRaises(Stop):
+                tdn.ExportNetworkAsync(root_path=src.path)
+            self.assertEqual(len(calls), 2, 'the async export')
+        finally:
+            del tdn._beginExport
+            tdn.__dict__.pop('_collectAllPaths', None)
+            tdn._export_state = prev_state
+
+    def _both_exports(self, src, max_depth=None):
+        """(sync, async) documents for src, each written to a file by its
+        own export: ExportNetwork, and ExportNetworkAsync with its real
+        worker, the frames it would take driven here."""
+        import time
+        tdn = self.tdn
+        folder = self.embody.ext.Embody.buildAbsolutePath(
+            self.embody.ext.Embody._buildTDXNRelPath(
+                self.sandbox)).with_suffix('')
+        folder.mkdir(parents=True, exist_ok=True)
+        files = [folder / 'parity_sync.tdxn', folder / 'parity_async.tdxn']
+        try:
+            done = tdn.ExportNetwork(
+                root_path=src.path, output_file=str(files[0]),
+                max_depth=max_depth, interactive=False)
+            self.assertTrue(done.get('success'), done.get('error'))
+            refused = tdn.ExportNetworkAsync(
+                root_path=src.path, output_file=str(files[1]),
+                max_depth=max_depth, show_progress=False)
+            self.assertIsNone(refused, refused)
+            state = tdn._export_state
+            self.assertEqual((state or {}).get('root_path'), src.path,
+                             'the async export did not start')
+            for _ in range(1000):
+                if state['done']:
+                    break
+                tdn._onExportRefresh()
+            self.assertTrue(state['done'], 'the batches never finished')
+            self.assertIsNone(state['error'])
+            # the worker writes off the main thread; a ceiling, not a budget
+            deadline = time.monotonic() + 60
+            while state['result'] is None and time.monotonic() < deadline:
+                time.sleep(0.01)
+            self.assertEqual((state['result'] or {}).get('error'), None,
+                             state['result'])
+            docs = [tdn.tdxn_load(f.read_text(encoding='utf-8'))
+                    for f in files]
+        finally:
+            for f in files:
+                if f.is_file():
+                    f.unlink()
+            if folder.is_dir() and not any(folder.iterdir()):
+                folder.rmdir()
+        for doc in docs:
+            doc.pop('exported_at', None)
+        return docs
+
+    def _async_parity_network(self):
+        src = self.sandbox.create(baseCOMP, 'parity_src')
+        src.create(geometryCOMP, 'emptied1').op('torus1').destroy()
+        src.create(geometryCOMP, 'stock1')
+        self.embody.op('envoy_layout').module.new_annotation(
+            src, 'root_note').color = (0.2, 0.4, 0.6)
+        src.create(baseCOMP, 'excluded_top').tags.add(
+            self.embody.par.Tdxnexcludetag.eval())
+        plain = src.create(baseCOMP, 'plain1')
+        plain.create(noiseTOP, 'noise1')
+        self.embody.op('envoy_layout').module.new_annotation(plain, 'note1')
+        hidden = plain.create(baseCOMP, 'nested_excluded')
+        hidden.tags.add(self.embody.par.Tdxnexcludetag.eval())
+        hidden.create(nullCHOP, 'null1')
+        master = src.create(baseCOMP, 'master1')
+        master.create(nullTOP, 'null1')
+        clone = src.create(baseCOMP, 'clone1')
+        clone.par.enablecloning = True
+        clone.par.clone = master.name
+        clone.cook(force=True)
+        self.assertIsNotNone(clone.op('null1'), 'the clone did not sync')
+        return src
+
+    def test_the_async_export_writes_what_the_sync_export_writes(self):
+        """Two walks decided what goes in a file. The async one (the
+        re-export shortcuts, the project snapshot) wrote no `children: []`
+        for an emptied Geometry COMP, so its torus came back; it also
+        dropped a nested excluded COMP the sync one keeps, and wrote out
+        the children of a sibling clone."""
+        src = self._async_parity_network()
+        sync, late = self._both_exports(src)
+        self.assertEqual(late, sync)
+        by_name = {e['name']: e for e in late['operators']}
+        self.assertEqual(by_name['emptied1']['children'], [])
+        self.assertNotIn('children', by_name['clone1'])
+        self.assertNotIn('excluded_top', by_name)
+        names = [c['name'] for c in by_name['plain1']['children']]
+        self.assertIn('nested_excluded', names)
+        self.assertEqual([a['name'] for a in late['annotations']],
+                         ['root_note'])
+        self.assertEqual([a['name'] for a in by_name['plain1']['annotations']],
+                         ['note1'])
+
+    def test_the_async_export_stops_where_the_sync_export_stops(self):
+        """Past max_depth neither walk says anything about a COMP's
+        contents: an empty list there would clear them on import."""
+        src = self._async_parity_network()
+        sync, late = self._both_exports(src, max_depth=0)
+        self.assertEqual(late, sync)
+        for entry in late['operators']:
+            self.assertNotIn('children', entry, entry['name'])
+            self.assertNotIn('annotations', entry, entry['name'])
+
+    def test_only_an_annotations_own_parameters_are_applied(self):
+        """An entry's `parameters` were set by name on the annotateCOMP,
+        which also has the extension slots and global shortcut every COMP
+        has: a pasted file could mount code there, past the scanner."""
+        dst = self.sandbox.create(baseCOMP, 'ann_pars_dst')
+        r = self.tdn.ImportNetwork(target_path=dst.path, clear_first=True, tdn={
+            'operators': [],
+            'annotations': [{
+                'name': 'note1', 'mode': 'annotate', 'size': [400, 300],
+                'parameters': {
+                    'Titlealign': 'center',
+                    'opshortcut': 'TestHijack209',
+                    'ext0object': "op('nothing')",
+                    'ext0promote': True,
+                    'parentshortcut': 'TestHijack209'}}]})
+        self.assertTrue(r.get('success'), r.get('error'))
+        note = dst.op('note1') or next(
+            c for c in dst.findChildren(includeUtility=True, depth=1)
+            if c.name == 'note1')
+        fresh = self.embody.op('envoy_layout').module.new_annotation(
+            dst, 'fresh1')
+        self.assertEqual(note.par.Titlealign.eval(), 'center')
+        for name in ('opshortcut', 'ext0object', 'ext0promote',
+                     'parentshortcut'):
+            self.assertEqual(note.par[name].eval(), fresh.par[name].eval(),
+                             name)
+        self.assertIsNone(getattr(op, 'TestHijack209', None))
+
+    def test_a_parameter_added_to_an_annotation_is_reported_not_written(self):
+        """An entry has no custom_pars to define it at import, so writing
+        its value only looked like keeping it."""
+        src = self.sandbox.create(baseCOMP, 'ann_added_src')
+        note = self.embody.op('envoy_layout').module.new_annotation(
+            src, 'note1')
+        note.appendCustomPage('Mine').appendStr('Mytag')[0].val = 'x'
+        logged = []
+        tdn = self.tdn
+        tdn._log = lambda message, level='INFO': logged.append(
+            (level, message))
+        try:
+            doc = tdn.ExportNetwork(
+                root_path=src.path, output_file=None, interactive=False)
+        finally:
+            del tdn._log
+        self.assertTrue(doc.get('success'), doc.get('error'))
+        entry = doc['tdn']['annotations'][0]
+        self.assertNotIn('Mytag', entry.get('parameters', {}))
+        self.assertTrue(any(level == 'WARNING' and 'Mytag' in message
+                            for level, message in logged), logged)
+
+    def test_a_failed_annotation_probe_warns_once_an_export(self):
+        """It was retried, and logged, for every annotation in the file;
+        then at every export. One retry, at the next export, is enough."""
+        src = self.sandbox.create(baseCOMP, 'ann_probe_src')
+        layout = self.embody.op('envoy_layout').module
+        for i in range(3):
+            layout.new_annotation(src, f'note{i}').nodeX = 600 * i
+        tdn = self.tdn
+        logged = []
+        real = layout.new_annotation
+
+        def broken(*args, **kwargs):
+            raise RuntimeError('forced (test)')
+
+        def failures():
+            return len([m for m in logged if 'Annotation probe failed' in m])
+
+        tdn._annotation_creation = None
+        tdn._creation_probe_retried.discard(tdn._ANNOTATION_PROBE)
+        tdn._log = lambda message, level='INFO': logged.append(message)
+        layout.new_annotation = broken
+        try:
+            doc = tdn.ExportNetwork(
+                root_path=src.path, output_file=None, interactive=False)
+            self.assertEqual(failures(), 1)
+            for _ in range(2):
+                tdn.ExportNetwork(
+                    root_path=src.path, output_file=None, interactive=False)
+            self.assertEqual(failures(), 2)
+        finally:
+            layout.new_annotation = real
+            del tdn._log
+            tdn._annotation_creation = None
+            tdn._creation_probe_failed.discard(tdn._ANNOTATION_PROBE)
+            tdn._creation_probe_retried.discard(tdn._ANNOTATION_PROBE)
+        self.assertTrue(doc.get('success'), doc.get('error'))
+        self.assertEqual(len(doc['tdn']['annotations']), 3)
+
+    def test_a_colour_asked_for_outside_an_export_leaves_no_workspace(self):
+        """Untagging probes a type's creation colour. The probe workspace
+        was only ever removed by an export, so it stayed inside Embody
+        and went into the next save."""
+        tdn = self.tdn
+        comp = self.sandbox.create(baseCOMP, 'colour_probe')
+        saved = tdn._creation_state_cache.pop('baseCOMP', None)
+        try:
+            comp.color = (0.1, 0.2, 0.3)
+            self.embody.ext.Embody.resetOpColor(comp)
+            self.assertIsNone(self.embody.op('_defaults_workspace'))
+            self.assertIsNone(tdn._scan_workspace)
+        finally:
+            if saved is not None:
+                tdn._creation_state_cache.setdefault('baseCOMP', saved)
+            tdn._cleanupScanWorkspace()
+        fresh = self.sandbox.create(baseCOMP, 'colour_fresh')
+        self.assertEqual(tuple(comp.color), tuple(fresh.color))
+
+    def test_a_companion_its_host_still_names_is_never_removed(self):
+        """A file that says nothing about the callbacks parameter (every
+        file from before the creation-state export) keeps the companion."""
         dst = self.sandbox.create(baseCOMP, 'older_file_dst')
         r = self.tdn.ImportNetwork(target_path=dst.path, clear_first=True, tdn={
             'operators': [{'name': 'timer1', 'type': 'timerCHOP'}]})
         self.assertTrue(r.get('success'), r.get('error'))
         self.assertEqual(dst.op('timer1').par.callbacks.eval(),
                          dst.op('timer1_callbacks'))
+
+    def test_a_companion_named_by_an_expression_or_a_bind_stays(self):
+        """Removed means the host names it in no mode at all: a constant
+        is not the only way to point at a callbacks DAT."""
+        tdn = self.tdn
+        box = self.sandbox.create(baseCOMP, 'companion_named')
+        box.create(textDAT, 'shared_cb')
+        hosts = {mode: box.create(timerCHOP, mode + '1')
+                 for mode in ('expr', 'bind', 'gone', 'built', 'away',
+                              'near', 'lost', 'bound', 'broken')}
+        # TD's own name stays in the constant under an expression or a
+        # bind, as an import leaves it: only 'gone' and 'lost' clear it
+        hosts['gone'].par.callbacks = ''
+        hosts['lost'].par.callbacks = ''
+        hosts['expr'].par.callbacks.expr = "op('expr1_callbacks')"
+        hosts['bind'].par.callbacks.bindExpr = (
+            "op('bind1_callbacks').par.language")
+        # the name is nowhere in the text: only its value says so
+        hosts['built'].par.callbacks.expr = "me.name + '_call' + 'backs'"
+        hosts['away'].par.callbacks.expr = "op('shared_cb')"
+        # a longer name holding the companion's is not the companion
+        hosts['near'].par.callbacks.expr = "op('near1_callbacks_old')"
+        # a bind that points elsewhere, and an expression that cannot be
+        # evaluated (taken to name it)
+        hosts['bound'].par.callbacks.bindExpr = "op('shared_cb').par.language"
+        hosts['broken'].par.callbacks.expr = "op('nosuch').par.file"
+        self.assertEqual(
+            {mode: (h.par.callbacks.mode.name, h.par.callbacks.val)
+             for mode, h in hosts.items()},
+            {'expr': ('EXPRESSION', 'expr1_callbacks'),
+             'bind': ('BIND', 'bind1_callbacks'),
+             'gone': ('CONSTANT', ''), 'lost': ('CONSTANT', ''),
+             'built': ('EXPRESSION', 'built1_callbacks'),
+             'away': ('EXPRESSION', 'away1_callbacks'),
+             'near': ('EXPRESSION', 'near1_callbacks'),
+             'bound': ('BIND', 'bound1_callbacks'),
+             'broken': ('EXPRESSION', 'broken1_callbacks')})
+        # 'lost': one of the parameters that named it is no longer there,
+        # which proves nothing
+        prev, tdn._spawned_docks = tdn._spawned_docks, [
+            (host.path, host.path + '_callbacks',
+             ['callbacks', 'nosuchpar'] if mode == 'lost' else ['callbacks'],
+             False)
+            for mode, host in hosts.items()]
+        logged = []
+        tdn._log = lambda message, level='INFO': logged.append(
+            (level, message))
+        try:
+            tdn._dropRemovedCompanions(set(), False)
+        finally:
+            del tdn._log
+            tdn._spawned_docks = prev
+        self.assertEqual(
+            sorted(c.name for c in box.children
+                   if c.isDAT and c.name != 'shared_cb'),
+            ['bind1_callbacks', 'broken1_callbacks', 'built1_callbacks',
+             'expr1_callbacks', 'lost1_callbacks'])
+        # kept by the rule, never by a check that raised
+        self.assertEqual([m for lvl, m in logged if lvl == 'WARNING'], [])
+
+    def test_an_older_file_that_points_its_host_elsewhere_grows_no_dat(self):
+        """A rebuild sets the expression and leaves TD's creation name in
+        the constant under it: read there, the companion looked named and
+        every rebuild grew it back. A full path names it by value."""
+        dst = self.sandbox.create(baseCOMP, 'points_away_dst')
+        r = self.tdn.ImportNetwork(target_path=dst.path, clear_first=True, tdn={
+            'operators': [
+                {'name': 'shared_cb', 'type': 'textDAT'},
+                {'name': 'timer1', 'type': 'timerCHOP',
+                 'parameters': {'callbacks': "=op('shared_cb')"}},
+                {'name': 'timer2', 'type': 'timerCHOP',
+                 'parameters': {
+                     'callbacks': dst.path + '/timer2_callbacks'}}]})
+        self.assertTrue(r.get('success'), r.get('error'))
+        self.assertEqual(dst.op('timer1').par.callbacks.eval(),
+                         dst.op('shared_cb'))
+        self.assertIsNone(dst.op('timer1_callbacks'))
+        self.assertIsNotNone(dst.op('timer2_callbacks'))
+
+    def test_an_entry_that_builds_nothing_still_lists_its_companion(self):
+        """An entry with no type (a hand edit) is skipped, and what it
+        names read as absent from the file: the DAT TD docked was taken
+        for one the author had removed."""
+        dst = self.sandbox.create(baseCOMP, 'typeless_dst')
+        r = self.tdn.ImportNetwork(
+            target_path=dst.path, clear_first=True, tdn={
+                'generator': 'Embody/6.3.12', 'operators': [
+                    {'name': 'timer1', 'type': 'timerCHOP',
+                     'parameters': {'callbacks': 'timer1_callbacks'}},
+                    {'name': 'timer1_callbacks'}]})
+        self.assertTrue(r.get('success'), r.get('error'))
+        self.assertIsNotNone(dst.op('timer1_callbacks'))
+
+    def test_only_a_dat_td_made_with_the_host_is_a_companion(self):
+        """A merge leaves what was there alone: a DAT of the user's own
+        that a new host docks is never noted, so never removed. A host
+        whose companions no parameter names says nothing about them."""
+        import types
+        tdn = self.tdn
+        own = types.SimpleNamespace(
+            name='timer1_callbacks', path='/p/timer1_callbacks')
+        info = types.SimpleNamespace(name='glsl1_info', path='/p/glsl1_info')
+        host = types.SimpleNamespace(
+            path='/p/host', docked=[own, info], pars=lambda: [])
+        prev, tdn._spawned_docks = tdn._spawned_docks, []
+        try:
+            tdn._noteSpawnedDocks(host, (), {'timer1_callbacks'})
+            noted = list(tdn._spawned_docks)
+        finally:
+            tdn._spawned_docks = prev
+        self.assertEqual(noted, [('/p/host', '/p/glsl1_info', [], False)])
+
+    def test_a_generator_that_is_not_a_plain_version_proves_nothing(self):
+        lists = self.tdn._listsEveryChild
+        self.assertEqual(
+            [lists({'generator': g}) for g in (
+                'Embody/6.3.12', 'Embody/6.4', 'Embody/7.0.0',
+                'Embody/6.3.11', 'Embody/unknown', 'Embody/6.3.12-dev',
+                'Other/9.9.9', '', None)],
+            [True, True, True, False, False, False, False, False, False])
+        self.assertFalse(lists('not a document'))
+
+    def test_an_import_hands_back_the_dock_notes_it_found(self):
+        """A child with its own file is imported inside its parent's
+        import: the notes the parent took of TD's docked DATs are its own
+        to act on afterwards."""
+        tdn = self.tdn
+        outer = [('/no/host', '/no/host_callbacks', ['callbacks'], False)]
+        prev, tdn._spawned_docks = tdn._spawned_docks, outer
+        try:
+            dst = self.sandbox.create(baseCOMP, 'nested_dst')
+            r = tdn.ImportNetwork(
+                target_path=dst.path, clear_first=True, tdn={
+                    'operators': [{'name': 'timer1', 'type': 'timerCHOP'}]})
+            self.assertTrue(r.get('success'), r.get('error'))
+            self.assertIs(tdn._spawned_docks, outer)
+            self.assertEqual(
+                outer, [('/no/host', '/no/host_callbacks', ['callbacks'], False)])
+            # an import that fails after it took its own notes
+
+            def stop(*args, **kwargs):
+                raise RuntimeError('stopped mid-import')
+
+            tdn._setParameters = stop
+            tdn._log = lambda message, level='INFO': None
+            try:
+                r = tdn.ImportNetwork(
+                    target_path=dst.path, clear_first=True, tdn={
+                        'operators': [{'name': 'timer1', 'type': 'timerCHOP'}]})
+            finally:
+                del tdn._setParameters
+                del tdn._log
+            self.assertIn('stopped mid-import', r.get('error', ''))
+            self.assertIs(tdn._spawned_docks, outer)
+        finally:
+            tdn._spawned_docks = prev
+
+    def test_an_untagged_node_is_grey_when_its_colour_cannot_be_probed(self):
+        """Uninstall and the other cleanup paths reset colours: a probe
+        that raises must not stop them."""
+        comp = self.sandbox.create(baseCOMP, 'colour_fallback')
+        comp.color = (0.1, 0.2, 0.3)
+        cls = type(self.tdn)
+        real = cls.creationColor
+
+        def broken(*args, **kwargs):
+            raise RuntimeError('forced (test)')
+        cls.creationColor = broken
+        try:
+            self.embody.ext.Embody.resetOpColor(comp)
+        finally:
+            cls.creationColor = real
+        self.assertEqual([round(c, 2) for c in comp.color],
+                         [0.55, 0.55, 0.55])
+
+    def _logged(self, call):
+        """(result, [(level, message)]) of call() with TDXN's log held."""
+        tdn = self.tdn
+        logged = []
+        tdn._log = lambda message, level='INFO': logged.append(
+            (level, message))
+        try:
+            return call(), logged
+        finally:
+            del tdn._log
+
+    def test_a_type_td_has_no_class_for_is_compared_with_par_default(self):
+        """Said once, and not as a failed probe: there is nothing to
+        retry."""
+        import types
+        tdn = self.tdn
+        fake = types.SimpleNamespace(OPType='noSuchTypeTOP')
+        failed = set(tdn._creation_probe_failed)
+        try:
+            state, logged = self._logged(lambda: tdn._creationState(fake))
+            again, relogged = self._logged(lambda: tdn._creationState(fake))
+        finally:
+            tdn._creation_state_cache.pop('noSuchTypeTOP', None)
+            tdn._cleanupScanWorkspace()
+        self.assertEqual(
+            (state['explicit'], state['values'], state['color'],
+             state['size'], state['spawns']),
+            (frozenset(), {}, None, None, None))
+        self.assertIs(again, state)
+        self.assertEqual(
+            [level for level, m in logged if 'noSuchTypeTOP' in m],
+            ['WARNING'])
+        self.assertEqual(relogged, [])
+        self.assertEqual(tdn._creation_probe_failed, failed)
+
+    def test_a_default_probe_that_fails_is_said_and_marked_for_a_retry(self):
+        tdn = self.tdn
+        saved = tdn._runtime_creation_cache.pop('nullTOP', None)
+
+        def broken():
+            raise RuntimeError('forced (test)')
+        tdn._scanWorkspace = broken
+        try:
+            vals, logged = self._logged(
+                lambda: tdn._getCreationValueOnTheFly('nullTOP'))
+            self.assertEqual(vals, {})
+            self.assertIn('nullTOP', tdn._creation_probe_failed)
+            self.assertTrue(any(
+                level == 'WARNING' and 'nullTOP' in m and 'forced' in m
+                for level, m in logged), logged)
+        finally:
+            del tdn._scanWorkspace
+            tdn._creation_probe_failed.discard('nullTOP')
+            tdn._runtime_creation_cache.pop('nullTOP', None)
+            if saved is not None:
+                tdn._runtime_creation_cache['nullTOP'] = saved
+
+    def test_a_probe_makes_no_annotation_it_would_have_to_create(self):
+        """With no master to copy, the only way left is create(), which
+        takes the keyboard: a probe gets None instead."""
+        layout = self.embody.op('envoy_layout').module
+        box = self.sandbox.create(baseCOMP, 'no_master')
+        real = layout.annotate_master
+        layout.annotate_master = lambda: None
+        try:
+            made = layout.new_annotation(box, 'probe1', fallback=False)
+        finally:
+            layout.annotate_master = real
+        self.assertIsNone(made)
+        self.assertEqual(box.findChildren(includeUtility=True, depth=1), [])
 
     # --- issue #209 finding 5: clones with Enable Cloning off ---------------
 

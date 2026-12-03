@@ -1,5 +1,15 @@
 # Changelog
 
+## v6.3.13
+
+What v6.3.11 left open in issue #209.
+
+- **Empty stays empty.** A COMP you emptied and a docked DAT you deleted or undocked (a Timer CHOP's callbacks) stay that way after a rebuild. A TOX COMP switched to TDXN keeps its `.tox` until the `.tdxn` is written.
+- **Your parameters stay yours.** A `Build`, `Date` or `Touchbuild` of your own, off Embody's `About` page, is left alone.
+- **Colors and annotations.** A color near the old fixed gray is kept; an annotation keeps its OP Viewer page, expressions, tags and comment. The first save rewrites some `.tdxn` files once.
+- **Envoy.** `get_op_errors` returns a multi-line error whole and names the operator holding a stale one. A background `run_tests` is followed to its end; one that stops short closes `error`.
+- **Fixes.** A COMP named like a palette component is ordinary content; deleting a TDXN externalization's file takes its emptied folder; a doubled or trailing slash in an operator path is ignored. +139 tests.
+
 ## v6.3.11
 
 A TDXN rebuild gives back what you built: the round-trip losses of issue #209 are fixed.

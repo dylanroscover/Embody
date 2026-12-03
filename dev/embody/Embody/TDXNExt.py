@@ -22,6 +22,7 @@ import math
 import time
 import os
 import posixpath
+import re
 import shutil
 import sys
 import tempfile
@@ -184,7 +185,7 @@ _PROBED_CREATION_PARS = ('enableexternaltox', 'reloadcustom', 'savebackup')
 # Embody's About-page metadata stamp -- excluded from export, rebuilt from
 # externalizations.tsv at import. The Embody COMP's own larger About page
 # stays; only its churning values are omitted (_TDXN_VALUE_OMIT_PARS, A-50).
-_EMBODY_ABOUT_PARS = {'Build', 'Date', 'Touchbuild'}
+_EMBODY_ABOUT_PARS = {'Build': 'Int', 'Date': 'Str', 'Touchbuild': 'Str'}
 
 # Action styles hold no constant state, but an expression or bind on one is
 # authored wiring (a Timer CHOP started by an expression) and round-trips.
@@ -287,7 +288,6 @@ def _flagApplies(target: 'OP', flag_name: str) -> bool:
 		return False
 
 DEFAULT_NODE_SIZE = (200, 100)
-DEFAULT_COLOR = (0.545, 0.545, 0.545)
 COLOR_TOLERANCE = 0.01
 
 # Issue #86: Embot's live parts (annotateCOMPs with this prefix) must never
@@ -631,7 +631,18 @@ class TDXNExt:
 		# Per-OPType creation state (_creationState). Deliberately NOT
 		# cleared per export: creation state is stable for a TD session.
 		self._creation_state_cache: dict[str, dict[str, Any]] = {}
+		# OPTypes whose probe raised: retried at the next export
+		self._creation_probe_failed: set = set()
+		self._creation_probe_retried: set = set()
+		# (host path, dock path, host par names, spoken) for each DAT TD
+		# docked to an operator this import created (_noteSpawnedDocks)
+		self._spawned_docks: list = []
 		self._scan_workspace: Optional['COMP'] = None
+		# a new annotation's state (_annotationCreation): None until
+		# probed, {} when the probe failed (retried at the next export)
+		self._annotation_creation: Optional[dict] = None
+		# master path -> relative paths of its children, for one export
+		self._clone_children_cache: dict = {}
 		# Palette component catalog: {name: {'type': op_type, 'min_children': N}}.
 		# Populated by CatalogManagerExt after palette scan completes.
 		# Used by _isPaletteClone() as the primary detection method.
@@ -1650,13 +1661,7 @@ class TDXNExt:
 		self._export_root_path = root_op.path
 
 		try:
-			# Live-op caches only: _seq_default_blocks_cache deliberately
-			# survives exports -- its entries are creation constants from
-			# a throwaway-instance probe, and a per-export clear would
-			# re-pay one create/destroy per OPType on every save.
-			self._defaults_cache.clear()
-			self._exportable_cache.clear()
-			self._omit_warned.clear()
+			self._beginExport()
 			operators = self._exportChildren(root_op, options, depth=0)
 
 			# Post-processing optimizations
@@ -1708,9 +1713,9 @@ class TDXNExt:
 			root_flags = self._exportFlags(root_op)
 			if root_flags:
 				tdn['flags'] = root_flags
-			root_color = self._authoredColor(root_op)
-			if self._colorsDiffer(root_color, DEFAULT_COLOR):
-				tdn['color'] = [round(c, 4) for c in root_color]
+			root_color = self._exportedColor(root_op)
+			if root_color:
+				tdn['color'] = root_color
 			# sorted: see the tags note in _exportSingleOp
 			root_tags = sorted(root_op.tags)
 			if root_tags:
@@ -1854,12 +1859,12 @@ class TDXNExt:
 			self._log(f'{root_path} is not a COMP', 'ERROR')
 			return
 
-		# Clear per-OPType caches for fresh export
-		self._defaults_cache.clear()
-		self._exportable_cache.clear()
+		self._beginExport()
 
 		# Phase 1: Collect all operator paths (fast tree walk, single frame)
-		op_paths = self._collectAllPaths(root_op, max_depth, embed_all=embed_all)
+		inline = set()
+		op_paths = self._collectAllPaths(
+			root_op, max_depth, embed_all=embed_all, inline=inline)
 
 		# Resolve output path now (needs TD access)
 		resolved_path = None
@@ -1908,12 +1913,14 @@ class TDXNExt:
 			'batch_size': max(10, int(batch_size)),
 			'cancel': False,
 			'results': {},
+			'annotation_results': {},
 			'options': {
 				'include_dat_content': include_dat_content,
 				'include_storage': include_storage,
 				'max_depth': max_depth,
 				'embed_all': embed_all,
 				'root_path': root_op.path,
+				'inline_comps': inline,
 			},
 			'root_path': root_op.path,
 			'output_file': resolved_path,
@@ -1943,7 +1950,7 @@ class TDXNExt:
 				state['results'], state['root_path'])
 
 			# Attach annotations to assembled hierarchy (pure Python dicts)
-			ann_results = state.get('annotation_results', {})
+			ann_results = state['annotation_results']
 			TDXNExt._attachAnnotations(
 				operators, state['root_path'], ann_results)
 
@@ -2044,8 +2051,8 @@ class TDXNExt:
 		thread_manager = op.TDResources.ThreadManager
 		task = thread_manager.TDTask(
 			target=worker,
-			SuccessHook=self._onExportSuccess,
-			ExceptHook=self._onExportError,
+			SuccessHook=lambda: self._onExportSuccess(state),
+			ExceptHook=lambda e: self._onExportError(e, state),
 			RefreshHook=self._onExportRefresh,
 		)
 		thread = thread_manager.EnqueueTask(task, standalone=True)
@@ -2232,6 +2239,12 @@ class TDXNExt:
 							target_op, state['options'], depth=0, recurse=False)
 						if op_data:
 							state['results'][paths[i]] = op_data
+							# only where the file holds the COMP's contents: a
+							# shell with its own .tdxn or .tox keeps them there
+							if paths[i] in state['options']['inline_comps']:
+								anns = self._exportAnnotations(target_op)
+								if anns:
+									state['annotation_results'][paths[i]] = anns
 				except Exception as e:
 					self._log(f'Error exporting {paths[i]}: {e}', 'WARNING')
 
@@ -2239,13 +2252,12 @@ class TDXNExt:
 			self._updateExportProgress(state)
 
 			if batch_end >= len(paths):
-				# Collect annotations on main thread before signaling worker
-				ann_results = {}
 				root_op = op(state['root_path'])
 				if root_op:
 					root_anns = self._exportAnnotations(root_op)
 					if root_anns:
-						ann_results[state['root_path']] = root_anns
+						state['annotation_results'][
+							state['root_path']] = root_anns
 					# Capture target COMP's own metadata (main thread only)
 					root_meta = {'type': root_op.OPType}
 					root_custom_pars = self._exportCustomPars(root_op)
@@ -2260,10 +2272,9 @@ class TDXNExt:
 					root_flags = self._exportFlags(root_op)
 					if root_flags:
 						root_meta['flags'] = root_flags
-					root_color = self._authoredColor(root_op)
-					if self._colorsDiffer(root_color, DEFAULT_COLOR):
-						root_meta['color'] = [
-							round(c, 4) for c in root_color]
+					root_color = self._exportedColor(root_op)
+					if root_color:
+						root_meta['color'] = root_color
 					# sorted: see the tags note in _exportSingleOp
 					root_tags = sorted(root_op.tags)
 					if root_tags:
@@ -2283,13 +2294,6 @@ class TDXNExt:
 						if control_keys:
 							root_meta['storage'] = control_keys
 					state['root_meta'] = root_meta
-				for path, data in state['results'].items():
-					target_op = op(path)
-					if target_op and target_op.isCOMP:
-						comp_anns = self._exportAnnotations(target_op)
-						if comp_anns:
-							ann_results[path] = comp_anns
-				state['annotation_results'] = ann_results
 				state['done'] = True
 				state['done_event'].set()
 		except Exception as e:
@@ -2298,13 +2302,17 @@ class TDXNExt:
 			state['done'] = True
 			state['done_event'].set()
 
-	def _onExportSuccess(self):
-		"""SuccessHook: Log completion (main thread)."""
-		self._cleanupScanWorkspace()
-		self._closeExportProgress()
-		self._export_root_path = None
-		state = self._export_state
-		if state and state.get('result'):
+	def _onExportSuccess(self, state: dict) -> None:
+		"""SuccessHook: log completion and track the file (main thread).
+		`state` is this export's own. A new export may start once this one
+		has handed its batches to the worker, so the hook can run late:
+		it then leaves everything the new one shares alone."""
+		current = self._export_state is state
+		if current:
+			self._cleanupScanWorkspace()
+			self._closeExportProgress()
+			self._export_root_path = None
+		if state.get('result'):
 			result = state['result']
 			msg = f"Exported {result.get('op_count', 0)} operators"
 			if result.get('files'):
@@ -2323,6 +2331,8 @@ class TDXNExt:
 					f"({result['backup_error']}) -- the write succeeded but "
 					f"had no recovery copy", 'WARNING')
 
+		if not current:
+			return
 		self._export_state = None
 		# Defer the manager-list rebuild off the completion frame. The
 		# SuccessHook already carries window teardown (_closeExportProgress)
@@ -2336,11 +2346,14 @@ class TDXNExt:
 		if getattr(self, '_reexport_queue', None):
 			run("args[0]._processNextReexport()", self, delayFrames=1)
 
-	def _onExportError(self, e):
-		"""ExceptHook: Log error (main thread)."""
+	def _onExportError(self, e, state: dict) -> None:
+		"""ExceptHook: Log error (main thread). `state` as in
+		_onExportSuccess."""
+		self._log(f'Export failed: {e}', 'ERROR')
+		if self._export_state is not state:
+			return
 		self._cleanupScanWorkspace()
 		self._closeExportProgress()
-		self._log(f'Export failed: {e}', 'ERROR')
 		self._export_state = None
 		self._export_root_path = None
 		self._reexport_queue = None
@@ -2629,6 +2642,8 @@ class TDXNExt:
 		prev_import_rebase = self._import_rebase
 		self._import_rebase = (
 			(tdn.get('network_path') if isinstance(tdn, dict) else None), dest)
+		prev_spawned_docks = self._spawned_docks
+		self._spawned_docks = []
 		try:
 			# Capture external wires on dest's own connectors before clear
 			# so they can be re-wired after the rebuild. When dest has no
@@ -2661,19 +2676,7 @@ class TDXNExt:
 					self._log(
 						f'Preserving {len(excluded_children)} excluded COMP(s) '
 						f'during clear of {dest.path}', 'DEBUG')
-				# Clear dock relationships pointing INTO the destroy set before
-				# destroying -- TD's engine raises an uncatchable tdError if a
-				# dock target is destroyed before its docked operator. This MUST
-				# include a preserved excluded child docked to a soon-destroyed
-				# sibling, else the preservation reintroduces that crash. Docks
-				# between two preserved excluded children are left intact.
-				for child in list(dest.children):
-					try:
-						if (child.dock is not None
-								and child.dock.path not in excluded_children):
-							child.dock = None
-					except Exception:
-						pass
+				self._undockChildren(dest, keep=excluded_children)
 				for child in list(dest.children):
 					if child.path in excluded_children:
 						continue
@@ -2730,6 +2733,11 @@ class TDXNExt:
 			# Phase 3: Set parameter values
 			self._setParameters(dest, op_defs)
 
+			# Phase 3.5: companions TD spawned that the author had removed
+			self._dropRemovedCompanions(
+				set(created) | self._listedPaths(dest.path, op_defs),
+				self._listsEveryChild(tdn))
+
 			# Phase 4: Set flags
 			self._setFlags(dest, op_defs)
 
@@ -2750,7 +2758,8 @@ class TDXNExt:
 			self._setPositions(dest, op_defs)
 
 			# Phase 7b: Set docking relationships
-			self._setDocking(dest, op_defs)
+			self._setDocking(
+				dest, op_defs, self._writtenBy(tdn) >= (5, 0, 203))
 
 			# Phase 7a: Create annotations
 			ann_created = []
@@ -2891,8 +2900,15 @@ class TDXNExt:
 									f'Failed to set flag {flag_name} on '
 									f'{dest.path}: {e}', 'DEBUG')
 
-				# Color (v1.1+)
+				# Color (v1.1+). Left out of a document that states its root
+				# ('type'), it is the one TD gives the type: a rebuild keeps
+				# this COMP, so its paint has to be undone. Not a tagged
+				# COMP's: that paint is Embody's, and its own file holds it.
 				tdxn_color = tdn.get('color')
+				if (not tdxn_color and clear_first and tdn.get('type')
+						and not self._hasTDXNTag(dest)
+						and not self._hasTOXTag(dest)):
+					tdxn_color = self.creationColor(dest)
 				if tdxn_color:
 					try:
 						dest.color = tdxn_color
@@ -3003,6 +3019,7 @@ class TDXNExt:
 			return {'error': f'Import failed: {e}'}
 		finally:
 			self._import_rebase = prev_import_rebase
+			self._spawned_docks = prev_spawned_docks
 
 	def recookStaleErrors(self, created: list, shells: list = ()) -> list:
 		"""Force-cook the operators an import built that report an error.
@@ -3090,6 +3107,30 @@ class TDXNExt:
 		if max_depth is not None and depth > max_depth:
 			return []
 
+		# Embody's COMP and tracking table are Embody state, never part of
+		# the COMP that holds them; inlined, Embody alone was ~600 ops and
+		# every tracked row rewrote the user's file (issue #176). Read once
+		# per export, not per COMP.
+		owned = options.get('embody_owned')
+		if owned is None:
+			owned = options['embody_owned'] = (
+				self.ownerComp.ext.Embody.embodyOwnedPaths())
+
+		result = []
+		for child in self._exportableChildren(parent_op, depth, owned):
+			# every child is written, an untouched one as a bare entry: the
+			# importer clears what TD created inside a COMP before it builds
+			# the listed children, so an entry left out is an operator lost
+			op_data = self._exportSingleOp(child, options, depth)
+			if op_data is not None:
+				result.append(op_data)
+
+		return result
+
+	def _exportableChildren(self, parent_op, depth: int, owned) -> list:
+		"""The children of parent_op an export writes as operator entries.
+		The sync walk (_exportChildren) and the async one (_collectAllPaths)
+		both ask here, so one network gives one file either way."""
 		children = list(parent_op.children)
 
 		# Detect accumulated companion duplicates (e.g. timer1_callbacks1,
@@ -3133,19 +3174,6 @@ class TDXNExt:
 						f'Skipping duplicate companion "{name}" '
 						f'(original: "{base}")', 'INFO')
 
-		# Keys that carry no user-meaningful data -- operators with only
-		# these keys are auto-created defaults (e.g. torus1 inside a
-		# geoCOMP) that TD recreates automatically on COMP creation.
-		_TRIVIAL_KEYS = {'name', 'type', 'position', 'size'}
-		# Embody's COMP and tracking table are Embody state, never part of
-		# the COMP that holds them; inlined, Embody alone was ~600 ops and
-		# every tracked row rewrote the user's file (issue #176). Read once
-		# per export, not per COMP.
-		owned = options.get('embody_owned')
-		if owned is None:
-			owned = options['embody_owned'] = (
-				self.ownerComp.ext.Embody.embodyOwnedPaths())
-
 		result = []
 		for child in children:
 			# Skip system/internal paths (exact match or children)
@@ -3178,19 +3206,8 @@ class TDXNExt:
 					f'COMP(s), or make it a direct child, to exclude it.',
 					'WARNING')
 
-			if child.name in skip:
-				continue
-
-			op_data = self._exportSingleOp(child, options, depth)
-			if op_data is not None:
-				# Skip bare auto-created defaults -- TD recreates these
-				# when the parent COMP is created, so they're noise
-				if not (set(op_data.keys()) - _TRIVIAL_KEYS):
-					self._log(
-						f'Skipping default child "{child.name}" '
-						f'(no customizations)', 'DEBUG')
-					continue
-				result.append(op_data)
+			if child.name not in skip:
+				result.append(child)
 
 		return result
 
@@ -3202,6 +3219,17 @@ class TDXNExt:
 		have = {pg.name for pg in dest.customParGroups}
 		return [d for d in defs
 				if (d.get('sequence') or d.get('name')) not in have]
+
+	def _exportedColor(self, target) -> Optional[list]:
+		"""The node colour to write, or None when it is the one TD gave this
+		type at creation: that varies by type and build (0.67 for most, 0.55
+		for a Button COMP on 2025.33230), and a fixed grey dropped every
+		colour near it. A type with no probe writes its colour."""
+		color = self._authoredColor(target)
+		created = self._creationState(target)['color']
+		if created is None or self._colorsDiffer(color, created):
+			return [round(c, 4) for c in color]
+		return None
 
 	def _authoredColor(self, target) -> tuple:
 		"""Node colour to serialize: EmbodyExt.authoredColor, the live colour
@@ -3236,11 +3264,9 @@ class TDXNExt:
 			del data['sequences']
 
 	def _exportSingleOp(self, target, options, depth, recurse=True):
-		"""Export a single operator to a dict."""
-		# Backstop for the depth-0 exclusion rule (see _exportChildren for
-		# why nested excluded COMPs serialize as normal content instead).
-		if depth == 0 and self._hasExcludeTag(target):
-			return None
+		"""Export a single operator to a dict. Which operators are written
+		is _exportableChildren's call alone, never a check here: the async
+		walk passes depth 0 for every operator."""
 		# Per-op re-assert of the repair scope (see _relativeOPValue).
 		self._export_root_path = options.get('root_path', self._export_root_path)
 		data = {
@@ -3272,14 +3298,16 @@ class TDXNExt:
 		if target.nodeX != 0 or target.nodeY != 0:
 			data['position'] = [target.nodeX, target.nodeY]
 
-		# Size (only if non-default)
-		if (target.nodeWidth, target.nodeHeight) != DEFAULT_NODE_SIZE:
-			data['size'] = [target.nodeWidth, target.nodeHeight]
+		# Size: left out only for 200x100 on a type created at that size
+		# (a TOP resized to 200x100 came back at its own 130x90)
+		size = (target.nodeWidth, target.nodeHeight)
+		if (size != DEFAULT_NODE_SIZE
+				or size != self._creationState(target)['size']):
+			data['size'] = list(size)
 
-		# Color (only if non-default)
-		color = self._authoredColor(target)
-		if self._colorsDiffer(color, DEFAULT_COLOR):
-			data['color'] = [round(c, 4) for c in color]
+		color = self._exportedColor(target)
+		if color:
+			data['color'] = color
 
 		# Comment
 		if target.comment:
@@ -3350,8 +3378,7 @@ class TDXNExt:
 			# Blackbox eligibility = classified AND restorable. A palette
 			# clone whose master is disabled/unresolvable exports fully --
 			# there is nothing to re-clone from on rebuild.
-			is_palette = (self._isPaletteClone(target)
-						  and self._cloneRestorable(target))
+			is_palette = self._isRestorablePaletteClone(target)
 			handling = self._resolvePaletteHandling(target) if is_palette else None
 			if is_palette and handling == 'blackbox':
 				data['palette_clone'] = True
@@ -3405,11 +3432,19 @@ class TDXNExt:
 				if max_depth is None or depth < max_depth:
 					children = self._exportChildren(
 						target, options, depth + 1)
-					if children:
+					# an empty list is a statement: the importer then clears
+					# what TD creates inside this type (the torus1 an author
+					# deleted from a Geometry COMP came back)
+					if children or self._creationState(
+							target)['spawns'] is not False:
 						data['children'] = children
 					comp_annotations = self._exportAnnotations(target)
 					if comp_annotations:
 						data['annotations'] = comp_annotations
+			elif (target.path in options.get('inline_comps', ())
+					and self._creationState(target)['spawns'] is not False):
+				# async: _assembleHierarchy replaces it when there are any
+				data['children'] = []
 
 		return data
 
@@ -3537,35 +3572,34 @@ class TDXNExt:
 
 		vals = {}
 		try:
-			if self._scan_workspace is None:
-				self._scan_workspace = self.ownerComp.create(
-					baseCOMP, '_defaults_workspace')
-				self._scan_workspace.viewer = False
-
 			import td as _td
 			cls = getattr(_td, op_type, None)
 			if cls is not None:
-				temp = self._scan_workspace.create(cls, '_probe')
-				for p in temp.pars():
-					if p.isCustom or p.readOnly or p.sequence is not None:
-						continue
-					if p.name in SKIP_PARAMS:
-						continue
-					style = p.style
-					if style in SKIP_BUILTIN_STYLES or style in ACTION_STYLES:
-						continue
-					try:
-						if p.val != p.default:
-							# Skip name-dependent values
-							if '_probe' not in str(p.val):
-								vals[p.name] = p.val
-					except Exception:
-						pass
-				temp.destroy()
+				temp = self._scanWorkspace().create(cls, '_probe')
+				try:
+					for p in temp.pars():
+						if p.isCustom or p.readOnly or p.sequence is not None:
+							continue
+						if p.name in SKIP_PARAMS:
+							continue
+						style = p.style
+						if style in SKIP_BUILTIN_STYLES or style in ACTION_STYLES:
+							continue
+						try:
+							if p.val != p.default:
+								# Skip name-dependent values
+								if '_probe' not in str(p.val):
+									vals[p.name] = p.val
+						except Exception:
+							pass
+				finally:
+					temp.destroy()
 		except Exception as e:
+			# retried once, at the next export, as in _creationState
+			self._creation_probe_failed.add(op_type)
 			self._log(
 				f'On-the-fly default probe failed for {op_type}: {e}',
-				'DEBUG')
+				'WARNING')
 
 		self._runtime_creation_cache[op_type] = vals
 		return vals
@@ -3580,9 +3614,16 @@ class TDXNExt:
 		expression or bind mode (a Button COMP's clone, a CHOP's rate) or
 		named after the operator (a Timer CHOP's callbacks). An author's
 		constant on one is state even when it equals par.default.
-		'values': creation values of _PROBED_CREATION_PARS.
-		Cached for the extension lifetime; a failed probe falls back to
-		DEFAULT_FLAGS and nothing else.
+		'values': creation values of _PROBED_CREATION_PARS. 'color', 'size':
+		the node colour and size it is created with; 'spawns': TD creates
+		operators inside it, read straight after create() (of 41 COMP types
+		on 2025.33230 only the Time COMP fills later, and it is a /sys
+		clone, black-boxed). All three None when there is no probe.
+		Cached for the extension lifetime. A probe that raised falls back
+		to DEFAULT_FLAGS and nothing else, and is retried once, at the next
+		export, so one bad moment cannot flip a file for the session.
+		create() alone opens no device and binds no port: 48 device and
+		network types stayed at totalCooks 0 (measured 2026-12-02, 2025.33230).
 		"""
 		op_type = target.OPType
 		cached = self._creation_state_cache.get(op_type)
@@ -3590,16 +3631,17 @@ class TDXNExt:
 			return cached
 
 		state = {'flags': dict(DEFAULT_FLAGS), 'explicit': frozenset(),
-				 'values': {}}
+				 'values': {}, 'color': None, 'size': None, 'spawns': None}
 		try:
-			if self._scan_workspace is None or not self._scan_workspace.valid:
-				self._scan_workspace = self.ownerComp.create(
-					baseCOMP, '_defaults_workspace')
-				self._scan_workspace.viewer = False
 			import td as _td
 			cls = getattr(_td, op_type, None)
-			if cls is not None:
-				temp = self._scan_workspace.create(cls, '_flagprobe')
+			if cls is None:
+				self._log(
+					f'No creation-state probe for {op_type}: TD has no '
+					f'class of that name, so it is compared with '
+					f'par.default', 'WARNING')
+			else:
+				temp = self._scanWorkspace().create(cls, '_flagprobe')
 				try:
 					for flag_name in DEFAULT_FLAGS:
 						if not _flagApplies(temp, flag_name):
@@ -3623,16 +3665,28 @@ class TDXNExt:
 						except Exception:
 							pass  # one unreadable par must not cost the type
 					state['explicit'] = frozenset(explicit)
+					state['color'] = tuple(temp.color)
+					state['size'] = (temp.nodeWidth, temp.nodeHeight)
+					state['spawns'] = bool(temp.isCOMP and temp.children)
 				finally:
 					temp.destroy()
 		except Exception as e:
-			# WARNING: without the probe this type falls back to
-			# par.default and the issue #209 losses return for it.
+			# without the probe this type falls back to par.default and
+			# the issue #209 losses return for it: for this export only
+			self._creation_probe_failed.add(op_type)
 			self._log(
 				f'Creation-state probe failed for {op_type}: {e}', 'WARNING')
 
 		self._creation_state_cache[op_type] = state
 		return state
+
+	def _scanWorkspace(self) -> 'COMP':
+		"""The throwaway COMP the creation probes build in, made on demand."""
+		if self._scan_workspace is None or not self._scan_workspace.valid:
+			self._scan_workspace = self.ownerComp.create(
+				baseCOMP, '_defaults_workspace')
+			self._scan_workspace.viewer = False
+		return self._scan_workspace
 
 	def _cleanupScanWorkspace(self):
 		"""Destroy the on-the-fly scan workspace if it exists."""
@@ -3642,6 +3696,41 @@ class TDXNExt:
 			except Exception:
 				pass
 			self._scan_workspace = None
+
+	def _beginExport(self) -> None:
+		"""Per-export reset, for the sync and the async export alike.
+
+		Live-op caches only: _seq_default_blocks_cache and the creation
+		probes survive exports (creation constants; a per-export clear
+		would re-pay one create/destroy per OPType on every save). A probe
+		that FAILED is dropped so it is retried: one bad moment must not
+		write fallback state for the rest of the session. Once: a type TD
+		cannot create here (heliosdacCHOP, field 2026-12-02) would pay a
+		failing create() and a WARNING at every export.
+		"""
+		self._defaults_cache.clear()
+		self._exportable_cache.clear()
+		self._omit_warned.clear()
+		self._clone_children_cache.clear()
+		retry = self._creation_probe_failed - self._creation_probe_retried
+		self._creation_probe_retried |= retry
+		self._creation_probe_failed.clear()
+		for failed in retry:
+			self._creation_state_cache.pop(failed, None)
+			self._runtime_creation_cache.pop(failed, None)
+		if self._ANNOTATION_PROBE in retry:
+			self._annotation_creation = None
+
+	def creationColor(self, target) -> Optional[tuple]:
+		"""The node colour TD gives a new operator of target's type, None
+		when it cannot be probed. For callers outside an export: the probe
+		workspace is removed before returning, never left inside Embody."""
+		try:
+			return self._creationState(target)['color']
+		except Exception:
+			return None
+		finally:
+			self._cleanupScanWorkspace()
 
 	def _getCreationDefault(self, op_type, par_name, par):
 		"""Get the true creation default for a parameter.
@@ -4023,6 +4112,7 @@ class TDXNExt:
 
 		pages_dict = {}
 		seen_names = set()
+		tracked = self._hasTDXNTag(target)
 
 		for page in target.customPages:
 			page_pars = []
@@ -4067,7 +4157,12 @@ class TDXNExt:
 							par_def.pop('value', None)
 							par_def.pop('values', None)
 					par_name = par_def.get('name')
-					if par_name in transient or par_name in omit_names:
+					# a tracked COMP's stamp values live in the table, and
+					# Date changes at every save; on an untracked COMP a
+					# page that survives the filter below keeps them
+					stamp = (tracked and page.name == 'About'
+							 and self.isStampDef(par_def))
+					if par_name in transient or par_name in omit_names or stamp:
 						# A-50 scrub: definition ships, session value does
 						# not. Skip expression/bind values ('='/'~' encodes
 						# the mode INTO the value -- scrubbing destroys the
@@ -4093,14 +4188,21 @@ class TDXNExt:
 		# externalizations.tsv): a page that is ONLY the per-comp metadata
 		# stamp carries no authored content. A page with anything more --
 		# including the Embody COMP's own About page -- keeps its
-		# definitions; churning stamp VALUES are handled by the value-omit
-		# registry above, never by deleting definitions.
-		if 'About' in pages_dict:
-			about_par_names = {d.get('name') for d in pages_dict['About']}
-			if about_par_names <= _EMBODY_ABOUT_PARS:
-				del pages_dict['About']
+		# definitions; churning stamp VALUES are omitted above, never by
+		# deleting definitions.
+		if all(self.isStampDef(d) for d in pages_dict.get('About', ())):
+			pages_dict.pop('About', None)
 
 		return pages_dict
+
+	@staticmethod
+	def isStampDef(par_def: dict) -> bool:
+		"""True for the definition of one of Embody's About stamps: its
+		name, its style and one component (a tuplet shares both). The
+		caller knows the page (EmbodyExt.isStamp)."""
+		style = _EMBODY_ABOUT_PARS.get(par_def.get('name'))
+		return (style is not None and par_def.get('style') == style
+				and 'size' not in par_def)
 
 	# Standard defaults TD assigns to newly created custom parameters
 	_STANDARD_DEFAULTS = {0, 0.0, '', False}
@@ -4667,8 +4769,8 @@ class TDXNExt:
 				ann.par.Backcolorg.eval(),
 				ann.par.Backcolorb.eval(),
 			)
-			if self._colorsDiffer(color, DEFAULT_COLOR):
-				data['color'] = [round(c, 4) for c in color]
+			data['color'] = [round(c, 4) for c in color]
+			self._exportAnnotationState(ann, data)
 
 			opacity = ann.par.Opacity.eval()
 			if abs(opacity - 1.0) > 1e-6:
@@ -4705,6 +4807,103 @@ class TDXNExt:
 				pass
 
 		return result
+
+	# Annotation pars an entry's own keys carry, and the two that are not state.
+	_ANNOTATION_KEYED_PARS = frozenset((
+		'Mode', 'Titletext', 'Bodytext', 'Backcolorr', 'Backcolorg',
+		'Backcolorb', 'Opacity', 'Backcoloralpha', 'Titleheight',
+		'Bodyfontsize'))
+	_ANNOTATION_BACKCOLOR = ('Backcolorr', 'Backcolorg', 'Backcolorb')
+	_ANNOTATION_PROBE = 'annotation'  # its key among the failed probes
+
+	def _annotationCreation(self) -> dict:
+		"""{'pars': {custom par: serialized state}, 'color': node colour} of
+		a new annotation, probed once. Empty when the probe failed: one
+		WARNING, then one retry, at the next export (_beginExport).
+		new_annotation, never create(): that takes the keyboard."""
+		if self._annotation_creation is None:
+			self._annotation_creation = {}
+			try:
+				temp = mod.envoy_layout.new_annotation(
+					self._scanWorkspace(), '_annprobe', fallback=False)
+				if temp is None:
+					raise RuntimeError('TDAnnotate has no annotate master')
+				try:
+					self._annotation_creation = {
+						'pars': {p.name: self._getParValue(p)
+								 for p in temp.customPars},
+						'color': tuple(temp.color)}
+				finally:
+					temp.destroy()
+			except Exception as e:
+				self._creation_probe_failed.add(self._ANNOTATION_PROBE)
+				self._log(f'Annotation probe failed: {e}', 'WARNING')
+		return self._annotation_creation
+
+	def _relinkAnnotationBackcolor(self, ann, color) -> None:
+		"""Give Backcolor back the expressions a new annotation has (they
+		follow the node colour) where an existing one holds constants; the
+		colour itself when TD has no master to copy them from."""
+		master = mod.envoy_layout.annotate_master()
+		for i, par_name in enumerate(self._ANNOTATION_BACKCOLOR):
+			if ann.par[par_name].mode == ParMode.CONSTANT:
+				self._setParValue(
+					ann, par_name, color[i] if master is None
+					else self._getParValue(master.par[par_name]))
+
+	def _exportAnnotationState(self, ann, data: dict) -> None:
+		"""What the nine summary keys cannot say: utility, tags, comment,
+		whether the background follows the node colour, and every custom
+		par that differs from a new annotation's (the probe)."""
+		if not ann.utility:
+			data['utility'] = False
+		tags = sorted(ann.tags)
+		if tags:
+			data['tags'] = tags
+		if ann.comment:
+			data['comment'] = ann.comment
+		created = self._annotationCreation()
+		if not created:
+			return
+		pars = created['pars']
+		linked = all(
+			ann.par[n].mode != ParMode.CONSTANT
+			and self._getParValue(ann.par[n]) == pars.get(n)
+			for n in self._ANNOTATION_BACKCOLOR)
+		if linked:
+			data['colorFromNode'] = True
+		elif self._colorsDiffer(tuple(ann.color), created['color']):
+			data['nodeColor'] = [round(c, 4) for c in ann.color]
+		extra = {}
+		added = []
+		for p in ann.customPars:
+			if p.readOnly or p.isPulse or p.isMomentary:
+				continue
+			if p.name not in pars:
+				# an entry has no custom_pars to define it at import, and
+				# import applies only an annotation's own (Phase 7a)
+				added.append(p.name)
+				continue
+			value = self._getParValue(p)
+			if p.name in self._ANNOTATION_KEYED_PARS:
+				# a constant is in its summary key; a reference is not
+				if p.mode == ParMode.CONSTANT or (
+						linked and p.name in self._ANNOTATION_BACKCOLOR):
+					continue
+			elif value == pars.get(p.name):
+				continue
+			if value is not None:
+				extra[p.name] = value
+		if extra:
+			data['parameters'] = extra
+		key = (ann.path, 'annotation_pars')
+		if added and key not in self._omit_warned:
+			self._omit_warned.add(key)
+			self._log(
+				f'{ann.path} has custom parameters a new annotation does '
+				f'not ({", ".join(added[:5])}). A .tdxn annotation entry '
+				f'cannot define them, so they are not written and a '
+				f'rebuild will not have them.', 'WARNING')
 
 	def _exportConnections(self, target):
 		"""Export operator (left/right) input connections as a string array.
@@ -5202,6 +5401,8 @@ class TDXNExt:
 				self._log(
 					f'Failed to create {op_type} "{name}": {e}', 'WARNING')
 				continue
+			self._noteSpawnedDocks(
+				new_op, op_def.get('parameters') or (), pre_existing)
 
 			# NOTE on ENABLED clones with diverged children (e.g. a lister
 			# whose config diverges from its /sys master): TD fires a
@@ -5214,7 +5415,7 @@ class TDXNExt:
 			# TDXN. The export is still faithful; the limit is rebuild.
 
 			# Recurse into children for COMPs
-			children = op_def.get('children', [])
+			children = op_def.get('children')
 			tdn_ref = op_def.get('tdn_ref')
 			tox_ref = op_def.get('tox_ref')
 			if tdn_ref and new_op.isCOMP:
@@ -5244,18 +5445,136 @@ class TDXNExt:
 				self._log(
 					f'Skipping children of {new_op.path} -- '
 					f'managed by {tox_ref}', 'DEBUG')
-			elif children and new_op.isCOMP:
-				# Clear auto-created default children (e.g. torus1
-				# inside a geometryCOMP) before importing TDXN children.
-				# These defaults aren't in the TDXN (filtered by
-				# _TRIVIAL_KEYS on export) so they'd persist alongside
-				# the intended children if not removed here.
+			elif isinstance(children, list) and new_op.isCOMP:
+				# The file lists this COMP's children (an empty list too):
+				# clear what TD created inside it first, or its defaults
+				# (torus1 in a geometryCOMP) persist beside them. No key
+				# (an older file), or a null one, keeps TD's own.
+				self._undockChildren(new_op)
 				for default_child in list(new_op.children):
 					try:
 						default_child.destroy()
 					except Exception:
 						pass
 				self._createOps(new_op, children, created)
+
+	def _undockChildren(self, comp, keep=()) -> None:
+		"""Clear every dock inside comp that points at a child about to be
+		destroyed (all but the paths in `keep`). TD raises an uncatchable
+		tdError when a dock target is destroyed before the operator docked
+		to it, so this includes a kept child docked to a doomed sibling;
+		docks between two kept children stay."""
+		for child in list(comp.children):
+			try:
+				if child.dock is not None and child.dock.path not in keep:
+					child.dock = None
+			except Exception:
+				pass
+
+	def _noteSpawnedDocks(self, host, written, pre_existing=()) -> None:
+		"""Record the DATs TD docked to a just-created operator: each with
+		the host parameters that name it right now, and whether the host's
+		entry writes (`written`) every parameter that names one of them.
+		Never one that was there before the import (`pre_existing`, a
+		merge): that is the user's own, whatever docks it."""
+		try:
+			docks = [d for d in host.docked if d.name not in pre_existing]
+			if not docks:
+				return
+			names = {dock.name for dock in docks}
+			named = {}
+			for p in host.pars():
+				if isinstance(p.val, str) and p.val in names:
+					named.setdefault(p.val, []).append(p.name)
+			naming = {n for pars in named.values() for n in pars}
+			spoken = bool(naming) and naming.issubset(written)
+			for dock in docks:
+				self._spawned_docks.append((
+					host.path, dock.path, named.get(dock.name, []), spoken))
+		except Exception as e:
+			self._log(f'Dock scan failed on {host}: {e}', 'DEBUG')
+
+	@staticmethod
+	def _writtenBy(tdn) -> tuple:
+		"""The Embody version that wrote a file; () when its generator is
+		not a plain one."""
+		parts = str(tdn.get('generator') if isinstance(tdn, dict)
+					else '').partition('Embody/')[2].split('.')
+		try:
+			return tuple(int(p) for p in parts[:3])
+		except ValueError:
+			return ()
+
+	@staticmethod
+	def _listsEveryChild(tdn) -> bool:
+		"""True for a file whose exporter wrote every child (6.3.12 on)."""
+		return TDXNExt._writtenBy(tdn) >= (6, 3, 12)
+
+	@staticmethod
+	def _listedPaths(parent_path: str, op_defs) -> set:
+		"""Every path the document names under parent_path, whether or not
+		its entry built anything (one with no type is skipped)."""
+		listed = set()
+		for op_def in op_defs if isinstance(op_defs, list) else ():
+			name = op_def.get('name') if isinstance(op_def, dict) else None
+			if name:
+				path = parent_path.rstrip('/') + '/' + str(name)
+				listed.add(path)
+				listed |= TDXNExt._listedPaths(path, op_def.get('children'))
+		return listed
+
+	@staticmethod
+	def _parNames(par, dock) -> bool:
+		"""Whether par points at dock in the mode it is in: TD's creation
+		name stays in the constant under an expression or a bind. In any
+		mode it is read by its value too (the name need not be in the
+		text); a value that cannot be evaluated is taken to name it."""
+		name = dock.name
+		text = {ParMode.EXPRESSION: par.expr,
+				ParMode.BIND: par.bindExpr}.get(par.mode)
+		if text is None:
+			if par.val == name:
+				return True
+		elif re.search(r'(?<!\w)%s(?!\w)' % re.escape(name), text):
+			return True
+		try:
+			value = par.eval()
+		except Exception:
+			return True
+		return value == dock or value == name
+
+	def _dropRemovedCompanions(self, claimed: set, lists_all: bool) -> None:
+		"""Phase 3.5: destroy a DAT that TD docked to a new operator when the
+		file shows its author had removed it.
+
+		The file has no entry for it (`claimed` holds every path an entry
+		created, reused or merely names), and either the host parameters that named it on
+		creation no longer do (a Button COMP's `text` ships without its
+		callbacks DAT, and every rebuild grew one, issue #209), or the file
+		lists every child (`lists_all`) and its host entry wrote every
+		parameter that names a companion (`spoken`, the shape an export
+		gives): TD leaves the name in place when the DAT is deleted, and
+		names an info DAT nowhere. An older file, or a hand-written entry
+		without those parameters, proves nothing and keeps it. Held by
+		path, never by operator.
+		"""
+		spawned, self._spawned_docks = self._spawned_docks, []
+		for host_path, dock_path, named_by, spoken in spawned:
+			try:
+				host, dock = op(host_path), op(dock_path)
+				if host is None or dock is None or dock_path in claimed:
+					continue
+				# a parameter that is no longer there proves nothing ("is":
+				# a Par equals None by its value)
+				pars = [host.par[n] for n in named_by]
+				unnamed = (bool(pars) and all(p is not None for p in pars)
+						   and not any(self._parNames(p, dock) for p in pars))
+				if unnamed or (lists_all and spoken):
+					dock.dock = None  # see _undockChildren
+					dock.destroy()
+			except Exception as e:
+				self._log(f'Companion check failed on {host_path}: {e}',
+						  'WARNING')
 
 	def _createCustomPars(self, parent, op_defs):
 		"""Phase 2: Create custom parameters on all operators."""
@@ -6304,18 +6623,28 @@ class TDXNExt:
 			if children and target.isCOMP:
 				self._setPositions(target, children)
 
-	def _setDocking(self, parent, op_defs):
-		"""Phase 7b: Restore docking relationships."""
+	def _setDocking(self, parent, op_defs, exported=False):
+		"""Phase 7b: Restore docking relationships. In a file from an
+		export that writes `dock` (`exported`, 5.0.203 on), an entry with
+		none that reused the DAT TD docked to its host is one the author
+		undocked."""
 		for op_def in op_defs:
 			dock_ref = op_def.get('dock')
 			children = op_def.get('children', [])
 
 			if not dock_ref:
-				# No dock on this op -- still recurse into children
-				if children:
-					target = self._resolveOp(parent, op_def)
-					if target and target.isCOMP:
-						self._setDocking(target, children)
+				target = self._resolveOp(parent, op_def)
+				if not target:
+					continue
+				if (exported and op_def.get('_created_op') is target
+						and target.dock is not None):
+					try:
+						target.dock = None
+					except Exception as e:
+						self._log(f'Failed to undock {target.path}: {e}',
+								'WARNING')
+				if children and target.isCOMP:
+					self._setDocking(target, children, exported)
 				continue
 
 			target = self._resolveOp(parent, op_def)
@@ -6341,7 +6670,7 @@ class TDXNExt:
 
 			# Recurse into children
 			if children and target.isCOMP:
-				self._setDocking(target, children)
+				self._setDocking(target, children, exported)
 
 	def _createAnnotationsFromList(self, parent, annotations_data, created):
 		"""Phase 7a: Create annotations in a COMP from an annotations array.
@@ -6357,11 +6686,10 @@ class TDXNExt:
 
 				# Reuse existing annotateCOMP if one with this name already
 				# exists (e.g., palette clone from the operators array).
-				# Utility-aware: every annotation is utility=True now (UI,
-				# create_annotation, and this importer all set it), and bare
-				# parent.op() cannot see utility ops -- without the fallback
-				# an additive (clear_first=False) import would DUPLICATE
-				# every existing annotation instead of updating it.
+				# Utility-aware: most annotations are utility ops and bare
+				# parent.op() cannot see those -- without the fallback an
+				# additive (clear_first=False) import would DUPLICATE every
+				# existing annotation instead of updating it.
 				ann = None
 				if name:
 					existing = parent.op(name)
@@ -6376,9 +6704,8 @@ class TDXNExt:
 				if ann is None:
 					# never create(): see envoy_layout.new_annotation
 					ann = mod.envoy_layout.new_annotation(parent, name or None)
-					ann.utility = True  # Match TD UI behavior
-				else:
-					ann.utility = True
+				# a utility, as the TD UI makes them, unless the file says not
+				ann.utility = ann_def.get('utility', True)
 
 				mode = ann_def.get('mode', 'annotate')
 				ann.par.Mode = mode
@@ -6401,10 +6728,17 @@ class TDXNExt:
 					ann.nodeHeight = size[1]
 
 				color = ann_def.get('color')
-				if color:
+				if color and ann_def.get('colorFromNode'):
+					# Backcolor follows the node colour, as created; a
+					# reused annotation may hold constants instead
+					self._relinkAnnotationBackcolor(ann, color)
+					ann.color = color
+				elif color:
 					ann.par.Backcolorr = color[0]
 					ann.par.Backcolorg = color[1]
 					ann.par.Backcolorb = color[2]
+				if ann_def.get('nodeColor'):
+					ann.color = ann_def['nodeColor']
 
 				opacity = ann_def.get('opacity')
 				if opacity is not None:
@@ -6421,6 +6755,26 @@ class TDXNExt:
 				bodyFontSize = ann_def.get('bodyFontSize')
 				if bodyFontSize is not None:
 					ann.par.Bodyfontsize = bodyFontSize
+
+				# after the summary keys: a reference replaces its constant
+				# only the annotation's own: by name this would also reach
+				# the extension slots and global shortcut every COMP has
+				own = {p.name for p in ann.customPars}
+				foreign = []
+				for par_name, value in (ann_def.get('parameters') or {}).items():
+					if par_name in own:
+						self._setParValue(ann, par_name, value)
+					else:
+						foreign.append(str(par_name))
+				if foreign:
+					self._log(
+						f'Annotation "{name}" in {parent.path}: ignored '
+						f'{", ".join(foreign[:5])} (not an annotation '
+						f'parameter)', 'WARNING')
+				for tag in ann_def.get('tags', ()):
+					ann.tags.add(tag)
+				if 'comment' in ann_def:
+					ann.comment = ann_def['comment']
 
 				created.append(ann.path)
 			except Exception as e:
@@ -6673,46 +7027,32 @@ class TDXNExt:
 	# =========================================================================
 
 	def _collectAllPaths(self, parent_op, max_depth=None, depth=0,
-					   embed_all=False, owned=None):
-		"""Recursively collect all exportable operator paths."""
+					   embed_all=False, owned=None, inline=None):
+		"""Recursively collect all exportable operator paths. `inline`, when
+		given, gains every COMP whose children this file holds: the stops
+		are _exportSingleOp's (palette and sibling-clone black boxes, a COMP
+		with its own .tdxn or .tox, max_depth)."""
 		paths = []
 		if owned is None:
 			owned = self.ownerComp.ext.Embody.embodyOwnedPaths()
-		for child in parent_op.children:
-			# Skip system/internal paths (exact match or children)
-			if child.path in SYSTEM_PATHS or child.path.startswith(
-					_SYSTEM_PATH_PREFIXES):
-				continue
-			# Annotations go through _exportAnnotations only (same seam as
-			# the sync walk): collecting them as ordinary ops double-
-			# captured each one AND routed Embot's live parts around the
-			# bot filter. The shipped template still exports (carve-out is
-			# by parent name).
-			if child.type == 'annotate':
-				continue
-			# Skip excluded COMPs and their whole subtree -- invisible to TDXN.
-			if self._hasExcludeTag(child):
-				continue
-			# Same seam as the sync walk: Embody's own state (issue #176).
-			if child.path in owned:
-				continue
+		for child in self._exportableChildren(parent_op, depth, owned):
 			paths.append(child.path)
-
-			# Recurse into COMPs (but skip palette clone children
-			# and TDXN-tagged COMP children unless embed_all)
-			if child.isCOMP:
-				if (self._isPaletteClone(child)
-						and self._cloneRestorable(child)
-						and self._resolvePaletteHandling(child) == 'blackbox'):
-					continue
-				if not embed_all and self._hasTDXNTag(child):
-					continue
-				if not embed_all and self._hasTOXTag(child):
-					continue
-				if max_depth is None or depth < max_depth:
-					paths.extend(
-						self._collectAllPaths(child, max_depth, depth + 1,
-											  embed_all, owned))
+			if not child.isCOMP:
+				continue
+			if (self._isRestorablePaletteClone(child)
+					and self._resolvePaletteHandling(child) == 'blackbox'):
+				continue
+			if self._isSiblingCloneBlackbox(child):
+				continue
+			if not embed_all and (self._hasTDXNTag(child)
+								  or self._hasTOXTag(child)):
+				continue
+			if max_depth is None or depth < max_depth:
+				if inline is not None:
+					inline.add(child.path)
+				paths.extend(
+					self._collectAllPaths(child, max_depth, depth + 1,
+										  embed_all, owned, inline))
 
 		return paths
 
@@ -7068,6 +7408,13 @@ class TDXNExt:
 		except Exception:
 			return False
 
+	def _isRestorablePaletteClone(self, target) -> bool:
+		"""A palette component TD can refill from its master: the only kind
+		treated as palette boilerplate. A user's own COMP that shares a
+		palette name (`feedback`, `logger`; issue #209) has no live clone
+		source and is ordinary content to every walk."""
+		return self._isPaletteClone(target) and self._cloneRestorable(target)
+
 	def _isSiblingCloneBlackbox(self, target):
 		"""True when target is an enabled, non-immune clone of a sibling COMP
 		that is not itself a clone: its children can be omitted from the
@@ -7091,6 +7438,30 @@ class TDXNExt:
 			for child in target.findChildren(includeUtility=True):
 				if getattr(child, 'cloneImmune', False) or getattr(child, 'componentCloneImmune', False):
 					return False
+			# one walk of a master per export, however many clones it has
+			held = self._clone_children_cache.get(master.path)
+			if held is None:
+				held = self._clone_children_cache[master.path] = frozenset(
+					master.relativePath(c) for c in master.findChildren())
+			extra = sorted(
+				{target.relativePath(c) for c in target.findChildren()}
+				- held)
+			if extra:
+				# written in full so the file shows them; TD removes
+				# them at its next sync and no rebuild restores them
+				key = (target.path, 'clone_diverged')
+				if key not in self._omit_warned:
+					self._omit_warned.add(key)
+					self._log(
+						f'{target.path} is an enabled clone of '
+						f'{master.path} that holds operators its master '
+						f'does not ({", ".join(extra[:5])}). They are '
+						f'written to the file, but TouchDesigner removes '
+						f'them at its next clone sync and a rebuild '
+						f'cannot restore them. To keep them, turn Enable '
+						f'Cloning off on it or externalize it as TOX.',
+						'WARNING')
+				return False
 			return True
 		except Exception:
 			return False
@@ -7785,8 +8156,7 @@ class TDXNExt:
 				op_type = op_def.get('type', '')
 				td = type_defaults.get(op_type, {})
 				if not td:
-					if 'children' in op_def:
-						walk(op_def['children'])
+					walk(op_def.get('children') or [])
 					continue
 
 				# Parameters (dict-level merge)
@@ -7803,8 +8173,7 @@ class TDXNExt:
 					if prop in td and prop not in op_def:
 						op_def[prop] = list(td[prop])
 
-				if 'children' in op_def:
-					walk(op_def['children'])
+				walk(op_def.get('children') or [])
 
 		walk(op_defs)
 
@@ -7974,8 +8343,7 @@ class TDXNExt:
 										merged['value'] = override
 								resolved.append(merged)
 							cp[page_name] = resolved
-				if 'children' in op_def:
-					walk(op_def['children'])
+				walk(op_def.get('children') or [])
 
 		walk(op_defs)
 
@@ -8009,12 +8377,15 @@ class TDXNExt:
 							pass
 		except Exception:
 			pass
-		# Fall back to COMP parameter
-		if hasattr(root_op.par, 'Build'):
-			try:
-				return int(root_op.par.Build.eval())
-			except (ValueError, TypeError):
-				pass
+		# no tdn row: the stamp, or for a tagged COMP at its first export
+		# whatever EmbodyExt.buildOf still knows (a TOX row mid-switch)
+		try:
+			embody = self.ownerComp.ext.Embody
+			if (self._hasTDXNTag(root_op)
+					or embody.stampPar(root_op, 'Build') is not None):
+				return embody.buildOf(root_op)
+		except Exception as e:
+			self._log(f'No build number for {root_op.path}: {e}', 'WARNING')
 		return None
 
 	@staticmethod
@@ -8027,7 +8398,6 @@ class TDXNExt:
 		Examples: 'Embody-5.302' -> 'Embody-5', 'Embody-5' -> 'Embody-5',
 		'demo' -> 'demo', 'Embody5' -> 'Embody5', 'Embody_5' -> 'Embody_5'.
 		"""
-		import re
 		return re.sub(r'\.\d+$', '', name)
 
 	def _resolveOutputPath(self, output_file, root_op):
@@ -8827,7 +9197,7 @@ class TDXNExt:
 					'annotation COMP')
 		if self.ownerComp.ext.Embody._isInsideAnnotate(comp):
 			return 'inside an annotation'
-		if self._isPaletteClone(comp):
+		if self._isRestorablePaletteClone(comp):
 			return 'a TD palette component'
 		if self._hasTOXTag(comp):
 			return 'already TOX'

@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
-build: 1
-generator: Embody/6.3.6
+build: 2
+generator: Embody/6.3.12
 td_build: 099.2025.33230
 network_path: /specimen_lab/flow_field
 options:
@@ -10,7 +10,6 @@ options:
 type_defaults:
   feedbackTOP:
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   glslTOP:
     parameters:
       filtertype: nearest
@@ -19,32 +18,25 @@ type_defaults:
       resolutionh: =parent.Specimen.par.Gridres
       resolutionw: =parent.Specimen.par.Gridres
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   infoDAT:
     flags:
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   levelTOP:
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   nullTOP:
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   rampTOP:
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   tableDAT:
     flags:
     - -showDocked
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   textDAT:
     parameters:
       language: glsl
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
 type: baseCOMP
 custom_pars:
   Flow:
@@ -159,7 +151,6 @@ operators:
     label: =me.name
   position: [7600, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - level_grade
 - name: comp_add
@@ -168,7 +159,6 @@ operators:
     operand: add
   position: [6400, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - level_fade
   - render_points
@@ -223,7 +213,6 @@ operators:
   - display
   position: [3200, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - lookuptexture_color
 - name: null_trails
@@ -256,7 +245,6 @@ operators:
     - top: null_state
   position: [2400, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: render_points
   type: rendersimpleTOP
   parameters:
@@ -270,7 +258,6 @@ operators:
     format: rgba16float
   position: [4800, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: feedback_state
   type: feedbackTOP
   parameters:
@@ -457,7 +444,6 @@ operators:
     depthwriting: false
   position: [4400, -200]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: glsl_advect_compute
   type: textDAT
   flags:
@@ -476,7 +462,6 @@ operators:
     outputattrscope: Color
   position: [2800, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - topto_points
 annotations:

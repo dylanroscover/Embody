@@ -303,8 +303,12 @@ class TestShortcuts(EmbodyTestCase):
         # override file can legitimately remap/disable these, so only
         # assert them on a machine without one.
         if not os.path.exists(app.preferencesFolder + '/TouchShortcuts.txt'):
-            for combo in ('ctrl+s', 'ctrl+shift+s', 'ctrl+z', 'ctrl+shift+z'):
+            # save, save as, undo
+            for combo in ('ctrl+s', 'ctrl+shift+s', 'ctrl+z'):
                 self.assertIn(combo, res)
+            # redo's combo differs by build (ctrl.y on 2025.33230,
+            # ctrl.shift.z before): one of them is reserved
+            self.assertTrue({'ctrl+y', 'ctrl+shift+z'} & set(res))
         # Embody's own defaults must NOT be TD built-ins.
         for _par, _label, default in m.ACTIONS:
             self.assertNotIn(default, res)

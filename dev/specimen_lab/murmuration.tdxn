@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 4
-generator: Embody/6.2.71
+generator: Embody/6.3.11
 td_build: 099.2025.33230
 network_path: /specimen_lab/murmuration
 options:
@@ -12,12 +12,10 @@ type_defaults:
     parameters:
       outputattrs: '*'
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   infoDAT:
     flags:
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   textDAT:
     parameters:
       language: glsl
@@ -140,7 +138,6 @@ operators:
     label: =me.name
   position: [4800, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - bloom_glow
 - name: null_sim
@@ -150,14 +147,12 @@ operators:
   - render
   position: [2400, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - glsl_flock
 - name: bloom_glow
   type: bloomTOP
   position: [4200, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - render_swarm
 - name: glsl_color
@@ -215,7 +210,6 @@ operators:
     depthwriting: false
   position: [600, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: sprite_dot
   type: glslTOP
   parameters:
@@ -226,7 +220,6 @@ operators:
     resolutionh: 64
   position: [0, -320]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: particle_pop
   type: particlePOP
   parameters:
@@ -236,7 +229,6 @@ operators:
     life: 8
   position: [600, -320]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - source_points
 - name: render_swarm
@@ -254,11 +246,9 @@ operators:
     resolutionh: =parent().par.Resh.eval()
   position: [3600, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: source_points
   type: spherePOP
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: glsl_color_info
   type: infoDAT
   parameters:
@@ -300,7 +290,6 @@ operators:
     addprefix: true
   position: [1200, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - particle_pop
 - name: glsl_color_compute
@@ -336,6 +325,7 @@ annotations:
   position: [-70, -70]
   size: [570, 330]
   color: [0.12, 0.14, 0.2]
+  utility: false
   opacity: 0.55
 - name: annotate2
   mode: annotate
@@ -344,6 +334,7 @@ annotations:
   position: [730, -240]
   size: [870, 500]
   color: [0.1, 0.16, 0.16]
+  utility: false
   opacity: 0.55
 - name: annotate3
   mode: annotate
@@ -352,4 +343,5 @@ annotations:
   position: [1870, -470]
   size: [1230, 730]
   color: [0.18, 0.13, 0.16]
+  utility: false
   opacity: 0.55

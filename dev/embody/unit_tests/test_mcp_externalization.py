@@ -142,6 +142,8 @@ class TestMCPExternalization(EmbodyTestCase):
         finally:
             cls.ExportNetwork = orig_export
             swept = self.embody_ext._getStrategyFilePath(inner.path, 'tdn')
+            # the row too, when the sweep this guards against did run
+            self.envoy._remove_externalization_tag(op_path=inner.path)
             inner.tags.discard(tdxn_tag)
             self._deleteExportedFile(swept)
         self.assertEqual(result.get('error_code'),

@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 1
-generator: Embody/6.3.6
+generator: Embody/6.3.11
 td_build: 099.2025.33230
 network_path: /specimen_lab/strange_attractor
 options:
@@ -10,22 +10,18 @@ options:
 type_defaults:
   glslPOP:
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   infoDAT:
     flags:
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   nullPOP:
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   textDAT:
     parameters:
       language: glsl
     flags:
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
 type: baseCOMP
 custom_pars:
   Attractor:
@@ -131,7 +127,6 @@ operators:
     label: =me.name
   position: [4800, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - bloom_glow
 - name: bloom_glow
@@ -140,7 +135,6 @@ operators:
     bloomthreshold: 0.4
   position: [4400, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - render_attractor
 - name: glsl_color
@@ -183,14 +177,12 @@ operators:
     resolutionh: 64
   position: [3200, -200]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: feedback_state
   type: feedbackPOP
   parameters:
     targetpop: null_state
   position: [400, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - pointgenerator_seed
 - name: glsl_integrate
@@ -229,7 +221,6 @@ operators:
   - -showDocked
   position: [3200, -320]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   dock: ramp_sprite
   dat_content:
   - - pos
@@ -266,7 +257,6 @@ operators:
     format: rgba16float
   position: [4000, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: glsl_color_compute
   type: textDAT
   position: [2150, -120]
@@ -309,7 +299,6 @@ operators:
     depthwriting: false
   position: [3600, -200]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: glsl_integrate_info
   type: infoDAT
   parameters:
@@ -326,7 +315,6 @@ operators:
     sizey: 6
     sizez: 6
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: glsl_integrate_compute
   type: textDAT
   position: [950, -120]

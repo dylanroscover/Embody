@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 2
-generator: Embody/6.2.72
+generator: Embody/6.3.12
 td_build: 099.2025.33230
 network_path: /specimen_lab/mandelbulb_march
 options:
@@ -118,7 +118,6 @@ operators:
   - display
   position: [800, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - glsl_mandelbulb
 - name: glsl_mandelbulb
@@ -144,7 +143,6 @@ operators:
       valuew: =parent().par.Hue.eval()
   position: [400, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: glsl_mandelbulb_info
   type: infoDAT
   parameters:
@@ -153,7 +151,6 @@ operators:
   - viewer
   position: [400, -120]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   dock: glsl_mandelbulb
   dat_read_only: true
 - name: glsl_mandelbulb_pixel
@@ -311,4 +308,5 @@ annotations:
   position: [180, -190]
   size: [820, 450]
   color: [0.16, 0.13, 0.22]
+  utility: false
   opacity: 0.3

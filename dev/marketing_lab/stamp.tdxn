@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 1
-generator: Embody/6.2.71
+generator: Embody/6.3.11
 td_build: 099.2025.33230
 network_path: /marketing_lab/stamp
 options:
@@ -41,14 +41,12 @@ operators:
   - display
   position: [1400, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - glsl_stamp
 - name: presets
   type: tableDAT
   position: [200, -400]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   dat_content:
   - - name
     - label
@@ -107,7 +105,6 @@ operators:
     resolutionh: 1080
   position: [600, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: glsl_stamp
   type: glslTOP
   parameters:
@@ -130,7 +127,6 @@ operators:
       valuew: 1
   position: [1000, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - text_main
 - name: glsl_stamp_info
@@ -141,7 +137,6 @@ operators:
   - viewer
   position: [1075, -120]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   dock: glsl_stamp
   dat_read_only: true
 - name: glsl_stamp_pixel
@@ -153,7 +148,6 @@ operators:
   - viewer
   position: [925, -120]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   dock: glsl_stamp
   dat_content: "// stamp: slams down at an angle, rebounds and throws off impact ticks. The ink is worn:\n// specks are knocked out of it. Input 0 is the text (text_main, set at the frame's bottom left).\n#include <../kit_core/glsl_common>\nuniform vec4 uAnim;                 // x: Progress, y: tint (0 green, 1 red, 2 banana yellow)\nuniform vec4 uMain;                 // x: text width px, y: its font size px\n\nconst float TILT = radians(-7.0);\nconst float LAND = 0.16;            // Progress at which it hits\n\nlayout(location = 0) out vec4 fragColor;\n\nvoid main() {\n\tvec2 p = vUV.st * FRAME;\n\tfloat P = uAnim.x;\n\tvec3 tint = uAnim.y < 0.5 ? GREEN : uAnim.y < 1.5 ? RED : BANANA;\n\tfloat size = uMain.y;\n\tvec2 halfSize = vec2(0.5 * uMain.x + 0.45 * size, 0.5 * 0.727 * size + 0.36 * size);\n\tvec4 o = vec4(0.0);\n\tif (P > 0.0) {\n\t\tfloat s = mix(2.8, 1.0, easeOutExpo(ramp(P, 0.0, LAND))) * (1.0 + 0.05 * sin(PI * ramp(P, LAND, LAND + 0.14)));\n\t\tvec2 q = rot(TILT) * (p - 0.5 * FRAME) / s;\n\n\t\t// a heavy border, a hairline inside it, and the text\n\t\tfloat d = sdRoundBox(q, halfSize, 0.14 * size);\n\t\tfloat edge = 0.11 * size;\n\t\tfloat a = max(fill(d * s) - fill((d + edge) * s), fill((abs(d + 1.5 * edge + 0.02 * size) - 0.02 * size) * s));\n\t\ta = max(a, textAt(sTD2DInputs[0], q, vec2(-0.5 * uMain.x, -0.5 * 0.727 * size), 0.24 * size, 1.0));\n\t\ta *= 1.0 - 0.9 * smoothstep(0.25, 0.45, TDSimplexNoise(q * 0.045) + 0.5 * TDSimplexNoise(q * 0.21));\n\t\to = vec4(tint, 1.0) * a;\n\n\t\tfloat k = ramp(P, LAND, LAND + 0.26);\n\t\tif (k > 0.0 && k < 1.0) {\n\t\t\tfloat dTick = 1e6;\n\t\t\tfor (int i = 0; i < 12; i++) {\n\t\t\t\tfloat ang = (float(i) + 0.5) * PI / 6.0;\n\t\t\t\tvec2 dir = vec2(cos(ang), sin(ang));\n\t\t\t\tvec2 from = dir * (halfSize + 50.0 + 120.0 * easeOutCubic(k));\n\t\t\t\tdTick = min(dTick, sdSegment(q, from, from + dir * 70.0 * (1.0 - k)));\n\t\t\t}\n\t\t\to = over(o, tint, fill((dTick - 7.0 * (1.0 - k)) * s));\n\t\t}\n\t}\n\tfragColor = TDOutputSwizzle(o);\n}\n"
   dat_content_format: text

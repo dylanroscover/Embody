@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 4
-generator: Embody/6.2.71
+generator: Embody/6.3.11
 td_build: 099.2025.33230
 network_path: /specimen_lab/reaction_diffusion
 options:
@@ -12,12 +12,10 @@ type_defaults:
     flags:
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   infoDAT:
     flags:
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   textDAT:
     parameters:
       language: glsl
@@ -61,7 +59,6 @@ operators:
     resolutionh: =parent().par.Resh.eval()
   position: [2750, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - res_up
 - name: res_up
@@ -72,7 +69,6 @@ operators:
     resolutionh: =parent().par.Resh.eval()
   position: [2500, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - glsl_colorize
 - name: glsl_seed
@@ -113,7 +109,6 @@ operators:
   - viewer
   position: [900, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - glsl_seed
 - name: glsl_seed_info
@@ -199,6 +194,7 @@ annotations:
   position: [-220, -190]
   size: [570, 450]
   color: [0.12, 0.19, 0.16]
+  utility: false
   opacity: 0.3
 - name: annotate2
   mode: annotate
@@ -207,6 +203,7 @@ annotations:
   position: [830, -190]
   size: [720, 450]
   color: [0.1, 0.18, 0.26]
+  utility: false
   opacity: 0.3
 - name: annotate3
   mode: annotate
@@ -215,4 +212,5 @@ annotations:
   position: [2030, -190]
   size: [920, 450]
   color: [0.2, 0.16, 0.21]
+  utility: false
   opacity: 0.3

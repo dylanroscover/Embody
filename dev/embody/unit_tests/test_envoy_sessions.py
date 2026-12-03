@@ -321,6 +321,67 @@ class TestPerSessionLogCursors(EmbodyTestCase):
 
 class TestScopeHelpers(EmbodyTestCase):
 
+    def test_op_paths_are_normalized_before_any_tool_sees_them(self):
+        """`parent + '/' + name` is '//name' under '/', and TD resolves it."""
+        norm = _envoy_mod._normalize_op_paths
+        self.assertEqual(norm({'op_path': '//a'}), {'op_path': '/a'})
+        self.assertEqual(norm({'parent_path': '/a//b/'}),
+                         {'parent_path': '/a/b'})
+        self.assertEqual(norm({'op_path': '/'}), {'op_path': '/'})
+        self.assertEqual(norm({'op_path': '//'}), {'op_path': '/'})
+        # not an operator path: left alone
+        self.assertEqual(norm({'output_file': 'C://x//y.tdxn', 'code': '//'}),
+                         {'output_file': 'C://x//y.tdxn', 'code': '//'})
+        batch = {'operations': [
+            {'tool': 'delete_op', 'params': {'op_path': '//a/'}}, 'junk']}
+        self.assertEqual(
+            norm(batch)['operations'][0]['params'], {'op_path': '/a'})
+        self.assertEqual(batch['operations'][0]['params'],
+                         {'op_path': '//a/'}, 'the caller dict is not mutated')
+        self.assertIsNone(norm(None))
+
+    def test_a_request_is_queued_with_its_paths_cleaned(self):
+        from queue import Queue
+        queue = Queue()
+        _envoy_mod._queue_request(
+            queue, {'operation': 'get_op', 'params': {'op_path': '//a/'}})
+        _envoy_mod._queue_request(queue, 'not a request')
+        self.assertEqual(queue.get_nowait()['params'], {'op_path': '/a'})
+        self.assertEqual(queue.get_nowait(), 'not a request')
+
+    def test_the_server_queues_requests_through_the_path_cleaner(self):
+        """The one line that hands a tool request to the main thread. Given
+        the bare queue.put, every tool saw '//a/' again and no test did."""
+        from queue import Queue
+        from threading import Event
+        seen = {}
+
+        class _Recorder:
+            def __init__(self, **kwargs):
+                seen.update(kwargs)
+
+            def run(self):
+                pass
+
+        queue = Queue()
+        gen = -209  # no real server generation is negative
+        real = _envoy_mod.EnvoyMCPServer
+        had = hasattr(sys, '_envoy_exit_context')
+        prior = getattr(sys, '_envoy_exit_context', None)
+        _envoy_mod.EnvoyMCPServer = _Recorder
+        try:
+            _envoy_mod.EnvoyExt._runServer(0, queue, Queue(), Event(), None, gen)
+        finally:
+            _envoy_mod.EnvoyMCPServer = real
+            getattr(sys, '_envoy_startup_phase', {}).pop(gen, None)
+            if had:
+                sys._envoy_exit_context = prior
+            else:
+                del sys._envoy_exit_context
+        seen['add_to_refresh_queue'](
+            {'operation': 'get_op', 'params': {'op_path': '//a/'}})
+        self.assertEqual(queue.get_nowait()['params'], {'op_path': '/a'})
+
     def test_scopes_create_op(self):
         scopes = _envoy_mod._scopes_for_operation(
             'create_op', {'parent_path': '/a'}, {'path': '/a/b'})
@@ -530,6 +591,19 @@ class TestClaimLeases(EmbodyTestCase):
         self.assertEqual(r2['holder']['scope'], '/_tc_c/sub')
         r3 = w._claim_scope('22-1-bbbb', 'beta@y', '/_tc_c/sub/deeper', '', 300)
         self.assertFalse(r3['granted'])
+
+    def test_a_claim_is_held_under_the_path_tools_see(self):
+        """Tool paths lose doubled slashes before the gate reads them, so a
+        claim made with one must be stored the same way or it never
+        overlaps anything."""
+        w = self._worker_with_sessions()
+        r1 = w._claim_scope('11-1-aaaa', 'alpha@x', '//_tc_c//sub/', '', 300)
+        self.assertTrue(r1['granted'])
+        r2 = w._claim_scope('22-1-bbbb', 'beta@y', '/_tc_c/sub', '', 300)
+        self.assertFalse(r2['granted'])
+        self.assertEqual(r2['holder']['scope'], '/_tc_c/sub')
+        self.assertTrue(
+            w._release_scope('11-1-aaaa', '/_tc_c//sub')['released'])
 
     def test_own_claims_never_conflict(self):
         w = self._worker_with_sessions()

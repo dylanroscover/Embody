@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 1
-generator: Embody/6.2.71
+generator: Embody/6.3.11
 td_build: 099.2025.33230
 network_path: /marketing_lab/prompt_chip
 options:
@@ -12,7 +12,6 @@ type_defaults:
     flags:
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
 type: baseCOMP
 custom_pars:
   Prompt:
@@ -47,14 +46,12 @@ operators:
   - display
   position: [1400, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - glsl_chip
 - name: presets
   type: tableDAT
   position: [200, -400]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   dat_content:
   - - name
     - label
@@ -103,7 +100,6 @@ operators:
       arraytype: texturebuffer
   position: [1000, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - text_glyphs
 - name: datto_cells
@@ -123,7 +119,6 @@ operators:
     autoexportroot: =parent()
   position: [600, -400]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: text_glyphs
   type: textTOP
   parameters:
@@ -140,7 +135,6 @@ operators:
     resolutionh: 1080
   position: [600, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: script_layout
   type: scriptDAT
   parameters:
@@ -155,7 +149,6 @@ operators:
       label: Value B
   position: [200, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   dat_read_only: true
 - name: glsl_chip_info
   type: infoDAT
@@ -165,7 +158,6 @@ operators:
   - viewer
   position: [1075, -120]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   dock: glsl_chip
   dat_read_only: true
 - name: glsl_chip_pixel

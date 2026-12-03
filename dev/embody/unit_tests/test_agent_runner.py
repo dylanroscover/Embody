@@ -279,6 +279,10 @@ class TestAgentRunnerMachinery(EmbodyTestCase):
 
         a._running = True
         self.assertTrue(a._running)
+        # the monotonic clock: a wall-clock step (NTP) must not
+        # read a healthy run as expired, for a poll to abandon
+        self.assertLess(abs(time.monotonic() - probe.fetch(
+            cls._RUN_ACTIVE_KEY, 0.0, search=False)), 30.0)
         # A reinit builds a NEW instance from the same COMP -- the regression.
         b = cls(probe)
         self.assertTrue(
@@ -287,11 +291,12 @@ class TestAgentRunnerMachinery(EmbodyTestCase):
             'dialog-suppression guard silently turns off mid-run')
 
         # An abandoned/crashed run must NOT mute dialogs forever.
-        probe.store(cls._RUN_ACTIVE_KEY, time.time() - (cls._RUN_ACTIVE_TTL_S + 60))
+        probe.store(cls._RUN_ACTIVE_KEY,
+                    time.monotonic() - (cls._RUN_ACTIVE_TTL_S + 60))
         self.assertFalse(b._running, 'a stale run-active stamp must expire')
 
-        # A future-dated stamp (clock change) is stale, not eternally active.
-        probe.store(cls._RUN_ACTIVE_KEY, time.time() + 86400)
+        # A stamp from the future (another session's clock) is stale.
+        probe.store(cls._RUN_ACTIVE_KEY, time.monotonic() + 86400)
         self.assertFalse(b._running, 'a future stamp must not read active')
 
         # Clearing leaves no storage residue to serialize into a .tdn.
@@ -303,7 +308,7 @@ class TestAgentRunnerMachinery(EmbodyTestCase):
     def test_D05_run_active_key_never_serializes(self):
         """The run-active key is excluded from TDXN storage export.
 
-        It is wall-clock state; baking it into a committed .tdn would both
+        It is one session's clock; baking it into a committed .tdn would both
         churn the diff and restore a bogus 'a run is active' flag on load.
         """
         skip = op.Embody.op('TDXNExt').module.SKIP_STORAGE_KEYS

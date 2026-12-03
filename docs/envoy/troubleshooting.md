@@ -300,9 +300,22 @@ Envoy scans 10 ports (default: 9870–9879). If all are occupied, it can't start
 
 **Fix:** Pulse **Enable / Update** on the Embody COMP (from an AI session, `execute_python` with `op.Embody.par.Update.pulse()`), then call `externalize_op` again. The same tool answers `envoy.embody.perform_mode` while Perform Mode is on: turn it off first.
 
+## A `run_tests` Job Ended `error`
+
+**Symptoms:** `get_job_status` shows a background `run_tests` job with status `error`. The message says which of four things happened.
+
+- **"Test run stopped with N test(s) not run; the counts cover only what ran"**: the run ended before every test had run. A step outside any test raised (a suite's sandbox could not be made or removed), or TouchDesigner's main thread was held for over 90 seconds between two tests and the run was taken for dead. `result` holds the counts of what did run and `result.unfinished` the number left; the log carries the error (`Test run ended, a step outside any test raised: ...`). Embody ends such a run: it runs no further tests, and the settings it changed for the run are put back. A synchronous `run_tests` returns the same text as `error`, beside the counts.
+- **"The test runner never came back (10 minutes without its extension)"**: the test COMP was gone or failed to initialise for ten minutes. Check `get_op_errors` on it and the test log in the logs folder.
+- **"Superseded: another test run started before this one's summary was collected"**: a second run began before this one's record was written. When this run had ended, nothing is lost: its results are in the test log, and the newer run has its own. When it had stalled (TouchDesigner's main thread held for over 90 seconds) and the new run was started over it, its remaining tests never ran: the log says `The run before stopped with N test(s) not run`.
+- **"Test run failed to start: ..."**: the runner raised before the first test. The text after the colon is its error.
+
+To run again, call `run_tests` with a new `idempotency_key` (or none): the key of the failed job returns that job's record, not a new run. A run that stops at the same test every time points at that test.
+
+Before v6.3.13 the first case was filed as `done` with only the partial counts.
+
 ## Broken Virtual Environment
 
-**Symptoms:** Bridge process doesn't start at all, or starts and immediately exits. `dev/logs/envoy-bridge.log` is empty or shows a Python traceback about a missing interpreter. `.mcp.json` command points to a `.venv/` Python that doesn't work.
+**Symptoms:** Bridge process doesn't start at all, or starts and immediately exits. `envoy-bridge.log` (in the project's `dev/logs/` folder when it has one, otherwise in an `embody-bridge-<id>` folder in the system temp folder; a running bridge reports the path as `bridge_log` in `get_td_status`, null when it has no log: on macOS and Linux a folder of that name made by another user is refused, and sessions started with different `TMPDIR` values keep separate folders and do not list each other) is empty or shows a Python traceback about a missing interpreter. `.mcp.json` command points to a `.venv/` Python that doesn't work.
 
 **Cause:** The `.venv` was created from a TouchDesigner Python installation that has since been upgraded or removed. The `home` key in `.venv/pyvenv.cfg` points to a path that no longer exists (common on Windows with versioned TD directories like `TouchDesigner.2025.32460/`).
 

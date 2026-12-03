@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 2
-generator: Embody/6.2.71
+generator: Embody/6.3.11
 td_build: 099.2025.33230
 network_path: /specimen_lab/noise_terrain/light
 options:
@@ -14,17 +14,14 @@ type_defaults:
     flags:
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   mergePOP:
     flags:
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   primitivePOP:
     parameters:
       addpts: true
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   tubePOP:
     parameters:
       orient: z
@@ -32,7 +29,6 @@ type_defaults:
     flags:
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
 par_templates:
   points:
   - label: Point
@@ -63,7 +59,6 @@ operators:
   - viewer
   position: [520, 670]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - tube_attenuated
 - name: merge1
@@ -122,7 +117,6 @@ operators:
   - viewer
   position: [520, 890]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: pointgen1
   type: pointgeneratorPOP
   parameters:
@@ -135,7 +129,6 @@ operators:
   - viewer
   position: [270, 290]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: line_atten
   type: linePOP
   parameters:
@@ -152,7 +145,6 @@ operators:
   - viewer
   position: [0, 230]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: primitive1
   type: primitivePOP
   parameters:
@@ -187,7 +179,6 @@ operators:
   - viewer
   position: [0, 730]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: transform1
   type: transformPOP
   parameters:
@@ -196,7 +187,6 @@ operators:
   - viewer
   position: [450, 370]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - pointgen1
 - name: tube_cone1
@@ -223,7 +213,6 @@ operators:
   - viewer
   position: [780, 290]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - merge3
 - name: circle_attenEnd
@@ -286,7 +275,6 @@ operators:
   - viewer
   position: [1140, 500]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - merge_pointLight
   - merge1

@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 42
-generator: Embody/6.2.71
+generator: Embody/6.3.11
 td_build: 099.2025.33230
 network_path: /embody/Embody/list
 options:
@@ -73,6 +73,7 @@ operators:
   - viewer
   position: [-275, 0]
   size: [130, 90]
+  color: [0.55, 0.55, 0.55]
   dat_read_only: true
 - name: inject_parents
   type: scriptDAT
@@ -80,7 +81,6 @@ operators:
     callbacks: inject_parents_callbacks
   position: [-100, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - select1
   dat_read_only: true

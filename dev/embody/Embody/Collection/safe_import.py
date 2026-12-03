@@ -464,6 +464,13 @@ def _neutralize_node(
     )
     _neutralize_custom_pars(node.get("custom_pars"), op_path, "custom_pars", summary)
     _neutralize_sequences(node.get("sequences"), op_path, summary)
+    for ann in _annotation_entries(node):
+        _neutralize_parameter_mapping(
+            ann.get("parameters"),
+            _join_path(op_path, ann.get("name")),
+            "annotations.parameters",
+            summary,
+        )
 
     if _is_execute_dat_type(op_type) and not _is_off_constant(original_active):
         if _set_active_off(node):
@@ -496,6 +503,15 @@ def _neutralize_node(
             _ensure_bypass(node)
         summary["script_ops_bypassed"] += 1
         _detail(summary, op_path, "script_op_bypassed", original=op_type)
+
+
+def _annotation_entries(node: dict) -> list:
+    # The importer applies an annotation entry's `parameters` like an
+    # operator's: the same expression surface.
+    annotations = node.get("annotations")
+    if not isinstance(annotations, list):
+        return []
+    return [ann for ann in annotations if isinstance(ann, dict)]
 
 
 def _is_script_op_type(op_type) -> bool:
@@ -1064,6 +1080,8 @@ def _node_has_live_surface(node: dict, type_defaults: dict, is_root: bool) -> bo
     if _custom_pars_have_expression(node.get("custom_pars")):
         return True
     if _sequences_have_expression(node.get("sequences")):
+        return True
+    if any(_mapping_has_expression(ann.get("parameters")) for ann in _annotation_entries(node)):
         return True
 
     op_type = _op_type(node)

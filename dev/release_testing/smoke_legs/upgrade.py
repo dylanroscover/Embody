@@ -736,6 +736,13 @@ class _Upgrade:
                     == f'Up to date (v{self.new})',
                     f'a check that sees v{self.new} as latest now reads '
                     f'up to date')
+        # smoke_run's own probe ran on the previous release (clean_paths);
+        # get_op_flags echoes the path it was handed
+        doubled = '/' + self.embody + '/'
+        echoed = self._tool('get_op_flags', {'op_path': doubled}, 'path')
+        self._check('clean_paths', echoed == self.embody,
+                    f'get_op_flags was handed {echoed!r} for {doubled!r} '
+                    f'(want {self.embody!r})')
 
         rolled = self._rollback(updates_dir, state)
 

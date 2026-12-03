@@ -3393,6 +3393,56 @@ class TestTDXNReconstruction(EmbodyTestCase):
 		top_cp = orig['tdn'].get('custom_pars', {})
 		self.assertNotIn('About', top_cp, 'Root About page should be excluded')
 
+	def test_S05_a_users_own_about_page_is_not_the_stamps(self):
+		"""A page called About holding only a Float named Build is the
+		user's (the stamp is an Int): dropped from the file, a rebuild
+		lost it. An untracked COMP's header takes no build from it."""
+		c = self.sandbox.create(baseCOMP, 'own_about')
+		page = c.appendCustomPage('About')
+		page.appendFloat('Build', label='Build Hours')[0].val = 2.5
+		orig = self.tdn.ExportNetwork(root_path=c.path)
+		self.assertTrue(orig.get('success'))
+		about = orig['tdn'].get('custom_pars', {}).get('About')
+		self.assertEqual([d.get('name') for d in about or []], ['Build'])
+		self.assertTrue(self.embody_ext._fileHasUserPars(
+			orig['tdn'].get('custom_pars')))
+		self.assertIsNone(self.tdn._getBuildNumber(c))
+
+	def test_S06_a_tuplet_or_a_styleless_build_is_not_a_stamp(self):
+		"""A stamp is one Int. A user's two-part Build on About exports
+		under the same name and style, and went out with the page."""
+		c = self.sandbox.create(baseCOMP, 'own_tuplet')
+		c.appendCustomPage('About').appendInt('Build', size=2)
+		orig = self.tdn.ExportNetwork(root_path=c.path)
+		self.assertTrue(orig.get('success'))
+		about = orig['tdn'].get('custom_pars', {}).get('About')
+		self.assertEqual([(d.get('name'), d.get('size')) for d in about or []],
+			[('Build', 2)])
+		self.assertTrue(self.embody_ext._fileHasUserPars(
+			orig['tdn'].get('custom_pars')))
+		# the importer reads a definition with no style as a Float
+		self.assertFalse(self.tdn.isStampDef({'name': 'Build'}))
+
+	def test_S07_stamps_beside_a_users_parameters_ship_no_values(self):
+		"""On a TDXN COMP's About page that holds more than the stamps,
+		the stamp definitions stay (their place on the page is the
+		author's) and their values do not: Date changed the file on every
+		save. An untracked COMP has no table row to get them back from."""
+		c = self.sandbox.create(baseCOMP, 'mixed_about')
+		c.appendCustomPage('About').appendStr('Author')[0].val = 'me'
+		self.embody_ext.setupBuildParameters(c, 7, '2025.1')
+
+		def values():
+			orig = self.tdn.ExportNetwork(root_path=c.path)
+			self.assertTrue(orig.get('success'))
+			about = orig['tdn'].get('custom_pars', {}).get('About')
+			return [(d.get('name'), d.get('value')) for d in about or []]
+		self.assertEqual(values()[:2], [('Author', 'me'), ('Build', 7)])
+		c.tags.add(self.embody.par.Tdxntag.val)
+		self.assertEqual(values(), [
+			('Author', 'me'), ('Build', None), ('Date', None),
+			('Touchbuild', None)])
+
 	# =================================================================
 	# T - Specialized COMP types (geometryCOMP, cameraCOMP, lightCOMP)
 	# =================================================================
@@ -4668,7 +4718,7 @@ class TestTDXNReconstruction(EmbodyTestCase):
 				f'{name} must stay config.json-persisted, or scrubbing it '
 				'would lose the user setting')
 
-	def test_verify_ignores_errors_from_before_the_wires(self):
+	def test_a_rebuilt_wired_sop_holds_no_pre_wire_error(self):
 		"""A SOP cooks once on creation, before the import wires its input,
 		and keeps "Not enough sources specified" until it recooks: the startup
 		report logged that as a reconstruction error (field 2026-10-24). The

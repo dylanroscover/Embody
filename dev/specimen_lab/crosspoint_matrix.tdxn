@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 2
-generator: Embody/6.2.71
+generator: Embody/6.3.11
 td_build: 099.2025.33230
 network_path: /specimen_lab/crosspoint_matrix
 options:
@@ -13,12 +13,10 @@ type_defaults:
       format: rgba16float
       outputresolution: custom
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   infoDAT:
     flags:
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   textDAT:
     parameters:
       language: glsl
@@ -182,7 +180,6 @@ operators:
   - viewer
   position: [3000, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - glsl_bloom
 - name: res_down
@@ -194,7 +191,6 @@ operators:
     format: rgba16float
   position: [600, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - glsl_matrix
 - name: comp_bloom
@@ -207,7 +203,6 @@ operators:
     format: rgba16float
   position: [1800, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - glsl_matrix
   - glsl_bloomblur

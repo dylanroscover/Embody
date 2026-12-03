@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 4
-generator: Embody/6.2.72
+generator: Embody/6.3.12
 td_build: 099.2025.33230
 network_path: /specimen_lab/kaleidoscope
 options:
@@ -12,12 +12,10 @@ type_defaults:
     flags:
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   infoDAT:
     flags:
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   textDAT:
     parameters:
       language: glsl
@@ -109,14 +107,12 @@ operators:
   parameters:
     label: =me.name
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: out1
   type: outTOP
   parameters:
     label: =me.name
   position: [1700, -150]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - glsl_kaleido
 - name: glsl_source
@@ -209,7 +205,6 @@ operators:
     index: =parent().par.Source.menuIndex
   position: [450, -150]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - glsl_source
   - in1
@@ -306,6 +301,7 @@ annotations:
   position: [-220, -490]
   size: [870, 750]
   color: [0.12, 0.18, 0.24]
+  utility: false
   opacity: 0.3
 - name: annotate2
   mode: annotate
@@ -314,4 +310,5 @@ annotations:
   position: [1080, -340]
   size: [820, 450]
   color: [0.2, 0.14, 0.18]
+  utility: false
   opacity: 0.3

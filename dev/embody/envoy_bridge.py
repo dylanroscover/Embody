@@ -21,11 +21,13 @@ import math
 import os
 import re
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -125,7 +127,8 @@ BRIDGE_TOOLS = [
             "Returns connection state, crash detection, process liveness, "
             "and project config. Works even when TD is down. "
             "envoy_unresponsive / main_thread_stalled flag a TouchDesigner "
-            "that is alive but frozen."
+            "that is alive but frozen. bridge_log is the path of this "
+            "bridge's log file."
         ),
         "inputSchema": {
             "type": "object",
@@ -1105,29 +1108,134 @@ def notify_stdout(method, params=None):
 
 
 _log_file = None
+_MY_PID = os.getpid()
+
+
+_BRIDGE_DIRS = {}  # config path -> folder, resolved once per process
+
+
+def _bridge_dir(config_path):
+    """The folder this project's bridges keep their log and heartbeats in.
+
+    <root>/dev/logs when the project has one, else a folder of its own in
+    the temp dir, named from the project's real path so a link or a mapped
+    drive reaches the same one. Bridges launched with different temp dirs
+    (a client that sets TMPDIR per session) do not share it: they see each
+    other only through dev/logs. A bridge writes here, resolved once: a
+    dev/logs made later must not strand its live heartbeat; readers look in
+    both (_heartbeat_dirs). Never the project tree: a live bridge holds its
+    log open, and Windows then keeps Uninstall from removing .embody. None
+    without a config.
+    """
+    if not config_path:
+        return None
+    folder = _BRIDGE_DIRS.get(config_path)
+    if folder is None:
+        logs, temp = _bridge_dir_candidates(config_path)
+        folder = logs if os.path.isdir(logs) else temp
+        _BRIDGE_DIRS[config_path] = folder
+    return folder
+
+
+def _bridge_dir_candidates(config_path):
+    """(<root>/dev/logs, the project's own temp folder) for _bridge_dir."""
+    # Config is in .embody/ - the project root is one level up, as named:
+    # only the temp key follows a link
+    embody_dir = os.path.dirname(os.path.abspath(config_path))
+    return (os.path.join(os.path.dirname(embody_dir), "dev", "logs"),
+            _temp_bridge_dir(_path_key(embody_dir)))
+
+
+def _path_key(path, platform=sys.platform):
+    """One short key for a folder, however its path is spelled."""
+    real = _fold(os.path.realpath(path), platform)
+    # fsencode: a path with bytes that are not text is not UTF-8 either
+    return hashlib.sha1(os.fsencode(real)).hexdigest()[:12]
+
+
+def _fold(real, platform=sys.platform):
+    """A real path as its volume compares names. On a mac realpath keeps
+    the spelling it was given and normcase folds nothing: its own volumes
+    ignore how an accent is composed, and all but the case-sensitive
+    format ignore case. Two projects there that differ only by case share
+    a folder (each lists the other's sessions; a kill still needs the
+    exact --config): asking the volume would make the key change when
+    the folder comes and goes."""
+    if platform == "darwin":
+        return unicodedata.normalize("NFC", real).lower()
+    return os.path.normcase(real)
+
+
+_getuid = getattr(os, "getuid", None)  # None on Windows: its temp is per user
+
+# every folder a bridge makes in temp. /tmp is shared and the rest of the
+# name follows from the project path, so each user gets their own.
+_TEMP_PREFIX = "embody-bridge-" + ("%d-" % _getuid() if _getuid else "")
+
+
+def _temp_bridge_dir(key):
+    return os.path.join(tempfile.gettempdir(), _TEMP_PREFIX + key)
+
+
+def _is_ours(path, kind=stat.S_ISREG):
+    """False for a link, or a file or folder another user made. On a
+    shared /tmp anyone can plant one where a bridge writes and reads."""
+    if _getuid is None:
+        return True
+    try:
+        info = os.lstat(path)
+    except OSError:
+        return False
+    return kind(info.st_mode) and info.st_uid == _getuid()
+
+
+def _is_own_bridge_dir(folder):
+    """False for a temp folder that is a link or not ours.
+
+    The temp name follows from the project path, so on a shared /tmp
+    another user can make it first, aim the log at a file of ours, or plant
+    heartbeats naming a pid for the cleanup to kill. Told by its name: the
+    temp dir can change under a process after the folder was resolved.
+    """
+    return not _in_temp(folder) or _is_ours(folder, stat.S_ISDIR)
+
+
+def _in_temp(folder):
+    return os.path.basename(folder).startswith("embody-bridge-")
+
+
+def _ensure_bridge_dir(folder):
+    """Make the bridge's temp folder; False when the folder is not safe to
+    write in. dev/logs is the project's: one that went away stays gone."""
+    if _in_temp(folder):
+        os.makedirs(folder, mode=0o700, exist_ok=True)
+    return _is_own_bridge_dir(folder)
 
 
 def _init_file_logging(config_path):
-    """Open a log file next to the config (e.g. dev/logs/envoy-bridge.log)."""
+    """Open envoy-bridge.log in the project's bridge folder (_bridge_dir)."""
     global _log_file
     if _log_file is not None:
         return
     try:
-        if config_path:
-            # Config is in .embody/ - git root is one level up
-            embody_dir = os.path.dirname(os.path.abspath(config_path))
-            git_root = os.path.dirname(embody_dir)
-            log_dir = os.path.join(git_root, "dev", "logs")
+        log_dir = _bridge_dir(config_path)
+        if log_dir:
+            if not _ensure_bridge_dir(log_dir):
+                sys.stderr.write(
+                    f"[envoy-bridge:{_MY_PID}] {log_dir} is not this user's "
+                    f"folder: no bridge log, and this session is not listed "
+                    f"in get_td_status\n")
+                return
         else:
             log_dir = os.path.join(os.getcwd(), "dev", "logs")
         if os.path.isdir(log_dir):
             path = os.path.join(log_dir, "envoy-bridge.log")
-            _log_file = open(path, "a", encoding="utf-8")
+            # a path with bytes that are not text is logged, not fatal
+            _log_file = open(path, "a", encoding="utf-8",
+                             errors="backslashreplace")
     except OSError:
         pass  # File logging is best-effort
 
-
-_MY_PID = os.getpid()
 
 # --- Session identity (multi-session awareness) ---
 # One AI client session = one bridge process. Envoy uses these headers to
@@ -4027,23 +4135,40 @@ def atomic_write_json(path, data):
 
 
 def _heartbeat_path(config_path, pid=None):
-    """Return the path for this bridge's heartbeat file.
-
-    Places it in dev/logs/ relative to the git root.  Falls back to a
-    temp dir if the log directory doesn't exist.
-    """
+    """Return the path for this bridge's heartbeat file, in the folder
+    _heartbeat_dir names."""
     if pid is None:
-        pid = os.getpid()
-    filename = f"envoy-bridge-{pid}.heartbeat"
+        pid = _MY_PID
+    return os.path.join(_heartbeat_dir(config_path),
+                        f"envoy-bridge-{pid}.heartbeat")
+
+
+def _heartbeat_dir(config_path):
+    """Where this bridge writes its heartbeat: the project's bridge folder
+    (_bridge_dir), or without a config (tests and hand launches) a temp
+    folder those bridges share. Never the temp dir itself: on a shared /tmp
+    anyone can plant a link at the name a write goes through."""
+    return _bridge_dir(config_path) or _temp_bridge_dir("noconfig")
+
+
+def _heartbeat_dirs(config_path):
+    """Where heartbeats are read: both folders a bridge of this project may
+    have started in (_bridge_dir), those that exist and are ours."""
     if config_path:
-        # Config is in .embody/ - git root is one level up
-        embody_dir = os.path.dirname(os.path.abspath(config_path))
-        git_root = os.path.dirname(embody_dir)
-        log_dir = os.path.join(git_root, "dev", "logs")
-        if os.path.isdir(log_dir):
-            return os.path.join(log_dir, filename)
-    import tempfile
-    return os.path.join(tempfile.gettempdir(), filename)
+        folders = _bridge_dir_candidates(config_path)
+    else:
+        folders = [_heartbeat_dir(None)]
+    return [f for f in folders if os.path.isdir(f) and _is_own_bridge_dir(f)]
+
+
+def _heartbeat_files(config_path):
+    """Every heartbeat file of ours in _heartbeat_dirs. The owner is
+    checked per file too: a project's dev/logs can hold another user's."""
+    import glob as _glob
+    return [path for folder in _heartbeat_dirs(config_path)
+            for path in _glob.glob(os.path.join(
+                _glob.escape(folder), "envoy-bridge-*.heartbeat"))
+            if _is_ours(path)]
 
 
 # Written by the reconciler / switch handler so the heartbeat can carry the
@@ -4051,16 +4176,29 @@ def _heartbeat_path(config_path, pid=None):
 _HEARTBEAT_PIN = {"name": None}
 
 
+_HEARTBEAT_LOST = []  # non-empty while the heartbeat cannot be written
+
+
 def _touch_heartbeat(config_path):
     """Write PID + timestamp to our heartbeat file.  Best-effort, never raises."""
     try:
         path = _heartbeat_path(config_path)
-        atomic_write_json(path, {"pid": os.getpid(), "time": time.time(),
+        if not _ensure_bridge_dir(os.path.dirname(path)):
+            return
+        atomic_write_json(path, {"pid": _MY_PID, "time": time.time(),
                                  "sid": SESSION_ID,
                                  "label": SESSION_LABEL or f"pid{_MY_PID}",
                                  "pin": _HEARTBEAT_PIN.get("name")})
-    except Exception:
-        pass
+        _HEARTBEAT_LOST.clear()
+    except Exception as e:
+        # once per outage: a dev/logs removed under a live bridge
+        if not _HEARTBEAT_LOST:
+            _HEARTBEAT_LOST.append(True)
+            try:
+                log(f"Heartbeat not written ({e}): this session is not "
+                    f"listed in get_td_status until it is")
+            except Exception:
+                pass  # a closed stderr: the reconciler must outlive it
 
 
 def _cleanup_heartbeat(config_path):
@@ -4081,21 +4219,10 @@ def _list_live_sessions(config_path):
     are bridge-side), so get_td_status can always show who is connected.
     Best-effort: never raises.
     """
-    import glob as _glob
-    sessions = []
+    by_pid = {}  # one pid can have a file in both folders: freshest wins
     try:
-        if config_path:
-            # Config is in .embody/ - git root is one level up
-            embody_dir = os.path.dirname(os.path.abspath(config_path))
-            git_root = os.path.dirname(embody_dir)
-            log_dir = os.path.join(git_root, "dev", "logs")
-        else:
-            import tempfile
-            log_dir = tempfile.gettempdir()
-        if not os.path.isdir(log_dir):
-            return sessions
         now = time.time()
-        for path in _glob.glob(os.path.join(log_dir, "envoy-bridge-*.heartbeat")):
+        for path in _heartbeat_files(config_path):
             try:
                 with open(path, "r", encoding="utf-8") as f:
                     data = json.load(f)
@@ -4105,63 +4232,56 @@ def _list_live_sessions(config_path):
                     continue
                 if pid != os.getpid() and not is_process_alive(pid):
                     continue
-                sessions.append({
+                if pid in by_pid and by_pid[pid]["age_s"] <= age:
+                    continue
+                by_pid[pid] = {
                     "pid": pid,
                     "sid": data.get("sid"),
                     "label": data.get("label"),
                     "age_s": round(age, 1),
                     "self": pid == os.getpid(),
-                })
+                }
             except Exception:
                 continue
-        sessions.sort(key=lambda s: s["age_s"])
     except Exception:
         pass
-    return sessions
+    return sorted(by_pid.values(), key=lambda s: s["age_s"])
 
 def _list_stale_heartbeats(config_path, max_age_s):
     """Glob for heartbeat files and return [(pid, age)] for stale ones.
 
-    Also removes heartbeat files for PIDs that are no longer alive.
+    Also removes heartbeat files for PIDs that are no longer alive. A pid is
+    judged by its freshest file: an old leftover in one folder must not get
+    a bridge with a fresh heartbeat in the other killed, and is removed. A
+    file that does not read as a heartbeat is passed over: this runs
+    unguarded at startup.
     """
-    import glob as _glob
-    stale = []
-    if config_path:
-        # Config is in .embody/ - git root is one level up
-        embody_dir = os.path.dirname(os.path.abspath(config_path))
-        git_root = os.path.dirname(embody_dir)
-        log_dir = os.path.join(git_root, "dev", "logs")
-    else:
-        import tempfile
-        log_dir = tempfile.gettempdir()
-    if not os.path.isdir(log_dir):
-        return stale
-    pattern = os.path.join(log_dir, "envoy-bridge-*.heartbeat")
+    newest = {}  # pid -> (age, path) of its freshest heartbeat
     now = time.time()
     my_pid = os.getpid()
-    for path in _glob.glob(pattern):
+    for path in _heartbeat_files(config_path):
         try:
             with open(path, "r", encoding="utf-8") as f:
                 data = json.load(f)
             pid = data.get("pid")
-            ts = data.get("time", 0)
-            if pid is None:
+            if pid is None or pid == my_pid:
                 continue
-            if pid == my_pid:
-                continue
-            # If the process is dead, clean up its heartbeat file
-            if not is_process_alive(pid):
-                try:
-                    os.remove(path)
-                except OSError:
-                    pass
-                continue
-            age = now - ts
-            if age > max_age_s:
-                stale.append((pid, age))
-        except (json.JSONDecodeError, OSError, KeyError, TypeError):
+            litter = path
+            if is_process_alive(pid):
+                beat = (now - data.get("time", 0), path)
+                kept = min(beat, newest.get(pid, beat))
+                litter = max(beat, newest.get(pid, beat))[1]
+                newest[pid] = kept
+                if litter == kept[1]:
+                    continue
+            try:
+                os.remove(litter)
+            except OSError:
+                pass
+        except Exception:
             continue
-    return stale
+    return [(pid, age) for pid, (age, _path) in newest.items()
+            if age > max_age_s]
 
 
 def quit_td(pid, graceful_timeout=15, clock=None, sleep=None,
@@ -4486,6 +4606,7 @@ def handle_get_td_status(state):
         "active_instance": active_name,
         "pinned_instance": _HEARTBEAT_PIN.get("name"),
         "instances": instance_status,
+        "bridge_log": _log_file.name if _log_file is not None else None,
     }
     sessions = _list_live_sessions(config_path)
     if sessions:
@@ -6216,16 +6337,17 @@ def kill_stale_bridges(port, config_path, cli_port=None):
     pid is never signalled; its stale heartbeat file goes only when the pid
     is dead or a TD (a live bridge on another port keeps it). A relative
     --config identifies no project: it only matches the same text.
-    No config_path, no kills: that scan reads the machine-wide temp dir,
-    which only tests and hand launches use (every generated client config
-    passes --config). Dead-pid heartbeat files are still pruned.
+    No config_path, no kills: those heartbeats sit in one temp folder for
+    every project, which only tests and hand launches use (every generated
+    client config passes --config). Dead-pid heartbeat files are still
+    pruned.
     """
     stale = _list_stale_heartbeats(config_path, HEARTBEAT_STALE_S)
     if not config_path:
         if stale:
             log(f"Stale-bridge cleanup: no --config, so {len(stale)} stale "
-                f"heartbeat(s) in the shared temp dir cannot be tied to "
-                f"this project -- terminating nothing")
+                f"heartbeat(s) in the no-config temp folder cannot be tied "
+                f"to this project -- terminating nothing")
         return
     table = _process_table()
     if not table:
@@ -6246,8 +6368,7 @@ def kill_stale_bridges(port, config_path, cli_port=None):
                 and _cmdline_targets_config(cmdline, config_path))
 
     named = {pid for pid, _age in stale}
-    log_dir = os.path.join(os.path.dirname(os.path.dirname(
-        os.path.abspath(config_path))), "dev", "logs")
+    log_dirs = _heartbeat_dirs(config_path)
     candidates = [(pid, f"stale bridge (PID {pid}, heartbeat {age:.0f}s old)")
                   for pid, age in stale]
     candidates += [(pid, f"orphan bridge (PID {pid}, parent {ppid} dead)")
@@ -6273,12 +6394,13 @@ def kill_stale_bridges(port, config_path, cli_port=None):
                 # A dead pid's file is litter, and one naming TD is the
                 # 2026-08-29 hazard itself. A live bridge on another port or
                 # of another project keeps its file, so get_sessions still
-                # lists it (review 2026-09-11). Project dir only.
-                try:
-                    os.remove(os.path.join(
-                        log_dir, f"envoy-bridge-{pid}.heartbeat"))
-                except OSError:
-                    pass
+                # lists it (review 2026-09-11). Project dirs only.
+                for log_dir in log_dirs:
+                    try:
+                        os.remove(os.path.join(
+                            log_dir, f"envoy-bridge-{pid}.heartbeat"))
+                    except OSError:
+                        pass
             continue
         try:
             if sys.platform == "win32":

@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 2
-generator: Embody/6.2.71
+generator: Embody/6.3.11
 td_build: 099.2025.33230
 network_path: /marketing_lab/bg_plasma
 options:
@@ -11,11 +11,7 @@ type_defaults:
   textDAT:
     parameters:
       language: glsl
-      syncfile: true
     size: [130, 90]
-    color: [0.9, 0.3, 0.4]
-    tags:
-    - glsl
 type: baseCOMP
 custom_pars:
   Plasma:
@@ -111,7 +107,6 @@ operators:
   - display
   position: [800, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - glsl_plasma
 - name: glsl_plasma
@@ -134,7 +129,6 @@ operators:
       valuey: =parent().par.Contrast.eval()
   position: [400, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: glsl_plasma_info
   type: infoDAT
   parameters:
@@ -143,22 +137,88 @@ operators:
   - viewer
   position: [550, -150]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   dock: glsl_plasma
   dat_read_only: true
 - name: glsl_plasma_pixel
   type: textDAT
   parameters:
-    file: marketing_lab/bg_plasma/glsl_plasma_pixel.glsl
     extension: frag
   flags:
   - viewer
   position: [400, -150]
   dock: glsl_plasma
+  dat_content: |-
+    uniform vec4 uParams;   // x=scale, y=warp, z=complexity(detune), w=time(=absTime*Speed)
+    uniform vec4 uPalette;  // x=hue 0..1, y=contrast
+    out vec4 fragColor;
+    const float PI = 3.14159265;
+
+    // Inigo-Quilez cyclic cosine palette: smooth, loops in hue, never bands.
+    vec3 palette(float t, float hue, float contrast){
+        vec3 a = vec3(0.5);
+        vec3 b = vec3(0.5) * contrast;
+        vec3 c = vec3(1.0, 1.0, 1.0);
+        vec3 d = vec3(0.00, 0.33, 0.67) + hue;   // hue rotates the phase offsets
+        float gx = clamp(t, 0.0, 1.0);
+            vec3 g0 = vec3(0.055, 0.078, 0.063);
+            vec3 g1 = vec3(0.431, 0.902, 0.408);
+            vec3 g2 = vec3(0.831, 0.972, 0.808);
+            vec3 gcol = (gx < 0.55) ? mix(g0, g1, smoothstep(0.0, 0.55, gx))
+                                    : mix(g1, g2, smoothstep(0.55, 1.0, gx));
+            float glum = dot(gcol, vec3(0.299, 0.587, 0.114));
+            return mix(vec3(glum), gcol, 0.55 + 0.6 * contrast);
+    }
+
+    // One animated sine field: a handful of moving plane-waves summed.
+    float field(vec2 p, float time, float freq){
+        float v = 0.0;
+        v += sin(p.x * freq + time);
+        v += sin(p.y * freq * 1.3 + time * 1.1);
+        v += sin((p.x + p.y) * freq * 0.7 + time * 0.9);
+        float cx = p.x + 0.5 * sin(time * 0.4);
+        float cy = p.y + 0.5 * cos(time * 0.4);
+        v += sin(sqrt(cx * cx + cy * cy) * freq * 1.6 + time * 1.3);  // radial ripple, moving center
+        return v;
+    }
+
+    void main(){
+        float aspect = uTDOutputInfo.res.z / uTDOutputInfo.res.w;  // output res = (1/w,1/h,w,h); zw = pixel dims
+        vec2 uv = vUV.st;
+        vec2 p  = (uv - 0.5);
+        p.x *= aspect;                               // keep the plasma square on wide formats
+
+        float t      = uParams.w;
+        float scale  = max(0.5, uParams.x);
+        float warp   = uParams.y;
+        float detune = uParams.z;
+
+        p *= scale;
+
+        // Domain warp: a slow rotating swirl bends the sample coords -> liquid flow.
+        vec2 w = vec2(
+            sin(p.y * 1.7 + t * 0.5),
+            cos(p.x * 1.5 - t * 0.5)
+        );
+        vec2 pw = p + warp * w;
+
+        // Two fields at slightly detuned scales BEAT against each other -> fringes.
+        float f1 = field(pw, t, 1.0);
+        float f2 = field(pw, t, 1.0 + 0.25 * detune);
+        float v  = (f1 + f2) * 0.25;                 // ~[-2,2]; folded cyclically into 0..1 below
+        v += 0.30 * detune * sin((f1 - f2) * PI);    // explicit beat term -> visible moire shimmer
+
+        float tone = 0.5 + 0.5 * sin(v * PI);        // fold into 0..1, smooth + cyclic
+
+        vec3 col = palette(tone, uPalette.x, 0.6 + uPalette.y);
+
+        float d = length(uv - 0.5);                  // gentle vignette: reads as a framed loop
+        col *= mix(1.0, 0.55, smoothstep(0.45, 0.95, d));
+
+        fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    }
+  dat_content_format: text
 - name: glsl_plasma_compute
   type: textDAT
-  parameters:
-    file: marketing_lab/bg_plasma/glsl_plasma_compute.glsl
   flags:
   - viewer
   - -showDocked
@@ -172,4 +232,5 @@ annotations:
   position: [180, -220]
   size: [820, 480]
   color: [0.13, 0.28, 0.32]
+  utility: false
   opacity: 0.25

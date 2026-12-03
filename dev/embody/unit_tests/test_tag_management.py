@@ -46,11 +46,9 @@ class TestTagManagement(EmbodyTestCase):
     def test_applyTagToOperator_sets_color(self):
         comp = self.sandbox.create(baseCOMP, 'color_test')
         tox_tag = self.embody.par.Toxtag.val
+        before = tuple(comp.color)
         self.embody_ext.applyTagToOperator(comp, tox_tag)
-        # Color should have changed from default
-        default_color = (0.545, 0.545, 0.545)
-        color = comp.color
-        differs = any(abs(a - b) > 0.01 for a, b in zip(color, default_color))
+        differs = any(abs(a - b) > 0.01 for a, b in zip(comp.color, before))
         self.assertTrue(differs, 'Color should change after tagging')
 
     def test_applyTagToOperator_duplicate_tag_no_error(self):

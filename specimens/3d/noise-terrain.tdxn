@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 3
-generator: Embody/6.2.72
+generator: Embody/6.3.12
 td_build: 099.2025.33230
 network_path: /specimen_lab/noise_terrain
 options:
@@ -14,22 +14,18 @@ type_defaults:
     flags:
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   infoDAT:
     flags:
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   mergePOP:
     flags:
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   primitivePOP:
     parameters:
       addpts: true
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   textDAT:
     parameters:
       language: glsl
@@ -44,7 +40,6 @@ type_defaults:
     flags:
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
 par_templates:
   points:
   - label: Point
@@ -190,7 +185,6 @@ operators:
     - display
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
 - name: geo
   type: geometryCOMP
   parameters:
@@ -206,7 +200,6 @@ operators:
     - render
     position: [1200, 0]
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
     inputs:
     - facet_normals
   - name: glsl_terrain
@@ -227,7 +220,6 @@ operators:
         valuex: =absTime.seconds*parent(2).par.Morphspeed.eval()
     position: [400, 0]
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
     inputs:
     - grid_terrain
   - name: grid_terrain
@@ -239,7 +231,6 @@ operators:
       rows: 128
       rx: -90
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   - name: facet_normals
     type: facetPOP
     parameters:
@@ -247,7 +238,6 @@ operators:
       angle: 160
     position: [800, 0]
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
     inputs:
     - glsl_terrain
   - name: glsl_terrain_info
@@ -310,7 +300,6 @@ operators:
   - display
   position: [1700, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - comp_sky
 - name: light
@@ -336,7 +325,6 @@ operators:
     - viewer
     position: [520, 670]
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
     inputs:
     - tube_attenuated
   - name: merge1
@@ -395,7 +383,6 @@ operators:
     - viewer
     position: [520, 890]
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   - name: pointgen1
     type: pointgeneratorPOP
     parameters:
@@ -408,7 +395,6 @@ operators:
     - viewer
     position: [270, 290]
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   - name: line_atten
     type: linePOP
     parameters:
@@ -425,7 +411,6 @@ operators:
     - viewer
     position: [0, 230]
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   - name: primitive1
     type: primitivePOP
     parameters:
@@ -460,7 +445,6 @@ operators:
     - viewer
     position: [0, 730]
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   - name: transform1
     type: transformPOP
     parameters:
@@ -469,7 +453,6 @@ operators:
     - viewer
     position: [450, 370]
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
     inputs:
     - pointgen1
   - name: tube_cone1
@@ -496,7 +479,6 @@ operators:
     - viewer
     position: [780, 290]
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
     inputs:
     - merge3
   - name: circle_attenEnd
@@ -559,7 +541,6 @@ operators:
     - viewer
     position: [1140, 500]
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
     inputs:
     - merge_pointLight
     - merge1
@@ -615,7 +596,6 @@ operators:
     operand: over
   position: [1400, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - render_scene
   - glsl_sky
@@ -631,7 +611,6 @@ operators:
   - viewer
   position: [900, -330]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: glsl_snow
   type: glslMAT
   parameters:
@@ -655,7 +634,6 @@ operators:
       valuew: 0
   position: [0, -330]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: render_scene
   type: renderTOP
   parameters:
@@ -669,7 +647,6 @@ operators:
   - viewer
   position: [500, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: glsl_sky_info
   type: infoDAT
   parameters:
@@ -796,6 +773,8 @@ annotations:
   position: [-220, -520]
   size: [570, 820]
   color: [0.45, 0.45, 0.45]
+  utility: false
+  colorFromNode: true
 - name: annotate2
   mode: annotate
   title: 3D Scene + Sky
@@ -803,6 +782,8 @@ annotations:
   position: [430, -650]
   size: [820, 910]
   color: [0.45, 0.45, 0.45]
+  utility: false
+  colorFromNode: true
 - name: annotate3
   mode: annotate
   title: Composite + Output
@@ -810,3 +791,5 @@ annotations:
   position: [1330, -70]
   size: [570, 370]
   color: [0.45, 0.45, 0.45]
+  utility: false
+  colorFromNode: true

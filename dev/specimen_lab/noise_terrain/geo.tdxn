@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 2
-generator: Embody/6.2.71
+generator: Embody/6.3.11
 td_build: 099.2025.33230
 network_path: /specimen_lab/noise_terrain/geo
 options:
@@ -20,7 +20,6 @@ operators:
   - render
   position: [1200, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - facet_normals
 - name: glsl_terrain
@@ -41,7 +40,6 @@ operators:
       valuex: =absTime.seconds*parent(2).par.Morphspeed.eval()
   position: [400, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - grid_terrain
 - name: grid_terrain
@@ -53,7 +51,6 @@ operators:
     rows: 128
     rx: -90
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: facet_normals
   type: facetPOP
   parameters:
@@ -61,7 +58,6 @@ operators:
     angle: 160
   position: [800, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - glsl_terrain
 - name: glsl_terrain_info
@@ -72,7 +68,6 @@ operators:
   - viewer
   position: [485, -120]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   dock: glsl_terrain
   dat_read_only: true
 - name: glsl_terrain_compute

@@ -122,10 +122,15 @@ gap can never go quiet.
    merges a template into every page that names it with `$t`, and neither scanner visited the
    template defs, so an expression parked there scanned `clean` on both sides (a gap parity
    could not see, because both implementations shared it).
+   An annotation entry's `parameters` joined them on 2026-12-02 (`annotation_parameter_expr`):
+   the importer applies that mapping to the annotation's own parameters like an operator's, so
+   both scanners visit the `annotations` list of the root and of every COMP. They flag an
+   expression under any name there; the importer ignores a name that is not the annotation's own.
+   Detection changed, so `scanner_version` moved to `v6-scan-2` / `v6-scan-ts-2` with it.
 
 ## Cross-impl agreement
 `scanner-ts` and `scanner.py` run the SAME fixtures in CI and must return identical `verdict` +
-`counts` (27 fixtures, byte-mirrored between the two directories). Fixtures include evasion
+`counts` (28 fixtures, byte-mirrored between the two directories). Fixtures include evasion
 cases (code hidden in an expression, in storage, in a nested COMP, via dynamic attr access, a
 flat `ext0object`, an attacker-named `TDEvil` shortcut) - a single-surface scanner that misses
 these FAILS the suite.
