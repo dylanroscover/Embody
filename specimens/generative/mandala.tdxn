@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 5
-generator: Embody/6.2.72
+generator: Embody/6.3.12
 td_build: 099.2025.33230
 network_path: /specimen_lab/mandala
 options:
@@ -10,12 +10,10 @@ options:
 type_defaults:
   attributePOP:
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   baseCOMP:
     parameters:
       parentshortcut: Layer
     size: [160, 130]
-    color: [0.67, 0.67, 0.67]
   circlePOP:
     parameters:
       divs: =parent.Layer.par.Detail
@@ -23,79 +21,64 @@ type_defaults:
       normal: none
       texture: none
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   constantMAT:
     parameters:
       blending: true
       skelrootpath: =parent()
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   copyPOP:
     parameters:
       copyid: point
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   geometryCOMP:
     size: [160, 130]
-    color: [0.67, 0.67, 0.67]
   glslPOP:
     parameters:
       computedat: glsl_line_compute
       initoutputattrs: false
       outputattrs: P
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   glslTOP:
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   inPOP:
     parameters:
       label: =me.name
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   infoDAT:
     flags:
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   mergePOP:
     flags:
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   noiseTOP:
     parameters:
       resolutionh: =parent.Mandala.par.Resolution
       resolutionw: =parent.Mandala.par.Resolution
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   nullPOP:
     flags:
     - display
     - render
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   outPOP:
     parameters:
       label: =me.name
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   parameterCHOP:
     parameters:
       autoexportroot: =parent()
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   shuffleCHOP:
     parameters:
       autoexportroot: =parent()
       method: swap
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   textDAT:
     parameters:
       language: glsl
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
 par_templates:
   wiring:
   - clampMin: true
@@ -945,7 +928,6 @@ operators:
     orthowidth: =2.3 / parent.Mandala.par.Scale
   position: [2200, -1000]
   size: [160, 130]
-  color: [0.67, 0.67, 0.67]
   children:
   - name: file1
     type: fileinPOP
@@ -955,7 +937,6 @@ operators:
     - display
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
 - name: out1
   type: outTOP
   parameters:
@@ -965,7 +946,6 @@ operators:
   - viewer
   position: [3800, -1400]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - glsl_wear
 - name: render
@@ -978,14 +958,12 @@ operators:
     resolutionh: =parent.Mandala.par.Resolution
   position: [2200, -1400]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: comp_bg
   type: compositeTOP
   parameters:
     operand: over
   position: [2600, -1400]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - render
   - constant_bg
@@ -995,7 +973,6 @@ operators:
     saturationmult: =parent.Mandala.par.Saturation
   position: [3000, -1400]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - comp_bg
 - name: geo_fill
@@ -1049,7 +1026,6 @@ operators:
     blending: true
   position: [1400, -1000]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: bead_ring
   type: baseCOMP
   parameters:
@@ -1370,7 +1346,6 @@ operators:
       autoexportroot: =parent()
     position: [400, -600]
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
     inputs:
     - params
   - name: circle_fill
@@ -1452,7 +1427,6 @@ operators:
       sizeu: 2
       sizev: 2
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
 - name: mat_scroll
   type: constantMAT
   parameters:
@@ -1671,7 +1645,6 @@ operators:
     resolutionh: =parent.Mandala.par.Resolution
   position: [2200, -1700]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: geo_outline
   type: geometryCOMP
   parameters:
@@ -2099,7 +2072,6 @@ operators:
     autoexportroot: =parent()
   position: [600, -2800]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - source: field_disc
     out: 1

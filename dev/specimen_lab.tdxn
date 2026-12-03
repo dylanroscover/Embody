@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 16
-generator: Embody/6.3.6
+generator: Embody/6.3.11
 td_build: 099.2025.33230
 network_path: /specimen_lab
 options:
@@ -17,15 +17,12 @@ type_defaults:
     parameters:
       autoexportroot: =parent()
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   moviefileoutTOP:
     parameters:
       fps: 60
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   textDAT:
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
 type: baseCOMP
 color: [0.3, 0.5, 0.9]
 tags:
@@ -342,7 +339,6 @@ operators:
     framestart: true
   position: [1600, -1200]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   dat_content: "# temporary sandbox driver (not part of the specimen): demands thermite_and_freon every frame\ndef onFrameStart(frame):\n\top('thermite_and_freon/out1').cook()\n\top('thermite_and_freon/glsl_pigment').cook()\n\treturn\n"
   dat_content_format: text
 - name: thermite_and_freon_record

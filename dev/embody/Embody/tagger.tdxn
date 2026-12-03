@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
-build: 35
-generator: Embody/6.2.74
+build: 36
+generator: Embody/6.3.12
 td_build: 099.2025.33230
 network_path: /embody/Embody/tagger
 options:
@@ -25,6 +25,7 @@ type_defaults:
     flags:
     - viewer
     size: [130, 90]
+    color: [0.55, 0.55, 0.55]
   panelexecuteDAT:
     parameters:
       defaultreadencoding: cp1252
@@ -36,6 +37,7 @@ type_defaults:
     flags:
     - viewer
     size: [126, 62]
+    color: [0.55, 0.55, 0.55]
   parameterCHOP:
     parameters:
       autoexportroot: =parent()
@@ -46,6 +48,7 @@ type_defaults:
     flags:
     - viewer
     size: [130, 90]
+    color: [0.55, 0.55, 0.55]
   parameterexecuteDAT:
     parameters:
       defaultreadencoding: cp1252
@@ -55,6 +58,7 @@ type_defaults:
     flags:
     - viewer
     size: [128, 66]
+    color: [0.55, 0.55, 0.55]
   selectDAT:
     parameters:
       colexpr: =re.match('.*',me.inputCell.val) != None
@@ -66,6 +70,7 @@ type_defaults:
     flags:
     - viewer
     size: [130, 90]
+    color: [0.55, 0.55, 0.55]
   textCOMP:
     parameters:
       alignx: left
@@ -74,6 +79,7 @@ type_defaults:
       bgcolorg: =parent.Embody.par.Listrowselectcolorg if parent().panel.rollover else parent.Embody.par.Listrowcolorg
       bgcolorr: =parent.Embody.par.Listrowselectcolorr if parent().panel.rollover else parent.Embody.par.Listrowcolorr
       borderover: false
+      callbacks: ''
       clickthrough: true
       fontcolorb: =parent.Embody.par.Textcolorb
       fontcolorg: =parent.Embody.par.Textcolorg
@@ -89,6 +95,7 @@ type_defaults:
       vmode: fill
     flags:
     - viewer
+    color: [0.55, 0.55, 0.55]
 type: containerCOMP
 parameters:
   w: 180
@@ -116,6 +123,7 @@ operators:
   - viewer
   position: [-400, 0]
   size: [130, 90]
+  color: [0.55, 0.55, 0.55]
   inputs:
   - switch_family
   dat_read_only: true
@@ -150,6 +158,7 @@ operators:
     alignorder: 1
     display: false
     topsmoothness: mipmap
+    enableexternaltox: true
     reloadbuiltin: false
     relpath: inherit
   position: [-225, 175]
@@ -200,6 +209,7 @@ operators:
     colorb: 0.2
     alignorder: 1.1
     topsmoothness: mipmap
+    enableexternaltox: true
     reloadbuiltin: false
     relpath: inherit
   position: [-225, -276]
@@ -250,6 +260,7 @@ operators:
     colorb: 0.2
     alignorder: 3
     topsmoothness: mipmap
+    enableexternaltox: true
     reloadbuiltin: false
     relpath: inherit
   position: [25, -276]
@@ -390,7 +401,7 @@ operators:
 - name: btn_embed
   type: buttonCOMP
   parameters:
-    label: ⊞  Embed DATs in tdxn
+    label: ⊞  Embed DATs in tdxn  ✓
     colorr: 0.2
     colorg: 0.2
     colorb: 0.2
@@ -541,6 +552,7 @@ operators:
   - viewer
   position: [-1000, 0]
   size: [130, 90]
+  color: [0.55, 0.55, 0.55]
   dat_read_only: true
 - name: replicator1
   type: replicatorCOMP
@@ -727,6 +739,7 @@ operators:
   - viewer
   position: [-600, 0]
   size: [130, 90]
+  color: [0.55, 0.55, 0.55]
   inputs:
   - parameter1
   - select_dats
@@ -783,7 +796,7 @@ operators:
 - name: btn_embed_storage
   type: buttonCOMP
   parameters:
-    label: ⊞  Embed storage in tdxn  ✓
+    label: ⊞  Embed storage in tdxn
     colorr: 0.2
     colorg: 0.2
     colorb: 0.2

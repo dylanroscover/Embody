@@ -84,7 +84,7 @@ Reduced reads, never a blind dump: a 4x600 CHOP is 2,400 raw floats; these retur
 | Tool | Parameters | Description |
 |------|-----------|-------------|
 | `get_td_info` | _(none)_ | TD version, build, OS, Envoy version |
-| `get_op_errors` | `op_path`, `recurse?` | Errors and warnings for op and children: cook errors, Python tracebacks (`kind: "script"`, invisible to `op.errors()`), and GLSL compile failures (`shaderErrors`) |
+| `get_op_errors` | `op_path`, `recurse?` | Errors and warnings for op and children: cook errors, Python tracebacks (`kind: "script"`, invisible to `op.errors()`), and GLSL compile failures (`shaderErrors`). An entry with `heldBy` is an error TD filed on another operator while it cooked: `nodePath` is the operator it is about, and it stays until the `heldBy` operator next cooks (`cook_op` with `force`) |
 | `exec_op_method` | `op_path`, `method`, `args?`, `kwargs?` | Call a method on an operator (destroy-class methods on Envoy's host are refused) |
 | `get_td_classes` | _(none)_ | All Python classes in the `td` module |
 | `get_td_class_details` | `class_name` | Methods, properties, docs for a TD class |
@@ -123,7 +123,7 @@ Reduced reads, never a blind dump: a 4x600 CHOP is 2,400 raw floats; these retur
 | `get_job_status` | `job_id?` | Status of background jobs (`run_tests`, `save_project`, `update_embody`, `run_soak_test`); omit the id to list recent jobs |
 | `save_project` | `idempotency_key?` | Save the project as a tracked job. Development only: blocks TD's main thread 15+ s and restarts Envoy; refused in Perform Mode (`perform_mode`) |
 | `update_embody` | `idempotency_key?` | Self-update Embody as a tracked job |
-| `get_td_status` | _(none)_ | Bridge-side: TD running, Envoy reachable, frozen-main-thread flags, instance registry, live sessions; works with TD down |
+| `get_td_status` | _(none)_ | Bridge-side: TD running, Envoy reachable, frozen-main-thread flags, instance registry, live sessions, `bridge_log` (this session's bridge log file); works with TD down |
 | `launch_td` / `restart_td` | `timeout?` | Launch or gracefully relaunch TD with the project's `.toe` |
 | `list_dialogs` / `dismiss_dialog` | `instance?`, `screenshot?` / `instance?`, `dialog?`, `action?` | See and clear the modal dialog that is freezing TD; call `list_dialogs` FIRST when every tool times out |
 | `switch_instance` | `instance?`, `all_sessions?` | List TD instances or re-pin this session; pass `instance=<name>` on any tool for a single call (`/multi-instance`) |

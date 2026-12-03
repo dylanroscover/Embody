@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 2
-generator: Embody/6.2.71
+generator: Embody/6.3.11
 td_build: 099.2025.33230
 network_path: /specimen_lab/waveform_stack
 options:
@@ -10,24 +10,20 @@ options:
 type_defaults:
   compositeTOP:
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   glslTOP:
     parameters:
       format: rgba16float
       outputresolution: custom
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   infoDAT:
     flags:
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   resolutionTOP:
     parameters:
       format: rgba16float
       outputresolution: custom
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   textDAT:
     parameters:
       language: glsl
@@ -208,7 +204,6 @@ operators:
   - display
   position: [4800, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - glsl_finish
 - name: res_fb
@@ -295,7 +290,6 @@ operators:
     opacity: =parent().par.Afterglow.eval()
   position: [1200, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - feedback_glow
 - name: feedback_glow
@@ -305,7 +299,6 @@ operators:
     format: rgba16float
   position: [600, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - res_fb
 - name: glsl_bloomblur

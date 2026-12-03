@@ -264,15 +264,24 @@ class TestPytestKillFence(EmbodyTestCase):
             self.assertEqual(finish(), 0, 'a clean run stays green')
             self.fence.refusals.append('provoked')
             self.assertEqual(finish(), 1, 'a recorded refusal fails the run')
-        beat = os.path.join(self.fence.run_dir,
-                            'envoy-bridge-%d.heartbeat' % os.getpid())
-        with open(beat, 'w', encoding='utf-8') as f:
-            f.write('{}')
+        # a bridge writes in an embody-bridge-* folder of the temp dir,
+        # and wrote in the temp dir itself through 6.3.11
+        own = os.path.join(self.fence.run_dir, 'embody-bridge-tripwire')
+        os.mkdir(own)
         try:
-            with patch.object(self.fence, 'refusals', []):
-                self.assertEqual(finish(), 1, 'a leaked heartbeat fails it')
+            for folder in (own, self.fence.run_dir):
+                beat = os.path.join(
+                    folder, 'envoy-bridge-%d.heartbeat' % os.getpid())
+                with open(beat, 'w', encoding='utf-8') as f:
+                    f.write('{}')
+                try:
+                    with patch.object(self.fence, 'refusals', []):
+                        self.assertEqual(finish(), 1,
+                                         'a leaked heartbeat fails it')
+                finally:
+                    os.remove(beat)
         finally:
-            os.remove(beat)
+            os.rmdir(own)
 
     # -- allowed ----------------------------------------------------------
 

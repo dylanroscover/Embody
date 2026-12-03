@@ -21,6 +21,7 @@ calls between moved functions are module-local.
 from __future__ import annotations
 
 import math
+import re
 from typing import Optional
 
 
@@ -617,6 +618,29 @@ def shader_errors(ext, target, recurse: bool = True) -> list:
     return found
 
 
+# an operator path as TD writes one: names hold letters, digits, underscores
+_OP_PATH = r'/[A-Za-z0-9_]*(?:/[A-Za-z0-9_]+)*'
+_ERROR_TAIL = re.compile(r'^(.*)\((' + _OP_PATH + r')\)$')
+# recursive errors() opens each operator's text "/path:  Error: ...", and
+# every further error of that operator "Error: ..."
+_ERROR_OPENER = re.compile(r'^(' + _OP_PATH + r'):\s+(?:Error|Warning):')
+_ERROR_START = re.compile(r'^(?:' + _OP_PATH + r':\s+)?(?:Error|Warning):')
+
+
+def _split_error_tail(line: str, more: bool = False) -> tuple:
+    """(text, path) for a line TD ended " (/op/path)", else (line, None).
+
+    Only an operator path ends a block: an error's own last line can end
+    "(3 given)" or "(/Users/me/a.mov)" and must not split it. A folder
+    reads like an operator ("(/tmp/clips)"), so with `more` of the same
+    error to come the path has to be an operator that exists.
+    """
+    match = _ERROR_TAIL.match(line)
+    if match is None or (more and op(match.group(2)) is None):
+        return line, None
+    return match.group(1).strip(), match.group(2)
+
+
 def script_errors(ext, target, recurse: bool = True) -> list:
     """Python tracebacks -- callback, DAT-script and expression errors.
 
@@ -656,20 +680,9 @@ def script_errors(ext, target, recurse: bool = True) -> list:
             'kind': 'script',
         })
 
-    for raw in output.split('\n'):
-        line = raw.strip()
-        if not line:
-            continue
-        path = None
-        # A block ENDS on its trailing " (/op/path)" line. The leading slash
-        # is what makes that safe: a traceback's own last line -- e.g.
-        # "TypeError: f() takes 2 positional arguments (3 given)" -- has no
-        # slash there, so it cannot split the block early.
-        if line.endswith(')'):
-            head, sep, tail = line.rpartition('(')
-            if sep and tail[:-1].startswith('/'):
-                path = tail[:-1]
-                line = head.strip()
+    lines = [raw.strip() for raw in output.split('\n') if raw.strip()]
+    for i, line in enumerate(lines):
+        line, path = _split_error_tail(line, more=i + 1 < len(lines))
         if line:
             block.append(line)
         if path is not None:
@@ -678,6 +691,63 @@ def script_errors(ext, target, recurse: bool = True) -> list:
         # No terminator seen: attribute the tail to the op we asked about
         # rather than dropping it (CLAUDE.md "fail loud").
         _flush(target.path)
+    return found
+
+
+def cook_errors(target, method_name: str, recurse: bool = True) -> list:
+    """TD's errors() or warnings() text as entries in errors[] shape.
+
+    Every error ends " (/op/path)", and a bind or expression error spans
+    lines before that, so lines gather until the one that ends so (as in
+    script_errors). nodePath is the operator the error is ABOUT, as TD
+    names it, existing or not: the write-effect differ keys on it. TD also
+    files a bind error on whichever operator was cooking, named by the
+    "/path:" that opens that operator's errors, where it outlives its
+    owner (field 2026-12-02): that operator rides as heldBy when it is
+    another one. Lines nothing closed go to the operator they sit under,
+    else to the one asked about.
+    """
+    method = getattr(target, method_name, None)
+    if not callable(method):
+        return []
+    found = []
+    block = []
+    holder = None  # path that opened the errors being read
+
+    def _flush(path):
+        message = '\n'.join(block).strip()
+        del block[:]
+        if not message:
+            return
+        node = op(path)
+        known = bool(node) and node.valid
+        entry = {
+            'nodePath': node.path if known else path,
+            'nodeName': node.name if known else '',
+            'opType': node.OPType if known else '',
+            'message': message,
+        }
+        held = op(holder) if holder else None
+        if held and held.valid and held.path != entry['nodePath']:
+            entry['heldBy'] = held.path
+        found.append(entry)
+
+    lines = [raw.strip() for raw in (method(recurse=recurse) or '').split('\n')
+             if raw.strip()]
+    for i, line in enumerate(lines):
+        opener = _ERROR_OPENER.match(line)
+        if opener:
+            if block:
+                _flush(holder or target.path)
+            holder = opener.group(1)
+        more = i + 1 < len(lines) and not _ERROR_START.match(lines[i + 1])
+        line, path = _split_error_tail(line, more)
+        if line:
+            block.append(line)
+        if path is not None:
+            _flush(path)
+    if block:
+        _flush(holder or target.path)
     return found
 
 
@@ -700,43 +770,10 @@ def get_op_errors(ext, op_path: str, recurse: bool = True,
         ('error', 'errors', all_errors),
         ('warning', 'warnings', all_warnings),
     ]:
-        if hasattr(target, method_name) and callable(getattr(target, method_name)):
-            try:
-                output = getattr(target, method_name)(recurse=recurse)
-                if output:
-                    for line in output.strip().split('\n'):
-                        line = line.strip()
-                        if not line:
-                            continue
-                        # TD format: "Message text (node_path)"
-                        if '(' in line and line.endswith(')'):
-                            message_part, path_part = line.rsplit('(', 1)
-                            node_path = path_part.rstrip(')')
-                            message = message_part.strip()
-                            node = op(node_path)
-                            if node and node.valid:
-                                output_list.append({
-                                    'nodePath': node.path,
-                                    'nodeName': node.name,
-                                    'opType': node.OPType,
-                                    'message': message,
-                                })
-                            else:
-                                output_list.append({
-                                    'nodePath': node_path,
-                                    'nodeName': '',
-                                    'opType': '',
-                                    'message': message,
-                                })
-                        else:
-                            output_list.append({
-                                'nodePath': target.path,
-                                'nodeName': target.name,
-                                'opType': target.OPType,
-                                'message': line,
-                            })
-            except Exception as e:
-                ext._log(f'Error getting {severity}s from {op_path}: {e}', 'WARNING')
+        try:
+            output_list.extend(cook_errors(target, method_name, recurse))
+        except Exception as e:
+            ext._log(f'Error getting {severity}s from {op_path}: {e}', 'WARNING')
 
     # Python tracebacks come from TD's own error API and cost one cheap
     # call, so they COUNT: errorCount/hasErrors must mean "what the network
@@ -2288,9 +2325,11 @@ def resolve_diff_target(ext, target):
     path, repo-relative path, or bare filename like "tooltip.tdn"), which is
     reverse-resolved through the externalizations table. Returns
     (comp_path, None) on success or (None, error_message)."""
-    # A live COMP path wins outright.
-    if op(target) is not None:
-        return target, None
+    # A live COMP path wins outright, as TD spells it: resolve_op takes
+    # doubled and trailing slashes, and no table row is keyed that way.
+    live = resolve_op(ext, target)
+    if live is not None:
+        return live.path, None
     # Otherwise treat it as a .tdn file reference.
     try:
         table = op.Embody.ext.Embody.Externalizations

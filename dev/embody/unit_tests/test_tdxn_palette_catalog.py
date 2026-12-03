@@ -350,9 +350,20 @@ class TestTDXNPaletteCatalog(EmbodyTestCase):
 		extra = clone.create(textDAT, 'diverged_b')
 		extra.text = 'local divergence'
 
-		exported = self.tdn.ExportNetwork(
-			root_path=self.sandbox.path, include_dat_content=True)
+		logged = []
+		self.tdn._log = lambda msg, level='INFO', **kw: logged.append(
+			(level, msg))
+		try:
+			exported = self.tdn.ExportNetwork(
+				root_path=self.sandbox.path, include_dat_content=True)
+		finally:
+			del self.tdn._log
 		self.assertTrue(exported.get('success'))
+		warned = [m for level, m in logged
+			if level == 'WARNING' and 'diverged_b' in m]
+		self.assertEqual(len(warned), 1,
+			'what a rebuild cannot restore is said once, not silently kept')
+		self.assertIn(clone.path, warned[0])
 		entry = next(o for o in exported['tdn']['operators']
 			if o.get('name') == 'd10_clone')
 		child_names = [c.get('name') for c in entry.get('children', [])]
@@ -410,6 +421,36 @@ class TestTDXNPaletteCatalog(EmbodyTestCase):
 			sorted(o.get('name') for o in entry.get('children', [])),
 			['authored', 'null_out'])
 		self.assertIn(comp.path + '/authored', paths)
+
+	def test_D13_name_match_without_clone_source_is_ordinary_content(self):
+		"""The same COMP is ordinary content to Embody's walks too: what is
+		inside it is in the export's scope, so its DATs and storage are
+		the user's to lose. They classified it by name alone."""
+		self.tdn._palette_catalog = {
+			'feedback': {'type': 'baseCOMP', 'min_children': 2},
+		}
+		comp = self.sandbox.create(baseCOMP, 'feedback')
+		dat = comp.create(textDAT, 'authored')
+		comp.create(nullTOP, 'null_out')
+		self.assertTrue(self.tdn._isPaletteClone(comp),
+			'precondition: the name alone classifies it')
+		self.assertFalse(self.tdn._isRestorablePaletteClone(comp))
+		self.assertTrue(self.embody.ext.Embody._isInTDXNExportScope(
+			dat, self.sandbox, set()))
+		self.assertIsNone(self.tdn._lockedSwitchRefusal(comp),
+			'Switch to TOX takes it like any COMP')
+		embed = self.embody.par.Embedstorageintdxns.eval()
+		self.embody.par.Embedstorageintdxns = False
+		comp.store('my_user_key', 1)
+		try:
+			at_risk = {
+				op_path: keys
+				for _comp, entries in self.embody.ext.Embody._findAtRiskStorage()
+				for op_path, keys in entries}
+		finally:
+			self.embody.par.Embedstorageintdxns = embed
+		self.assertIn('my_user_key', at_risk.get(comp.path, ()),
+			'its storage is the user\'s to lose')
 
 	def test_D12_clone_source_diff_never_writes_a_pulse_constant(self):
 		"""A blackboxed clone is diffed against its master, and a Pulse par

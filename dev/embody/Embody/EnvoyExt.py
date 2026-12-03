@@ -46,6 +46,37 @@ ENVOY_VERSION = "1.4.0"
 # for clients that connect without a bridge (direct HTTP).
 _SESSION_CTX = contextvars.ContextVar('envoy_session', default=(None, None))
 
+# Two synchronous run_tests callers checking for a waiting one at once.
+# on sys: a reinit runs this module again, and both copies share the slot
+_SYNC_TEST_LOCK = sys.__dict__.setdefault('_envoy_sync_test_lock', Lock())
+
+
+def _claim_sync_test(pending: dict) -> bool:
+    """Make `pending` the one waiting synchronous run_tests caller; False
+    while another still waits. The handle is one slot: a second caller
+    took it and the first waited out its deadline with its run long done."""
+    with _SYNC_TEST_LOCK:
+        if _sync_test_waiting():
+            return False
+        sys._envoy_pending_test = pending
+        return True
+
+
+def _release_sync_test(pending: dict) -> None:
+    """Empty the slot, only while it still holds this caller's handle: an
+    answered caller's exit must not wipe the next one's."""
+    with _SYNC_TEST_LOCK:
+        if sys.__dict__.get('_envoy_pending_test') is pending:
+            sys._envoy_pending_test = None
+
+
+def _sync_test_waiting() -> bool:
+    """A synchronous run_tests caller still waits for its run. Told by
+    its deadline: a caller that died leaves its handle behind."""
+    pending = sys.__dict__.get('_envoy_pending_test')
+    return bool(pending and not pending['event'].is_set()
+                and time.time() < pending.get('deadline', 0))
+
 # --- Multi-session Phase 2: touch map + peer advisories ---
 
 # Operations that MUTATE authored state. Only these record touches in the
@@ -78,6 +109,45 @@ _TOUCH_SCOPE_CAP = 200    # scopes kept (evict oldest-touched beyond this)
 
 _PATH_PARAM_KEYS = ('op_path', 'parent_path', 'source_path', 'dest_path',
                     'dest_parent', 'target_path', 'comp_path', 'root_path')
+
+
+def _clean_op_path(path: str) -> str:
+    """An operator path without doubled or trailing slashes."""
+    return re.sub(r'/{2,}', '/', path).rstrip('/') or '/'
+
+
+def _normalize_op_paths(params):
+    """params with doubled and trailing slashes removed from every operator
+    path, batch sub-operations included. Returns a copy when it changes one.
+
+    TD resolves '//name' (what `parent + '/' + name` gives under '/'), so a
+    tool tracked the operator under a path no lookup matches: its status
+    read untracked and a nested TDXN child lost its file on rebuild.
+    Pure: called on the worker before a request is queued.
+    """
+    if not isinstance(params, dict):
+        return params
+    out = dict(params)
+    for key in _PATH_PARAM_KEYS:
+        value = out.get(key)
+        if isinstance(value, str) and ('//' in value or value.endswith('/')):
+            out[key] = _clean_op_path(value)
+    subs = out.get('operations')
+    if isinstance(subs, list):
+        out['operations'] = [
+            dict(sub, params=_normalize_op_paths(sub.get('params')))
+            if isinstance(sub, dict) and 'params' in sub else sub
+            for sub in subs]
+    return out
+
+
+def _queue_request(request_queue: Queue, data) -> None:
+    """Queue a tool request for the main thread (RefreshHook polls it), its
+    operator paths cleaned. Worker-safe: no TD."""
+    if isinstance(data, dict) and 'params' in data:
+        data['params'] = _normalize_op_paths(data['params'])
+    request_queue.put(data)
+
 
 # Result keys that name an operator this call CREATED. Recording only 'path'
 # left copy_op, rename_op and create_extension registering their container
@@ -417,8 +487,12 @@ def _new_error_entries(previous_paths, current_entries, cap):
             continue  # TD-internal noise, not this write's doing
         current_paths.add(path)
         if previous_paths is not None and path not in previous_paths:
-            fresh.append({'path': path,
-                          'message': str(entry.get('message') or '')[:200]})
+            item = {'path': path,
+                    'message': str(entry.get('message') or '')[:200]}
+            if entry.get('heldBy'):
+                # filed on another operator: recooking that one clears it
+                item['held_by'] = entry['heldBy']
+            fresh.append(item)
     # One line per op: repeated messages on the same node are noise.
     listed, seen = [], set()
     for item in fresh:
@@ -1772,8 +1846,8 @@ class EnvoyMCPServer:
                 or scope.startswith('project:')):
             return {'error': "scope must be an op path ('/comp/op'), "
                              "'file:<repo-relative-path>', or 'project:<name>'"}
-        if scope.startswith('/') and len(scope) > 1:
-            scope = scope.rstrip('/')
+        if scope.startswith('/'):
+            scope = _clean_op_path(scope)
         try:
             ttl = max(30, min(3600, int(ttl)))
         except Exception:
@@ -1976,6 +2050,8 @@ class EnvoyMCPServer:
                                  "'project:<name>'" % scope}
             if scope.startswith('file:'):
                 scope = 'file:' + scope[5:].replace('\\', '/')
+            elif scope.startswith('/'):
+                scope = _clean_op_path(scope)
             clean_scopes.append(scope)
         import uuid
         now = time.time()
@@ -2087,8 +2163,8 @@ class EnvoyMCPServer:
         """Release a lease held by this session. Worker-side pure Python."""
         me = sid or '_anon'
         scope = (scope or '').strip()
-        if scope.startswith('/') and len(scope) > 1:
-            scope = scope.rstrip('/')
+        if scope.startswith('/'):
+            scope = _clean_op_path(scope)
         with self._sessions_lock:
             claim = self._claims.get(scope)
             if claim is None:
@@ -2892,7 +2968,11 @@ class EnvoyMCPServer:
                 recurse: If True, also check children (default True)
 
             Returns:
-                Dict with structured error and warning lists
+                Dict with structured error and warning lists. An entry with
+                heldBy is an error TD filed on another operator while it
+                cooked: nodePath is the operator it is about (it may be
+                gone), and it stays until the heldBy operator next cooks
+                (cook_op with force).
             """
             return self._execute_in_td('get_op_errors', {
                 'op_path': op_path,
@@ -4328,7 +4408,7 @@ class EnvoyMCPServer:
 
             A FULL run (no suite_name) is REFUSED when the saved .toe is
             missing or over an hour old -- it mutates the live network for
-            ~25 minutes and that file is the only recovery point. Call
+            over an hour and that file is the only recovery point. Call
             save_project first, or pass confirm_saved=True to accept losing
             anything since the last save. Every response reports the
             recovery point's age; a single-suite run is never refused.
@@ -4385,10 +4465,11 @@ class EnvoyMCPServer:
             # fragile against server restarts / extension reinit.
             test_event = Event()
             test_holder: dict = {}
-            sys._envoy_pending_test = {
-                'event': test_event,
-                'holder': test_holder,
-            }
+            deadline = time.time() + 300.0
+            pending = {'event': test_event, 'holder': test_holder,
+                       'deadline': deadline}
+            if not _claim_sync_test(pending):
+                return {'error': 'A test run is already in progress'}
 
             # Queue the start request (main thread will run deferred tests)
             self.add_to_refresh_queue({
@@ -4402,21 +4483,20 @@ class EnvoyMCPServer:
 
             # Block worker thread until tests finish, timeout, or shutdown.
             # Poll every 1s so shutdown_event can interrupt promptly.
-            deadline = time.time() + 300.0
             while not self.shutdown_event.is_set():
                 remaining = deadline - time.time()
                 if remaining <= 0:
-                    sys._envoy_pending_test = None
+                    _release_sync_test(pending)
                     return {'error': 'Tests timed out after 300 seconds'}
                 if test_event.wait(timeout=min(remaining, 1.0)):
                     break  # Tests finished
             else:
                 # Server shutting down -- unblock cleanly
-                sys._envoy_pending_test = None
+                _release_sync_test(pending)
                 return {'error': 'Server shutting down during test run'}
 
             result = test_holder.get('result', {'error': 'No result'})
-            sys._envoy_pending_test = None
+            _release_sync_test(pending)
             return result
 
         @self.mcp.tool()
@@ -4449,10 +4529,10 @@ class EnvoyMCPServer:
                 done, stale=true when a running record stopped updating),
                 or {'jobs': [...], 'count'} without job_id. The listing is
                 capped at the 16 newest records (older ones remain
-                fetchable by id until the 24h retention). Caveat: a run
-                interrupted hard enough to kill its own tick chain can
-                close as 'done' summarizing only the tests that ran --
-                cross-check dev/logs when a summary looks short.
+                fetchable by id until the 24h retention). A run_tests job
+                whose run stopped before every test ran closes as 'error':
+                result.unfinished counts the tests not run and the other
+                counts cover only what ran.
             """
             # Worker-side pure filesystem -- no TD access (mcp-safety).
             now = time.time()
@@ -5481,7 +5561,7 @@ class EnvoyExt:
             pending_test['holder']['result'] = {
                 'error': 'Extension reinitialized during test run'}
             pending_test['event'].set()
-            sys._envoy_pending_test = None
+            _release_sync_test(pending_test)
 
     # === Server Lifecycle ===
 
@@ -5610,7 +5690,7 @@ class EnvoyExt:
             pending_test['holder']['result'] = {
                 'error': 'Server force-restarted during test run'}
             pending_test['event'].set()
-            sys._envoy_pending_test = None
+            _release_sync_test(pending_test)
 
         if old_server is not None:
             self._log('Force-closing old uvicorn server sockets', 'DEBUG')
@@ -6926,10 +7006,6 @@ class EnvoyExt:
         this worker's shutdown event BEFORE it even started serving -- the
         dead-on-arrival signature of the 2026-07-15 loop.
         """
-        def add_to_refresh(data):
-            """Add data to the request queue (polled by RefreshHook on main thread)"""
-            request_queue.put(data)
-
         preset = shutdown_event.is_set()
         t0 = time.monotonic()
         _markStartupPhase(gen, _PHASE_INIT, startup_event)
@@ -6937,7 +7013,8 @@ class EnvoyExt:
             server = EnvoyMCPServer(
                 request_queue=None,  # Not used, we use InfoQueue
                 response_queue=response_queue,
-                add_to_refresh_queue=add_to_refresh,
+                add_to_refresh_queue=lambda data: _queue_request(
+                    request_queue, data),
                 port=port,
                 shutdown_event=shutdown_event,
                 startup_event=startup_event,
@@ -8338,7 +8415,7 @@ class EnvoyExt:
 
     # --- Testing ---
 
-    # A full run takes ~25 minutes and mutates the live network (sandbox
+    # A full run takes over an hour and mutates the live network (sandbox
     # COMPs, tagging, TDXN exports). Anything unsaved when it starts is at
     # risk, and the saved .toe is the only recovery point.
     _RUN_TESTS_SAVE_MAX_AGE_S = 3600.0
@@ -8348,7 +8425,7 @@ class EnvoyExt:
         """Refusal message for an ungated full run, or None to proceed.
 
         Pure decision, separated from _run_tests so it can be tested without
-        starting a 25-minute run. Only a FULL run is gated: a single suite is
+        starting a run. Only a FULL run is gated: a single suite is
         cheap and frequent, and gating it would train callers to pass
         confirm_saved reflexively, which is how a gate dies.
         """
@@ -8359,7 +8436,7 @@ class EnvoyExt:
         where = (f'"{rp_name}" saved {rp_age / 60.0:.0f} min ago'
                  if rp_name else 'NO saved .toe on disk')
         return (f'Full test run refused: {where}. A full run mutates the live '
-                f'network for ~25 minutes and the saved .toe is the only '
+                f'network for over an hour and the saved .toe is the only '
                 f'recovery point. Save first (save_project), then re-run -- '
                 f'or pass confirm_saved=True to accept losing anything since '
                 f'that save. A single suite (suite_name=...) is not gated.')
@@ -8403,12 +8480,13 @@ class EnvoyExt:
         This bypasses the response_queue entirely, surviving server restarts
         and extension reinit.
 
-        Returns None on success (deferred). On error, signals the worker
-        thread directly via the Event and returns None -- never returns a
-        dict, because the sentinel request_id=-1 would be silently dropped
-        by check_responses, leaving the worker thread blocked.
+        Returns None on success (deferred). An error with a caller
+        waiting is signalled to its worker thread through the Event and
+        returns None: a dict on the sentinel request_id=-1 is silently
+        dropped by check_responses, leaving the worker blocked. Background
+        mode, and a call with no caller waiting, return the error dict.
         """
-        # Recovery-point gate. A FULL run is the risky one: ~25 minutes of
+        # Recovery-point gate. A FULL run is the risky one: over an hour of
         # live-network mutation with no recovery point if the .toe is stale.
         # The age is reported on EVERY run (targeted ones too) because the
         # prose version of this rule -- "save the project before a full run"
@@ -8452,7 +8530,7 @@ class EnvoyExt:
         if not test_comp.extensionsReady:
             self._signalTestError(pending, 'Test framework extension not ready')
             return None
-        runner = getattr(test_comp.ext, 'TestRunnerExt', None)
+        runner = self._testRunner()
         if runner is not None and getattr(runner, '_running', False):
             # Overlapping run_tests calls clobbered the saved Status
             # ('Testing' captured as the "prior" value and restored after the
@@ -8475,8 +8553,9 @@ class EnvoyExt:
             if prior != 'Testing':
                 embody.store('_test_saved_status', prior)
             embody.par.Status = 'Testing'
-            test_comp.RunTestsDeferredPerTest(
-                suite_name=suite_name, test_name=test_name)
+            # a background job still being polled stands down: see the
+            # ownership stamp in _startTestsJob
+            self._startTestRun('sync', suite_name, test_name)
             self._schedulePollTestCompletion()
             return None  # Deferred -- worker thread waits on sys._envoy_pending_test['event']
         except Exception as e:
@@ -8484,43 +8563,81 @@ class EnvoyExt:
             self._signalTestError(pending, f'Test run failed: {e}')
             return None
 
-    def _testRunnerLive(self) -> bool:
-        """Whether an in-TD test run is executing right now.
-
-        Unknown reads as LIVE: the caller (the stranded-status heal)
-        must never yank Status out from under a run it merely failed to
-        see.
-        """
+    @staticmethod
+    def _startTestRun(owner, suite_name, test_name) -> None:
+        """Start a per-test run stamped as `owner`'s. A start that
+        raises gives the stamp back: a run that never began took nothing,
+        and the poll of a job that had just ended must not read itself
+        superseded."""
+        embody = op.Embody
+        before = embody.fetch('_test_run_owner', None, search=False)
+        record = sys.__dict__.get('_embody_test_run')
+        embody.store('_test_run_owner', owner)
         try:
-            test_comp = op.unit_tests
-            runner = (getattr(test_comp.ext, 'TestRunnerExt', None)
-                      if test_comp and test_comp.extensionsReady
-                      else None)
-            return bool(getattr(runner, '_running', False))
+            op.unit_tests.RunTestsDeferredPerTest(
+                suite_name=suite_name, test_name=test_name)
         except Exception:
-            return True
+            # only while the last run's record still stands: with it
+            # replaced, that run's poll would file an empty summary
+            if record is sys.__dict__.get('_embody_test_run'):
+                if before is None:
+                    embody.unstore('_test_run_owner')
+                else:
+                    embody.store('_test_run_owner', before)
+            raise
+
+    _syncTestWaiting = staticmethod(_sync_test_waiting)
+
+    def _testRunnerLive(self) -> Optional[bool]:
+        """Whether an in-TD test run is executing right now; None when
+        the runner cannot be read (its extension not ready: a save
+        rebuilding the test COMP mid-run)."""
+        try:
+            runner = self._testRunner()
+            return None if runner is None else bool(runner._running)
+        except Exception:
+            return None
+
+    def _testRunner(self):
+        """The in-TD test runner extension, None while it is not ready."""
+        test_comp = op.unit_tests
+        return (getattr(test_comp.ext, 'TestRunnerExt', None)
+                if test_comp and test_comp.extensionsReady else None)
+
+    _STRANDED_UNKNOWN_TICKS = 150   # ~10 min of ~4 s watchdog ticks
 
     def _healStrandedTestStatus(self) -> None:
         """Watchdog-tick check: restore a stranded 'Testing' Status.
 
         A run_tests whose completion poll died (extension reinit
-        mid-run) or whose run OUTLIVED the ~10 min poll window leaves
-        Embody Status at 'Testing' forever -- the only thing that
-        restored it was the now-dead poll chain, and the give-up arm
-        correctly refuses to restore while the run is still live
+        mid-run) leaves Embody Status at 'Testing' forever -- the only thing that
+        restored it was the now-dead poll chain
         (field, 2026-08-12: two full runs stranded it in one day). The
         stranded signature is precise: the saved-status storage exists
         while NO run is live -- a starting run sets storage and
         _running in the same call, so a tick cannot race it. Two
-        consecutive ticks (~8s) of dwell as a belt anyway.
+        consecutive ticks (~8s) of dwell on the SAME run as a belt: a
+        tick lands in the gap before a run's own poll restores, and
+        back-to-back runs gave two such ticks (field 2026-12-03). A
+        runner that cannot be read is not taken for idle: it gets the
+        ten minutes the job poll gives it.
         """
         embody = op.Embody
         saved = embody.fetch('_test_saved_status', None, search=False)
-        if (saved is not None and not self._testRunnerLive()
+        live = self._testRunnerLive()
+        if (saved is not None and live is not True
                 and str(embody.par.Status.eval()) == 'Testing'):
+            seen = sys.__dict__.get('_embody_test_run')
+            # a dwell is ticks of one kind on one run: an unreadable
+            # tick is not half of the two idle ones
+            if (getattr(self, '_strandedRun', None) is not seen
+                    or getattr(self, '_strandedLive', live) is not live):
+                self._strandedTestTicks = 0
+            self._strandedRun, self._strandedLive = seen, live
             self._strandedTestTicks = getattr(
                 self, '_strandedTestTicks', 0) + 1
-            if self._strandedTestTicks >= 2:
+            if self._strandedTestTicks >= (
+                    2 if live is False else self._STRANDED_UNKNOWN_TICKS):
                 self._strandedTestTicks = 0
                 self._log(
                     "Watchdog: Embody Status stranded at 'Testing' "
@@ -8550,7 +8667,7 @@ class EnvoyExt:
         """Signal an error to the waiting worker thread via the test Event."""
         pending['holder']['result'] = {'error': message}
         pending['event'].set()
-        sys._envoy_pending_test = None
+        _release_sync_test(pending)
 
     # --- Background jobs (main-thread side) -------------------------------
 
@@ -8584,8 +8701,11 @@ class EnvoyExt:
             return {'error': 'Test framework not found (op.unit_tests)'}
         if not test_comp.extensionsReady:
             return {'error': 'Test framework extension not ready'}
-        runner = getattr(test_comp.ext, 'TestRunnerExt', None)
-        if runner is not None and getattr(runner, '_running', False):
+        runner = self._testRunner()
+        # a sync caller between its run's end and its poll: starting here
+        # clears the summary it has yet to collect
+        if ((runner is not None and getattr(runner, '_running', False))
+                or self._syncTestWaiting()):
             return {'error': 'A test run is already in progress'}
         if self._activeSaveJob() is not None:
             return {'error': 'A save_project job is in flight -- a test run '
@@ -8619,9 +8739,7 @@ class EnvoyExt:
             # filing the WRONG run's summary. Storage-backed so it survives
             # reinit; listed in SKIP_STORAGE_KEYS so it never reaches disk
             # exports.
-            embody.store('_test_run_owner', job['id'])
-            test_comp.RunTestsDeferredPerTest(
-                suite_name=suite_name, test_name=test_name)
+            self._startTestRun(job['id'], suite_name, test_name)
         except Exception as e:
             job['status'] = 'error'
             job['error'] = 'Test run failed to start: %s' % e
@@ -8655,11 +8773,23 @@ class EnvoyExt:
             % (self.ownerComp.path, job_id, attempt),
             fromOP=self.ownerComp, delayFrames=30)
 
+    def _beatTestJob(self, job_id) -> None:
+        """Stamp a live run's record about once a minute, so get_job_status
+        does not flag it stale (_job_public reads `updated`)."""
+        now = time.time()
+        if now - getattr(self, '_test_job_beat', 0.0) < 60.0:
+            return
+        self._test_job_beat = now
+        job = _read_job(job_id)
+        if job is not None and job.get('status') == 'running':
+            job['updated'] = now
+            _write_job(job)
+
     def _pollTestCompletionJob(self, job_id, attempt=0):
         """Finish a BACKGROUND test run into its job record -- the
-        transport-free twin of _pollTestCompletion. Bounded; a poll chain
-        that dies anyway leaves a 'running' record that get_job_status
-        flags stale."""
+        transport-free twin of _pollTestCompletion. Polls for as long as
+        the run is live; a poll chain that dies anyway leaves a 'running'
+        record that get_job_status flags stale."""
         # Ownership check FIRST: if a newer run (sync or background) took
         # the stamp, this poll must not file that run's summary under its
         # own job -- close as superseded and stand down.
@@ -8677,23 +8807,26 @@ class EnvoyExt:
             job['finished'] = time.time()
             _write_job(job)
             return
-        test_comp = op.unit_tests
-        runner = (getattr(test_comp.ext, 'TestRunnerExt', None)
-                  if test_comp and test_comp.extensionsReady else None)
-        if runner is None or getattr(runner, '_running', False):
-            if attempt < 1200:   # ~10 min of 30-frame polls at 60fps
+        runner = self._testRunner()
+        if runner is not None and getattr(runner, '_running', False):
+            # a live run is polled until it ends: a full run takes over an
+            # hour, and giving up after 10 min closed its record as an
+            # error and stranded Status at 'Testing' (field 2026-12-02)
+            self._beatTestJob(job_id)
+            self._schedulePollTestJob(job_id, 0)
+            return
+        if runner is None:
+            if attempt < 1200:   # ~10 min for the runner to come back
                 self._schedulePollTestJob(job_id, attempt + 1)
                 return
             job = _read_job(job_id) or {'id': job_id, 'kind': 'run_tests'}
             job['status'] = 'error'
-            job['error'] = 'Test run did not finish within the poll window'
+            job['error'] = ('The test runner never came back (10 minutes '
+                            'without its extension); see the test log under '
+                            'dev/logs for what ran')
             job['finished'] = time.time()
             _write_job(job)
-            if runner is None or not getattr(runner, '_running', False):
-                # Only restore when nothing is actually running -- yanking
-                # Status mid-run re-enables the Update cycle the
-                # suppression exists to hold off.
-                self._restoreStatusAfterTests()
+            self._restoreStatusAfterTests()
             return
         self._restoreStatusAfterTests()
         summary = runner._getSummary()
@@ -8708,6 +8841,10 @@ class EnvoyExt:
             summary['results'] = non_pass[:20]
         job = _read_job(job_id) or {'id': job_id, 'kind': 'run_tests'}
         job['status'] = 'done'
+        stopped = self._stoppedShort(runner, summary)
+        if stopped:
+            job['status'] = 'error'
+            job['error'] = stopped
         job['finished'] = time.time()
         job['result'] = summary
         _write_job(job)
@@ -8715,6 +8852,18 @@ class EnvoyExt:
             op.Embody.unstore('_test_run_owner')
         except Exception:
             pass
+
+    @staticmethod
+    def _stoppedShort(runner, summary):
+        """The error for a finished-looking run with tests not run (its
+        tick chain died and the stamp expired), else None. Ends that run:
+        a chain that wakes later must not run on under a closed record."""
+        left = summary.get('unfinished')
+        if not left:
+            return None
+        runner.abandonRun()
+        return ('Test run stopped with %d test(s) not run; the counts '
+                'cover only what ran' % left)
 
     def _performModeRefusal(self, action):
         """The refusal for a job that must never start mid-show, or None.
@@ -9181,21 +9330,29 @@ class EnvoyExt:
 
     def _pollTestCompletion(self):
         """Check if deferred test run has finished; signal worker thread if so."""
-        test_comp = op.unit_tests
-        if not test_comp or not test_comp.extensionsReady:
-            self._schedulePollTestCompletion()
+        # as the job poll: a run that took the stamp owns the summary, the
+        # Status and the runner now
+        owner = op.Embody.fetch('_test_run_owner', None, search=False)
+        # (no caller of this poll's can still wait: a job does not start
+        # over one, so a handle in the slot is a newer caller's)
+        if owner is not None and owner != 'sync':
             return
-        runner = getattr(test_comp.ext, 'TestRunnerExt', None)
-        if runner and not runner._running:
+        runner = self._testRunner()
+        if runner is not None and not runner._running:
             # Restore Status BEFORE the pending check: a lost or cancelled
             # sys._envoy_pending_test (e.g. a refused overlapping run cleared
             # it) must not leave Status stuck at 'Testing'. The restore is
             # storage-backed and idempotent, so a duplicate chain is safe.
             self._restoreStatusAfterTests()
+            result = runner._getSummary()
+            # before the pending check too: a caller that gave up must not
+            # leave a dead run's Filecleanup at 'delete'
+            stopped = self._stoppedShort(runner, result)
             pending = getattr(sys, '_envoy_pending_test', None)
             if pending is None:
                 return  # Caller already handled/cancelled; Status restored.
-            result = runner._getSummary()
+            if stopped:
+                result['error'] = stopped
             # Token-lean: drop the per-test PASS objects (the full suite is
             # ~1400 of them) -- keep the counts and only the failures/errors.
             # Full per-test detail is in the test log file under dev/logs/.

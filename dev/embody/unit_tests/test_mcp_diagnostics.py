@@ -135,6 +135,211 @@ class TestMCPDiagnostics(EmbodyTestCase):
         self.assertEqual(entries[0]['nodePath'], '/x/cb')
         self.assertIn('3 given', entries[0]['message'])
 
+    # --- cook errors that span lines (a broken bind) ---
+
+    _BIND = ("Error: Error occurred while evaluating bind parameter t: "
+             "AttributeError: 'NoneType' object has no attribute 'par' \n"
+             ", line 1, in <module>")
+
+    def test_a_cook_error_that_spans_lines_is_one_entry(self):
+        """TD ends every error with " (/op/path)" and a bind or expression
+        error spans lines before it. Read line by line, its head landed on
+        the operator asked about and its tail, ", line 1, in <module>", on
+        the owner (field 2026-12-02). Text as TD 2025.33230 returns it."""
+        read = self.embody.op('envoy_read').module
+        tex = self.sandbox.create(textDAT, 'tex1')
+        geo = self.sandbox.create(textDAT, 'bindy')
+        raw = (f"{tex.path}:  Error: Not enough sources specified "
+               f"({tex.path})\n"
+               f"{geo.path}:  Error: AttributeError: 'NoneType' object has "
+               f"no attribute 'par' \n, line 1, in <module>\n"
+               f"Context:(Parameter: Translate) ({geo.path})\n"
+               f"  {self._BIND} ({geo.path})")
+
+        class _Stub:
+            path = '/'
+
+            def errors(self, recurse=True):
+                return raw
+
+        entries = read.cook_errors(_Stub(), 'errors', True)
+        self.assertEqual([e['nodePath'] for e in entries],
+                         [tex.path, geo.path, geo.path])
+        self.assertIn('Context:(Parameter: Translate)', entries[1]['message'])
+        self.assertIn('line 1, in <module>', entries[2]['message'])
+        self.assertEqual(entries[0]['nodeName'], 'tex1')
+
+    def test_an_error_held_by_another_operator_says_which(self):
+        """TD stores a bind error on whichever operator was cooking, and it
+        outlives the bind's owner. nodePath stays the operator the error
+        is about (the write-effect differ keys on it); heldBy names the
+        operator to recook."""
+        read = self.embody.op('envoy_read').module
+        holder = self.sandbox.create(textDAT, 'holder')
+        # a new operator under the dead one's name: still held, not its own
+        reused = self.sandbox.create(textDAT, 'reused')
+        raw = '\n'.join((
+            f"{holder.path}:  {self._BIND} (/gone/bind_broken)",
+            f"{holder.path}:  {self._BIND} ({reused.path})"))
+
+        class _Stub:
+            path = '/'
+
+            def errors(self, recurse=True):
+                return raw
+
+        entries = read.cook_errors(_Stub(), 'errors', True)
+        self.assertEqual([e['nodePath'] for e in entries],
+                         ['/gone/bind_broken', reused.path])
+        self.assertEqual([e['heldBy'] for e in entries], [holder.path] * 2)
+        self.assertTrue(entries[0]['message'].startswith(holder.path))
+
+    def test_a_second_error_under_one_holder_is_its_own_entry(self):
+        """Only an operator's first error opens with its path. Two it holds
+        for operators since deleted are two entries, each with heldBy."""
+        read = self.embody.op('envoy_read').module
+        holder = self.sandbox.create(textDAT, 'holder')
+        raw = '\n'.join((
+            f"{holder.path}:  {self._BIND} (/gone/first)",
+            f"  {self._BIND} (/gone/second)"))
+
+        class _Stub:
+            path = '/'
+
+            def errors(self, recurse=True):
+                return raw
+
+        entries = read.cook_errors(_Stub(), 'errors', True)
+        self.assertEqual([e['nodePath'] for e in entries],
+                         ['/gone/first', '/gone/second'])
+        self.assertEqual([e.get('heldBy') for e in entries],
+                         [holder.path] * 2)
+
+    def test_an_error_on_its_own_operator_has_no_holder(self):
+        read = self.embody.op('envoy_read').module
+        tex = self.sandbox.create(textDAT, 'tex1')
+        raw = f"{tex.path}:  Error: Not enough sources specified ({tex.path})"
+
+        class _Stub:
+            path = '/'
+
+            def errors(self, recurse=True):
+                return raw
+
+        entries = read.cook_errors(_Stub(), 'errors', True)
+        self.assertNotIn('heldBy', entries[0])
+
+    def test_only_an_operator_path_ends_an_error(self):
+        """An error's own text can end in a parenthesised file path or
+        "(/ 0)": neither is the operator, and neither may split the error
+        or be reported as one."""
+        read = self.embody.op('envoy_read').module
+        movie = self.sandbox.create(textDAT, 'movie1')
+        raw = '\n'.join((
+            f"{movie.path}:  Error: Failed to open file",
+            "Could not open (/Users/me/clips/a.mov)",
+            "me.digits (/ 0)",
+            f"Codec not supported ({movie.path})"))
+
+        class _Stub:
+            path = '/'
+
+            def errors(self, recurse=True):
+                return raw
+
+        entries = read.cook_errors(_Stub(), 'errors', True)
+        self.assertEqual([e['nodePath'] for e in entries], [movie.path])
+        self.assertIn('a.mov', entries[0]['message'])
+        self.assertIn('Codec not supported', entries[0]['message'])
+
+    def test_a_folder_path_inside_an_error_does_not_end_it(self):
+        """"(/tmp/clips)" reads like an operator path. With more of the
+        error to come, only an operator that exists ends it."""
+        read = self.embody.op('envoy_read').module
+        movie = self.sandbox.create(textDAT, 'movie1')
+        raw = '\n'.join((
+            f"{movie.path}:  Error: Failed to open folder",
+            "Could not read (/tmp/clips)",
+            f"Check the path ({movie.path})"))
+
+        class _Stub:
+            path = '/'
+
+            def errors(self, recurse=True):
+                return raw
+
+        entries = read.cook_errors(_Stub(), 'errors', True)
+        self.assertEqual([e['nodePath'] for e in entries], [movie.path])
+        self.assertIn('(/tmp/clips)', entries[0]['message'])
+
+    def test_an_error_cut_short_goes_to_the_operator_that_opens_it(self):
+        """Lines no " (/op/path)" closed went to the operator asked about
+        even when they opened with another one's path."""
+        read = self.embody.op('envoy_read').module
+        a = self.sandbox.create(textDAT, 'a1')
+        b = self.sandbox.create(textDAT, 'b1')
+        raw = '\n'.join((
+            f"{a.path}:  Error: half a message",
+            f"{b.path}:  Error: cut short too"))
+
+        class _Stub:
+            path = self.sandbox.path
+
+            def errors(self, recurse=True):
+                return raw
+
+        entries = read.cook_errors(_Stub(), 'errors', True)
+        self.assertEqual([e['nodePath'] for e in entries], [a.path, b.path])
+        self.assertNotIn('heldBy', entries[0])
+
+    def test_text_before_an_error_opens_is_not_glued_to_it(self):
+        read = self.embody.op('envoy_read').module
+        a = self.sandbox.create(textDAT, 'a1')
+        raw = '\n'.join((
+            "a line that names no operator",
+            f"{a.path}:  Warning: thing ({a.path})"))
+
+        class _Stub:
+            path = self.sandbox.path
+
+            def warnings(self, recurse=True):
+                return raw
+
+        entries = read.cook_errors(_Stub(), 'warnings', True)
+        self.assertEqual([e['nodePath'] for e in entries],
+                         [self.sandbox.path, a.path])
+        self.assertEqual(entries[1]['message'], f"{a.path}:  Warning: thing")
+
+    def test_an_error_that_names_no_operator_goes_to_the_one_asked_about(self):
+        read = self.embody.op('envoy_read').module
+        raw = '\n'.join(("Error: half a message", "and the rest of it"))
+
+        class _Stub:
+            path = self.sandbox.path
+
+            def errors(self, recurse=True):
+                return raw
+
+        entries = read.cook_errors(_Stub(), 'errors', True)
+        self.assertEqual([e['nodePath'] for e in entries], [self.sandbox.path])
+        self.assertEqual(entries[0]['message'], raw)
+
+    def test_a_broken_bind_reads_as_whole_errors(self):
+        """The same through the tool, on a real broken bind."""
+        comp = self.sandbox.create(baseCOMP, 'bind_host')
+        geo = comp.create(geometryCOMP, 'bindy')
+        geo.par.tx.bindExpr = "op('missing_src').par.tx"
+        geo.cook(force=True)  # files the error on the geo itself
+        try:
+            result = self.envoy._get_op_errors(op_path=comp.path, recurse=True)
+        finally:
+            left = self.clearHeldErrors(geo.par.tx)
+        self.assertTrue(result['errors'], 'the broken bind must be reported')
+        for entry in result['errors']:
+            self.assertFalse(entry['message'].startswith(','),
+                             f'a split error: {entry}')
+        self.assertEqual(left, [], 'the test leaves no error behind')
+
     # --- _exec_op_method ---
 
     def test_exec_op_method_cook(self):

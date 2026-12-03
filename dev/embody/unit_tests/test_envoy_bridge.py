@@ -66,6 +66,28 @@ def _refuse_quit_td(*args: object, **kwargs: object) -> None:
                          'call _real_quit_td with an injected platform')
 
 
+class _SeenByTheBridge:
+    """A module with some names stood in for, to put in the bridge's own
+    namespace: patching os.kill or subprocess.run themselves hands the mock
+    to every thread of a live TouchDesigner."""
+
+    def __init__(self, real: object, **stood_in: object) -> None:
+        self.__dict__.update(stood_in, _real=real)
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(self._real, name)
+
+
+def _no_signals(run=None, kill=None):
+    """(patch of the bridge's subprocess, patch of its os, run, kill),
+    `run` and `kill` standing in as the two calls' side effects."""
+    run, kill = MagicMock(side_effect=run), MagicMock(side_effect=kill)
+    return (patch.object(bridge, 'subprocess',
+                         _SeenByTheBridge(subprocess, run=run)),
+            patch.object(bridge, 'os', _SeenByTheBridge(os, kill=kill)),
+            run, kill)
+
+
 def _no_heartbeat(*args: object, **kwargs: object) -> None:
     return None
 
@@ -1932,6 +1954,24 @@ class TestBridgeMetaTools(EmbodyTestCase):
         result = bridge.handle_get_td_status(state)
         self.assertNotIn('convoy_pin', result)
 
+    def test_get_td_status_says_where_the_bridge_logs(self):
+        """The log's folder in temp is named from the project's path:
+        without this field nobody finds it."""
+        state = self._make_state()
+
+        class _Log:
+            name = '/tmp/embody-bridge-0123456789ab/envoy-bridge.log'
+
+        with patch.object(bridge, '_log_file', _Log()):
+            self.assertEqual(
+                bridge.handle_get_td_status(state)['bridge_log'], _Log.name)
+        with patch.object(bridge, '_log_file', None):
+            self.assertIsNone(
+                bridge.handle_get_td_status(state)['bridge_log'])
+        tool = next(t for t in bridge.BRIDGE_TOOLS
+                    if t['name'] == 'get_td_status')
+        self.assertIn('bridge_log', tool['description'])
+
     def test_launch_td_no_executable(self):
         """No configured exe AND no discoverable install -> a clear error.
 
@@ -2053,9 +2093,9 @@ class TestBridgeMetaTools(EmbodyTestCase):
         # os.kill stays patched: on macOS/Linux the graceful branch sends a
         # pid-scoped SIGTERM (a POSIX run would otherwise signal whatever
         # real process holds pid 12345).
+        p_run, p_os, _run, _kill = _no_signals()
         with patch.object(bridge, 'is_process_alive', side_effect=mock_alive), \
-             patch('subprocess.run'), \
-             patch('os.kill'):
+             p_run, p_os:
             success, msg = _real_quit_td(
                 12345, clock=_slow_clock(100.0), sleep=lambda s: None,
                 platform='win32')
@@ -2087,9 +2127,9 @@ class TestBridgeMetaTools(EmbodyTestCase):
         # Fast clock (step 5.0): the 15s deadline is exceeded within a few
         # loop iterations; the loop exit is time-driven by the INJECTED
         # clock, which no other thread can touch.
+        p_run, p_os, _run, _kill = _no_signals(run=fake_run, kill=fake_kill)
         with patch.object(bridge, 'is_process_alive', side_effect=mock_alive), \
-             patch('subprocess.run', side_effect=fake_run), \
-             patch('os.kill', side_effect=fake_kill):
+             p_run, p_os:
             success, msg = _real_quit_td(
                 12345, graceful_timeout=15,
                 clock=_slow_clock(100.0, step=5.0), sleep=lambda s: None,
@@ -4738,13 +4778,14 @@ class TestQuitTdPidScoping(EmbodyTestCase):
         # no time patching (uvicorn threads exhausted a finite list into
         # StopIteration) and no module-sys mocking (a mocked platform
         # silently failed to take in a full run and a REAL
-        # `taskkill /PID 12345` escaped to the host). subprocess.run is
-        # patched as pure belt-and-suspenders: if platform routing ever
-        # regresses, nothing real executes. os.kill is the recorder; a
-        # stray concurrent os.kill would ADD entries and fail loudly.
+        # `taskkill /PID 12345` escaped to the host). The bridge's own
+        # subprocess.run is stood in for as belt-and-suspenders: if
+        # platform routing ever regresses, nothing real executes. Its
+        # os.kill is the recorder.
+        p_run, p_os, _run, _kill = _no_signals(
+            kill=lambda p, s: kills.append((p, s)))
         with patch.object(bridge, 'is_process_alive', side_effect=mock_alive), \
-             patch('subprocess.run'), \
-             patch('os.kill', side_effect=lambda p, s: kills.append((p, s))):
+             p_run, p_os:
             success, _msg = _real_quit_td(
                 12345, clock=_slow_clock(100.0), sleep=lambda s: None,
                 platform='darwin')
@@ -5346,7 +5387,7 @@ class TestKillStaleBridgesRealTargets(EmbodyTestCase):
         saved = tempfile.tempdir
         tempfile.tempdir = self.tmp
         try:
-            self._plant(self.tmp, child.pid)
+            self._plant(bridge._heartbeat_dir(None), child.pid)
             out = self._clean(9870, None)
         finally:
             tempfile.tempdir = saved
@@ -5432,12 +5473,12 @@ class TestKillStaleBridgesDecisions(EmbodyTestCase):
 
     def _run(self, table: dict, stale: list, port: int = 9870,
              **kw: object) -> tuple:
+        no_run, no_kill, run, kill = _no_signals()
         with patch.object(bridge, '_list_stale_heartbeats',
                           return_value=stale), \
              patch.object(bridge, '_process_table', return_value=table), \
              patch.object(bridge, 'find_all_td_pids', return_value=[]), \
-             patch.object(bridge.subprocess, 'run') as run, \
-             patch.object(bridge.os, 'kill') as kill, \
+             no_run, no_kill, \
              patch.object(sys, 'stderr', io.StringIO()) as err:
             _real_kill_stale_bridges(port, self.cfg, **kw)
         return run, kill, err.getvalue()
@@ -5645,6 +5686,535 @@ class TestIsProcessAliveNeverTerminates(EmbodyTestCase):
         self.assertEqual(calls, [(4242, 0)])
 
 
+class TestBridgeDir(EmbodyTestCase):
+    """One folder for a project's bridge log and heartbeats, written and
+    read. They were written to the shared temp dir and read from
+    <root>/dev/logs, so a project without dev/logs listed no session,
+    cleaned up no stale bridge and left its heartbeats in temp for good."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.tmp = tempfile.mkdtemp(prefix='bridgedir_')
+        self.embody_dir = os.path.join(self.tmp, 'proj', '.embody')
+        os.makedirs(self.embody_dir)
+        self.cfg = os.path.join(self.embody_dir, 'envoy.json')
+        # every file this test makes, and its folders deepest first
+        self.files = []
+        self.dirs = [self.embody_dir, os.path.join(self.tmp, 'proj'),
+                     self.tmp]
+
+    def tearDown(self) -> None:
+        # by name, then rmdir: a leftover fails here instead of being swept
+        for path in self.files:
+            if os.path.exists(path):
+                os.remove(path)
+        for folder in self.dirs:
+            if os.path.isdir(folder):
+                os.rmdir(folder)
+        super().tearDown()
+
+    def _dev_logs(self) -> str:
+        logs = os.path.join(self.tmp, 'proj', 'dev', 'logs')
+        os.makedirs(logs)
+        self.dirs[:0] = [logs, os.path.dirname(logs)]
+        return logs
+
+    def _own_dir(self) -> str:
+        """The project's own bridge folder in temp, removed at tearDown."""
+        folder = bridge._bridge_dir(self.cfg)
+        self.assertEqual(os.path.dirname(folder), tempfile.gettempdir())
+        self.assertTrue(
+            os.path.basename(folder).startswith('embody-bridge-'), folder)
+        self.dirs.insert(0, folder)
+        return folder
+
+    def _plant(self, pid: int, age_s: float = 0.0,
+               cfg: str = '') -> str:
+        path = bridge._heartbeat_path(cfg or self.cfg, pid)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump({'pid': pid, 'time': time.time() - age_s,
+                       'sid': 's', 'label': 'l'}, f)
+        self.files.append(path)
+        return path
+
+    def test_a_project_without_dev_logs_has_its_own_folder_in_temp(
+            self) -> None:
+        """Per project, the same for every bridge of it, and never in the
+        project tree: a live bridge holds its log open, and on Windows
+        that would keep Uninstall from removing .embody."""
+        folder = self._own_dir()
+        self.assertEqual(os.path.dirname(self._plant(_NO_SUCH_PID)), folder)
+        other = os.path.join(self.tmp, 'other', '.embody', 'envoy.json')
+        self.assertNotEqual(bridge._bridge_dir(other), folder)
+        self.assertEqual(
+            bridge._bridge_dir(os.path.join(self.embody_dir, 'x.json')),
+            folder, 'keyed on the folder, not on the file name')
+
+    def test_dev_logs_is_used_when_the_project_has_one(self) -> None:
+        # realpath both: the temp dir can be reached by a link or 8.3 name
+        logs = os.path.realpath(self._dev_logs())
+        self.assertEqual(os.path.realpath(bridge._bridge_dir(self.cfg)), logs)
+        self.assertEqual(os.path.realpath(
+            os.path.dirname(self._plant(_NO_SUCH_PID))), logs)
+
+    def _no_config_dir(self) -> str:
+        folder = os.path.dirname(bridge._heartbeat_path(None, _NO_SUCH_PID))
+        self.assertEqual(os.path.dirname(folder), tempfile.gettempdir())
+        self.assertTrue(
+            os.path.basename(folder).startswith('embody-bridge-'), folder)
+        return folder
+
+    def test_no_config_has_a_folder_of_its_own_too(self) -> None:
+        """Never the shared temp dir itself: a heartbeat written there
+        goes through a name anyone on the machine can plant a link at."""
+        self.assertIsNone(bridge._bridge_dir(None))
+        folder = self._no_config_dir()
+        self.assertNotEqual(folder, bridge._bridge_dir(self.cfg))
+        made = not os.path.isdir(folder)
+        os.makedirs(folder, exist_ok=True)
+        if made:
+            self.dirs.insert(0, folder)
+        before = sorted(os.listdir(folder))
+        private = self._private_bridge()
+        with self._owner(private, folder, ours=False), \
+             patch.object(private, '_MY_PID', _NO_SUCH_PID), \
+             patch.object(sys, 'stderr', io.StringIO()):
+            private._touch_heartbeat(None)
+        self.assertEqual(sorted(os.listdir(folder)), before)
+
+    def test_the_temp_folder_is_named_for_its_user(self) -> None:
+        """Two users of one project path each get a folder: the second
+        was refused the first one's, and logged nothing anywhere."""
+        if not hasattr(os, 'getuid'):
+            self.skipTest('temp is per user here')
+        prefix = f'embody-bridge-{os.getuid()}-'
+        for folder in (self._own_dir(), self._no_config_dir()):
+            self.assertTrue(os.path.basename(folder).startswith(prefix),
+                            folder)
+
+    def test_dev_logs_sits_beside_the_embody_folder_as_named(self) -> None:
+        """A linked .embody still means this project's dev/logs, not one
+        beside whatever the link points at."""
+        real = os.path.join(self.tmp, 'elsewhere', '.embody')
+        os.makedirs(real)
+        proj = os.path.join(self.tmp, 'linked')
+        logs = os.path.join(proj, 'dev', 'logs')
+        os.makedirs(logs)
+        link = os.path.join(proj, '.embody')
+        self.dirs[:0] = [real, os.path.dirname(real), logs,
+                         os.path.dirname(logs), proj]
+        try:
+            os.symlink(real, link, target_is_directory=True)
+        except OSError:
+            self.skipTest('this account cannot make a directory link')
+        self.files.insert(0, link)  # os.remove unlinks it, not its target
+        self.assertEqual(
+            os.path.realpath(bridge._bridge_dir(
+                os.path.join(link, 'envoy.json'))),
+            os.path.realpath(logs))
+
+    def test_a_heartbeat_written_there_is_a_session_listed(self) -> None:
+        self._own_dir()
+        self._plant(_NO_SUCH_PID)
+        with patch.object(bridge, 'is_process_alive', return_value=True):
+            sessions = bridge._list_live_sessions(self.cfg)
+        self.assertEqual([s['pid'] for s in sessions], [_NO_SUCH_PID])
+
+    def test_a_stale_heartbeat_there_is_found_and_a_dead_one_pruned(
+            self) -> None:
+        self._own_dir()
+        live = self._plant(_NO_SUCH_PID, age_s=999.0)
+        dead = self._plant(_NO_SUCH_PID - 1, age_s=999.0)
+        with patch.object(bridge, 'is_process_alive',
+                          side_effect=lambda pid: pid == _NO_SUCH_PID):
+            stale = bridge._list_stale_heartbeats(self.cfg, 60)
+        self.assertEqual([pid for pid, _age in stale], [_NO_SUCH_PID])
+        self.assertTrue(os.path.exists(live))
+        self.assertFalse(os.path.exists(dead))
+
+    def test_readers_make_no_folder(self) -> None:
+        folder = bridge._bridge_dir(self.cfg)
+        self.assertEqual(bridge._list_live_sessions(self.cfg), [])
+        self.assertEqual(bridge._list_stale_heartbeats(self.cfg, 60), [])
+        self.assertFalse(os.path.exists(folder))
+
+    def test_a_project_reached_through_a_link_has_the_same_folder(
+            self) -> None:
+        """Two bridges of one project must read each other's heartbeats
+        whichever spelling of the path their client launched them with."""
+        folder = self._own_dir()
+        link = os.path.join(self.tmp, 'link')
+        try:
+            os.symlink(os.path.join(self.tmp, 'proj'), link,
+                       target_is_directory=True)
+        except OSError:
+            self.skipTest('this account cannot make a directory link')
+        self.files.insert(0, link)  # os.remove unlinks it, not its target
+        self.assertEqual(
+            bridge._bridge_dir(os.path.join(link, '.embody', 'envoy.json')),
+            folder)
+
+    def test_the_folder_is_resolved_once(self) -> None:
+        """A dev/logs made while a bridge runs must not move its heartbeat
+        away from its open log and from the bridges already reading."""
+        folder = self._own_dir()
+        self._dev_logs()
+        self.assertEqual(bridge._bridge_dir(self.cfg), folder)
+
+    def _private_bridge(self):
+        # a private copy: pytest's conftest stubs file logging in every
+        # bridge module it can see at collection, and this file stubs the
+        # heartbeat writer
+        spec = importlib.util.spec_from_file_location(
+            'envoy_bridge_logdir', _bridge_path)
+        private = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(private)
+        return private
+
+    def _owner(self, module, path: str, ours: bool):
+        """POSIX ownership rules on any os: `path` and what sits beside it
+        ours or another user's (the temp dir is per user on Windows). On
+        the bridge module alone, never os: inside TD the process is live."""
+        uid = os.lstat(path).st_uid + (0 if ours else 1)
+        return patch.object(module, '_getuid', lambda: uid)
+
+    def test_a_temp_folder_someone_else_made_is_not_written(self) -> None:
+        """Its name follows from the project path, so on a shared /tmp
+        another user can make it first and point the log at our files."""
+        folder = self._own_dir()
+        os.makedirs(folder)
+        private = self._private_bridge()
+        # never under this pid: inside TD it is TouchDesigner's
+        with self._owner(private, folder, ours=False), \
+             patch.object(private, '_MY_PID', _NO_SUCH_PID), \
+             patch.object(sys, 'stderr', io.StringIO()) as err:
+            private._init_file_logging(self.cfg)
+            private._touch_heartbeat(self.cfg)
+        self.assertIsNone(private._log_file)
+        self.assertEqual(os.listdir(folder), [])
+        self.assertIn(folder, err.getvalue(), 'and it says so')
+
+    def test_a_temp_folder_someone_else_made_is_not_read(self) -> None:
+        """Nor trusted: a heartbeat planted there names a pid for the
+        cleanup to kill."""
+        folder = self._own_dir()
+        self._plant(_NO_SUCH_PID)
+        stale = self._plant(_NO_SUCH_PID - 1, age_s=999.0)
+        with patch.object(bridge, 'is_process_alive', return_value=True):
+            with self._owner(bridge, folder, ours=True):  # reads as ours
+                self.assertEqual(
+                    [s['pid'] for s in bridge._list_live_sessions(self.cfg)],
+                    [_NO_SUCH_PID])
+                self.assertEqual(
+                    [p for p, _a in bridge._list_stale_heartbeats(self.cfg, 60)],
+                    [_NO_SUCH_PID - 1])
+            with self._owner(bridge, folder, ours=False):
+                self.assertEqual(bridge._list_live_sessions(self.cfg), [])
+                self.assertEqual(
+                    bridge._list_stale_heartbeats(self.cfg, 60), [])
+        # the planted pid as a live bridge of this project (no orphan: its
+        # parent is listed), so it dies exactly when its heartbeat is read
+        table = {os.getpid(): (0, 'not a bridge'),
+                 _NO_SUCH_PID - 1: (
+                     os.getpid(), f'python envoy-bridge.py --port 9870 '
+                        f'--config {self.cfg}')}
+        signalled = {}
+        for ours in (True, False):
+            no_run, no_kill, run, kill = _no_signals()
+            with patch.object(bridge, 'is_process_alive',
+                              return_value=True), \
+                 patch.object(bridge, '_process_table',
+                              return_value=table), \
+                 patch.object(bridge, 'find_all_td_pids', return_value=[]), \
+                 no_run, no_kill, \
+                 patch.object(sys, 'stderr', io.StringIO()), \
+                 self._owner(bridge, folder, ours=ours):
+                _real_kill_stale_bridges(9870, self.cfg)
+            signalled[ours] = run.call_count + kill.call_count
+        self.assertEqual(signalled, {True: 1, False: 0})
+        self.assertTrue(os.path.exists(stale), 'not pruned there either')
+
+    def test_our_files_in_someone_elses_temp_folder_are_not_read(
+            self) -> None:
+        """A file of ours can be linked into a folder that is not: the
+        folder's owner decides, before any file in it is looked at."""
+        folder = self._own_dir()
+        self._plant(_NO_SUCH_PID)
+        real = bridge._is_ours
+
+        def not_the_folder(path: str, kind: object = None) -> bool:
+            return path != folder and (real(path) if kind is None
+                                       else real(path, kind))
+        with patch.object(bridge, 'is_process_alive', return_value=True), \
+             patch.object(bridge, '_is_ours', not_the_folder):
+            self.assertEqual(bridge._list_live_sessions(self.cfg), [])
+
+    def test_a_temp_folder_is_checked_wherever_temp_is_now(self) -> None:
+        """Told by its name, not by comparing against a temp dir that a
+        process can change after the folder was resolved."""
+        folder = os.path.join(self.tmp, 'embody-bridge-moved')
+        os.makedirs(folder)
+        self.dirs.insert(0, folder)
+        with self._owner(bridge, folder, ours=False):
+            self.assertFalse(bridge._is_own_bridge_dir(folder))
+        with self._owner(bridge, folder, ours=True):
+            self.assertTrue(bridge._is_own_bridge_dir(folder))
+
+    def test_only_a_plain_file_is_a_heartbeat(self) -> None:
+        """A folder or a link under a heartbeat's name is not ours to
+        read, whoever made it."""
+        folder = self._own_dir()
+        beat = self._plant(_NO_SUCH_PID)
+        posing = os.path.join(
+            folder, f'envoy-bridge-{_NO_SUCH_PID - 1}.heartbeat')
+        os.makedirs(posing)
+        self.dirs.insert(0, posing)
+        with self._owner(bridge, folder, ours=True):
+            self.assertEqual(bridge._heartbeat_files(self.cfg), [beat])
+        link = os.path.join(
+            folder, f'envoy-bridge-{_NO_SUCH_PID - 2}.heartbeat')
+        try:
+            os.symlink(beat, link)
+        except OSError:
+            self.skipTest('this account cannot make a link')
+        self.files.insert(0, link)
+        with self._owner(bridge, folder, ours=True):
+            self.assertEqual(bridge._heartbeat_files(self.cfg), [beat])
+
+    def test_a_heartbeat_that_is_not_one_is_passed_over(self) -> None:
+        """Bytes that are not text, JSON that is not an object, a pid no
+        process can have: none of them may stop a bridge from starting."""
+        folder = self._own_dir()
+        os.makedirs(folder)
+        for n, raw in enumerate((b'\xff\xfe\x00', b'[1, 2]',
+                                 b'{"pid": 1e400, "time": 0}',
+                                 b'{"pid": %d, "time": 0}' % 10 ** 30)):
+            path = os.path.join(
+                folder, f'envoy-bridge-{_NO_SUCH_PID - n}.heartbeat')
+            with open(path, 'wb') as f:
+                f.write(raw)
+            self.files.append(path)
+        self.assertEqual(bridge._list_stale_heartbeats(self.cfg, 60), [])
+        self.assertEqual(bridge._list_live_sessions(self.cfg), [])
+
+    def test_with_no_config_only_our_own_heartbeats_are_read(self) -> None:
+        """In the no-config folder too, the file's owner decides."""
+        path = bridge._heartbeat_path(None, _NO_SUCH_PID)
+        folder = self._no_config_dir()
+        if not os.path.isdir(folder):
+            os.makedirs(folder)
+            self.dirs.insert(0, folder)
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump({'pid': _NO_SUCH_PID, 'time': time.time()}, f)
+        self.files.append(path)
+
+        def listed() -> list:
+            return [s['pid'] for s in bridge._list_live_sessions(None)
+                    if s['pid'] == _NO_SUCH_PID]
+        with patch.object(bridge, 'is_process_alive', return_value=True):
+            with self._owner(bridge, path, ours=True):
+                self.assertEqual(listed(), [_NO_SUCH_PID])
+            with self._owner(bridge, path, ours=False):
+                self.assertEqual(listed(), [])
+
+    def _later_bridge(self) -> str:
+        """Config of a bridge started after dev/logs was made: the same
+        project, resolved fresh, so it keeps dev/logs."""
+        logs = os.path.realpath(self._dev_logs())
+        cfg = os.path.join(self.embody_dir, 'later.json')
+        self.assertEqual(os.path.realpath(bridge._bridge_dir(cfg)), logs)
+        return cfg
+
+    def test_bridges_on_either_side_of_a_new_dev_logs_see_each_other(
+            self) -> None:
+        """Each keeps the folder it started with (one in temp, one in
+        dev/logs), so readers look in both."""
+        self._own_dir()
+        self._plant(_NO_SUCH_PID)
+        later = self._later_bridge()
+        self._plant(_NO_SUCH_PID - 1, cfg=later)
+        with patch.object(bridge, 'is_process_alive', return_value=True):
+            for cfg in (self.cfg, later):
+                self.assertEqual(
+                    sorted(s['pid'] for s in bridge._list_live_sessions(cfg)),
+                    [_NO_SUCH_PID - 1, _NO_SUCH_PID], cfg)
+        with patch.object(bridge, 'is_process_alive', return_value=False):
+            bridge._list_stale_heartbeats(self.cfg, 60)
+        self.assertEqual(
+            [f for f in self.files if os.path.exists(f)], [],
+            'dead pids are pruned from both folders')
+
+    def test_the_cleanup_prunes_the_other_folder_too(self) -> None:
+        """A refused dead pid's file goes from whichever folder holds it:
+        here the temp one, for a bridge whose own folder is dev/logs."""
+        folder = self._own_dir()
+        path = self._plant(_NO_SUCH_PID, age_s=999.0)
+        self.assertEqual(os.path.dirname(path), folder)
+        later = self._later_bridge()
+        no_run, no_kill, run, kill = _no_signals()
+        with patch.object(bridge, 'is_process_alive', return_value=True), \
+             patch.object(bridge, '_process_table',
+                          return_value={os.getpid(): (0, 'not a bridge')}), \
+             patch.object(bridge, 'find_all_td_pids', return_value=[]), \
+             no_run, no_kill, \
+             patch.object(sys, 'stderr', io.StringIO()) as err:
+            _real_kill_stale_bridges(9870, later)
+        run.assert_not_called()
+        kill.assert_not_called()
+        self.assertIn(f'{_NO_SUCH_PID} (not running)', err.getvalue())
+        self.assertFalse(os.path.exists(path))
+
+    def test_a_pid_is_stale_only_when_its_freshest_heartbeat_is(
+            self) -> None:
+        """A leftover in one folder must not get a bridge with a fresh
+        heartbeat in the other killed, nor listed twice."""
+        self._own_dir()
+        old = self._plant(_NO_SUCH_PID, age_s=bridge.HEARTBEAT_STALE_S * 1.5)
+        self._plant(_NO_SUCH_PID, cfg=self._later_bridge())
+        with patch.object(bridge, 'is_process_alive', return_value=True):
+            sessions = bridge._list_live_sessions(self.cfg)
+            self.assertEqual(bridge._list_stale_heartbeats(
+                self.cfg, bridge.HEARTBEAT_STALE_S), [])
+        self.assertFalse(os.path.exists(old), 'the leftover is litter')
+        self.assertEqual([s['pid'] for s in sessions], [_NO_SUCH_PID])
+        self.assertLess(sessions[0]['age_s'], bridge.HEARTBEAT_STALE_S)
+
+    def test_a_heartbeat_is_written_where_it_is_read(self) -> None:
+        folder = self._own_dir()
+        path = os.path.join(folder, f'envoy-bridge-{_NO_SUCH_PID}.heartbeat')
+        self.files.append(path)
+        private = self._private_bridge()
+        # never under this pid: inside TD it is TouchDesigner's
+        with patch.object(private, '_MY_PID', _NO_SUCH_PID):
+            private._touch_heartbeat(self.cfg)
+        self.assertTrue(os.path.isfile(path))
+        with patch.object(bridge, 'is_process_alive', return_value=True):
+            sessions = bridge._list_live_sessions(self.cfg)
+        self.assertEqual([s['pid'] for s in sessions], [_NO_SUCH_PID])
+
+    def test_the_cleanup_reads_that_folder(self) -> None:
+        """A stale heartbeat whose bridge is gone is pruned from the
+        project's own folder, and nothing is signalled."""
+        self._own_dir()
+        path = self._plant(_NO_SUCH_PID, age_s=999.0)
+        no_run, no_kill, run, kill = _no_signals()
+        with patch.object(bridge, 'is_process_alive', return_value=True), \
+             patch.object(bridge, '_process_table',
+                          return_value={os.getpid(): (0, 'not a bridge')}), \
+             patch.object(bridge, 'find_all_td_pids', return_value=[]), \
+             no_run, no_kill, \
+             patch.object(sys, 'stderr', io.StringIO()) as err:
+            _real_kill_stale_bridges(9870, self.cfg)
+        run.assert_not_called()
+        kill.assert_not_called()
+        self.assertIn(f'{_NO_SUCH_PID} (not running)', err.getvalue())
+        self.assertFalse(os.path.exists(path))
+
+    def test_a_dev_logs_that_went_away_is_not_put_back(self) -> None:
+        """A bridge makes its temp folder on every heartbeat. With
+        dev/logs as its folder it made that too: deleted mid-session, it
+        was back in the project tree within one heartbeat."""
+        logs = self._dev_logs()
+        private = self._private_bridge()
+        self.assertEqual(os.path.realpath(private._bridge_dir(self.cfg)),
+                         os.path.realpath(logs))
+        os.rmdir(logs)
+        said = []
+        with patch.object(private, '_MY_PID', _NO_SUCH_PID), \
+             patch.object(private, 'log', said.append):
+            private._touch_heartbeat(self.cfg)
+            private._touch_heartbeat(self.cfg)
+            self.assertFalse(os.path.isdir(logs))
+            # the heartbeat failed unseen from then on: said once an outage
+            self.assertEqual(len(said), 1, said)
+            self.assertIn('not listed', said[0])
+            os.mkdir(logs)
+            beat = private._heartbeat_path(self.cfg)
+            self.files.append(beat)
+            private._touch_heartbeat(self.cfg)
+            self.assertTrue(os.path.isfile(beat), 'and written again')
+            os.remove(beat)
+            os.rmdir(logs)
+            private._touch_heartbeat(self.cfg)
+        self.assertEqual(len(said), 2, 'a second outage is said too')
+
+    def test_a_path_no_encoding_holds_still_has_a_folder(self) -> None:
+        """A project path with bytes that are not text reaches Python
+        surrogate-escaped; hashing it as UTF-8 raised before the bridge
+        had started, and so did the first line it logged."""
+        odd = os.path.join(self.tmp, 'proj\udcff', '.embody', 'envoy.json')
+        logs, temp = bridge._bridge_dir_candidates(odd)
+        self.assertTrue(os.path.basename(temp).startswith('embody-bridge-'))
+        self.assertNotEqual(
+            temp, bridge._bridge_dir_candidates(self.cfg)[1])
+        log_path = os.path.join(temp, 'envoy-bridge.log')
+        self.files.append(log_path)
+        self.dirs.insert(0, temp)
+        private = self._private_bridge()
+        private._init_file_logging(odd)
+        self.assertIsNotNone(private._log_file)
+        try:
+            # its own sys: the stream inside TD is the textport's
+            with patch.object(private, 'sys', _SeenByTheBridge(
+                    sys, stderr=io.StringIO())):
+                private.log(f'Config: {odd}')
+        finally:
+            private._log_file.close()
+        with open(log_path, encoding='utf-8') as f:
+            self.assertIn('proj\\udcff', f.read())
+
+    def test_a_mac_reads_one_folder_however_its_case_is_spelled(self) -> None:
+        """realpath keeps the spelling there and normcase folds nothing:
+        two spellings of one project had a temp folder each, and neither
+        bridge saw the other's heartbeat. The fold itself, so it is read
+        on every os (normcase would hide it on Windows)."""
+        self.assertEqual(bridge._fold('/Users/Me/Proj', 'darwin'),
+                         bridge._fold('/users/me/proj', 'darwin'))
+        self.assertEqual(bridge._fold('/Users/Me/Proj', 'linux'),
+                         os.path.normcase('/Users/Me/Proj'))
+        self.assertEqual(
+            bridge._path_key(os.path.join(self.tmp, 'Other'), 'darwin'),
+            bridge._path_key(os.path.join(self.tmp, 'other'), 'darwin'))
+
+    def test_a_mac_reads_one_folder_however_its_accent_is_composed(
+            self) -> None:
+        """Every volume there takes 'e' + accent and the single letter
+        for one name; the key did not."""
+        self.assertEqual(
+            bridge._path_key(os.path.join(self.tmp, 'caf\u00e9'), 'darwin'),
+            bridge._path_key(
+                os.path.join(self.tmp, 'cafe\u0301'), 'darwin'))
+
+    def test_a_project_folder_with_brackets_lists_its_heartbeats(self) -> None:
+        """The folder went into the glob pattern as written: under
+        'show[2026]' no heartbeat matched, so no session was listed and
+        no stale bridge cleaned up."""
+        root = os.path.join(self.tmp, 'show[2026]')
+        embody_dir = os.path.join(root, '.embody')
+        logs = os.path.join(root, 'dev', 'logs')
+        os.makedirs(embody_dir)
+        os.makedirs(logs)
+        self.dirs[:0] = [logs, os.path.dirname(logs), embody_dir, root]
+        cfg = os.path.join(embody_dir, 'envoy.json')
+        beat = self._plant(_NO_SUCH_PID, cfg=cfg)
+        self.assertEqual(os.path.dirname(beat), logs)
+        self.assertEqual(bridge._heartbeat_files(cfg), [beat])
+
+    def test_the_bridge_log_opens_there(self) -> None:
+        folder = self._own_dir()
+        log_path = os.path.join(folder, 'envoy-bridge.log')
+        self.files.append(log_path)
+        private = self._private_bridge()
+        private._init_file_logging(self.cfg)
+        self.assertIsNotNone(private._log_file)
+        try:
+            self.assertEqual(os.path.normcase(private._log_file.name),
+                             os.path.normcase(log_path))
+        finally:
+            private._log_file.close()
+
+
 class TestSuiteWritesNoHeartbeat(EmbodyTestCase):
     """This module's main() calls must leave no heartbeat named for THIS
     process: inside TD that pid is TouchDesigner, and a stale file naming
@@ -5662,15 +6232,27 @@ class TestSuiteWritesNoHeartbeat(EmbodyTestCase):
             bridge.quit_td(_NO_SUCH_PID)
 
     def test_main_leaves_no_heartbeat_for_this_pid(self) -> None:
-        name = f'envoy-bridge-{os.getpid()}.heartbeat'
+        # where a bridge with no config writes, and the same in the real
+        # temp dir when the fence gave this run one of its own
+        # named here, not asked of the bridge: a write that moved would
+        # take the check with it. In the temp dir (where they went through
+        # 6.3.11) or any bridge folder in it.
+        import glob
+        beat = 'envoy-bridge-%d.heartbeat' % os.getpid()
         dirs = {tempfile.gettempdir()}
         fence = getattr(subprocess.Popen.__init__, '_embody_kill_fence', None)
         if fence is not None:
-            dirs.add(fence.real_temp)  # the real temp, not the per-run one
+            dirs.add(fence.real_temp)
+
+        def beats() -> dict:
+            return {path: os.path.getmtime(path)
+                    for d in map(glob.escape, dirs)
+                    for path in glob.glob(os.path.join(d, beat))
+                    + glob.glob(os.path.join(d, 'embody-bridge-*', beat))}
+
         # a dead process that once had this pid can have left one behind
         # (TD reused another project's bridge pid, full run 2026-12-02)
-        stale = {d: os.path.getmtime(os.path.join(d, name))
-                 for d in dirs if os.path.exists(os.path.join(d, name))}
+        stale = beats()
         with patch.object(sys, 'stdin', io.StringIO('')), \
              patch.object(sys, 'stdout', io.StringIO()), \
              patch.object(sys, 'stderr', io.StringIO()), \
@@ -5680,13 +6262,9 @@ class TestSuiteWritesNoHeartbeat(EmbodyTestCase):
              patch.object(bridge, 'probe_convoy_host',
                           return_value={'convoy': 'absent', 'detail': ''}):
             bridge.main()
-        for d in sorted(dirs):
-            path = os.path.join(d, name)
-            self.assertFalse(
-                os.path.exists(path)
-                and os.path.getmtime(path) != stale.get(d),
-                f'{name} in {d}: a heartbeat under this pid (TD\'s, in TD) '
-                'is what a later cleanup killed')
+        self.assertEqual(
+            beats(), stale, 'a heartbeat under this pid (TD\'s, in TD) is '
+            'what a later cleanup killed')
 
 
 class TestQuitTdForceKillPosix(EmbodyTestCase):
@@ -5717,9 +6295,9 @@ class TestQuitTdForceKillPosix(EmbodyTestCase):
             if len(kills) >= 2:
                 state['killed'] = True
 
+        p_run, p_os, _run, _kill = _no_signals(kill=fake_kill)
         with patch.object(bridge, 'is_process_alive', side_effect=mock_alive), \
-             patch('subprocess.run'), \
-             patch('os.kill', side_effect=fake_kill):
+             p_run, p_os:
             success, msg = _real_quit_td(
                 12345, graceful_timeout=15,
                 clock=_slow_clock(100.0, step=5.0), sleep=lambda s: None,

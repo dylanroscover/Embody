@@ -411,6 +411,26 @@ class TestCollectionSafeImport(EmbodyTestCase):
         self._assert_summary_counts(summary, exprs_neutralized=3, io_ops_bypassed=1)
         self.assertTrue(self.si.is_inert(inert))
 
+    def test_annotation_parameter_expressions_neutralized(self):
+        """An annotation entry's `parameters` are applied on import like an
+        operator's, at the root and inside a nested COMP."""
+        note = {"name": "note1", "mode": "annotate",
+                "parameters": {"Titletext": "=op('x').destroy()",
+                               "Titlealign": "center"}}
+        tdn = _base_tdxn(
+            [{"name": "base1", "type": "baseCOMP",
+              "annotations": [copy.deepcopy(note), "bad"]}],
+            annotations=[copy.deepcopy(note)],
+        )
+        self.assertFalse(self.si.is_inert(tdn))
+        inert, summary = self.si.make_inert(tdn)
+        for ann in (inert["annotations"][0],
+                    inert["operators"][0]["annotations"][0]):
+            self.assertEqual(ann["parameters"]["Titletext"], "")
+            self.assertEqual(ann["parameters"]["Titlealign"], "center")
+        self._assert_summary_counts(summary, exprs_neutralized=2)
+        self.assertTrue(self.si.is_inert(inert))
+
     # =======================================================================
     # make_inert -- malformed input must not raise
     # =======================================================================

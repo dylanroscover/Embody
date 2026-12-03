@@ -64,6 +64,7 @@ class TestAnnotationFocus(EmbodyTestCase):
         note = self.embody.op('envoy_layout').module.new_annotation(
             src, name='annotate1')
         note.par.Titletext = 'Plasma'
+        note.utility = True  # as the TD UI makes one; the file keeps either
         doc = self.embody.ext.TDXN.ExportNetwork(
             src.path, output_file=None, embed_all=True)
         doc = doc.get('tdn', doc)

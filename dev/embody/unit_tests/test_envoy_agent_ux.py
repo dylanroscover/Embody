@@ -341,6 +341,23 @@ class TestNewErrorDiff(EmbodyTestCase):
         self.assertLen(listed, 3)
         self.assertEqual(total, 5)
 
+    def test_an_error_held_for_another_operator_does_not_hide_the_holders_own(self):
+        """A stale bind error stays keyed on the operator it is about, so
+        the operator holding it is not in the baseline and its own first
+        error is still new."""
+        held = {'nodePath': '/gone', 'message': 'bind', 'heldBy': '/h'}
+        _l, _t, baseline = _envoy_mod._new_error_entries(None, [held], 3)
+        self.assertEqual(baseline, {'/gone'})
+        listed, total, _paths = _envoy_mod._new_error_entries(
+            baseline, [held, {'nodePath': '/h', 'message': 'real'}], 3)
+        self.assertEqual(total, 1)
+        self.assertEqual(listed[0]['path'], '/h')
+
+    def test_a_held_error_says_which_operator_to_recook(self):
+        listed, _total, _paths = _envoy_mod._new_error_entries(
+            set(), [{'nodePath': '/a', 'message': 'bind', 'heldBy': '/h'}], 3)
+        self.assertEqual(listed[0]['held_by'], '/h')
+
     def test_repeated_messages_on_one_op_collapse(self):
         entries = [{'nodePath': '/a', 'message': 'one'},
                    {'nodePath': '/a', 'message': 'two'}]

@@ -92,13 +92,14 @@ The import process runs in a pre-phase plus the ordered phases below. This order
 | 2 | **Create custom parameters** | Pages, types, ranges, menu entries, defaults. |
 | 2.5 | **Expand sequences** | Resizable parameter blocks (sequences on ops like `mathmixPOP`, `glslPOP`, `constantCHOP`) have their sequence parameters created before any values are set. |
 | 3 | **Set parameter values** | Both built-in and custom. `=` prefix → expression, `~` prefix → bind. Absolute OP references inside the document's `network_path` (sequence blocks and custom parameters written by Embody 6.2.56 or earlier) are remapped onto the destination -- see the specification's [OP-Reference Values](specification.md#op-reference-values). `enablecloning: false` is applied before `clone`, so a COMP whose cloning is off is never re-synced from its master. A constant on a Pulse or Momentary parameter is ignored. |
+| 3.5 | **Drop removed companions** | A DAT TouchDesigner docked to a new operator is removed when the file has no entry for it and shows its author removed it (see the [specification](specification.md#children-and-hierarchy)). |
 | 4 | **Set flags** | Array entries without `-` → `true`; with `-` → `false`. |
 | 5 | **Wire connections** | Resolve sources (sibling name first, then full path). |
 | 6 | **Set DAT content** | Text or table data loaded into DATs. |
 | 6a | **Restore storage** | Storage key-value pairs restored via `op.store()`; `$type` wrappers deserialized. |
 | 7 | **Set positions** | Positions, sizes, colors, comments applied (later phases still follow). |
 | 7b | **Set docking** | Docking relationships restored between operators. |
-| 7a | **Create annotations** | Annotations created with `utility=True`. |
+| 7a | **Create annotations** | Annotations created as utility operators, unless an entry says `utility: false`. |
 | 8 | **Restore file links** | File/syncfile parameters restored on externalized DATs. |
 | 8.5 | **Restore TOX content** | `.tox` content loaded into `tox_ref` shells. |
 | 8.6 | **Restore nested TDXN content** | `tdn_ref` shells filled from their own `.tdxn` files in the same import (recursive, with an ancestor-chain cycle guard). Skipped by startup reconstruction and the post-save restore, whose own depth-sorted loops import every tracked TDXN COMP exactly once. A rebuilt shell that the externalizations table tracks gets its `_tdn_rel_path` recovery pointer back. |

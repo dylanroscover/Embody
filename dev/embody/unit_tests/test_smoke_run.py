@@ -546,7 +546,8 @@ class TestProbeMcp(_Case):
         return {
             'tools/list': ['create_op', 'set_parameter', 'query_network',
                            'get_op_errors', 'delete_op'],
-            'create_op': create, 'set_parameter': {'success': True},
+            'create_op': create,
+            'set_parameter': {'success': True, 'path': '/smoke_mcp_probe'},
             'query_network': query,
             'get_op_errors': {'errorCount': 0, 'errors': []},
             'delete_op': delete,
@@ -586,6 +587,17 @@ class TestProbeMcp(_Case):
                             sleep=lambda s: None, rpc=_envoy_like_rpc(replies))
         self.assertFalse(r['ok'])
         self.assertIn('Parameter not found', r['error'])
+
+    def test_a_doubled_slash_that_reaches_the_tool_is_a_failure(self):
+        """The probe asks with '//name/'; a build that hands the tool that
+        raw path echoes it back."""
+        replies = self._happy()
+        replies['set_parameter'] = lambda a: {'success': True,
+                                              'path': a['op_path']}
+        r = smoke.probe_mcp(9871, timeout=5, clock=lambda: 0.0,
+                            sleep=lambda s: None, rpc=_envoy_like_rpc(replies))
+        self.assertFalse(r['ok'])
+        self.assertIn('//smoke_mcp_probe/', r['error'])
 
     def test_identity_mismatch_refuses_to_mutate(self):
         """A stale or collided port could be the developer's live project:

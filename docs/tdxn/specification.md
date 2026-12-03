@@ -62,7 +62,7 @@ annotations: [ ... ]
 | `parameters` | object | No | Target COMP's own non-default built-in parameter values. Same format as operator-level [`parameters`](#built-in-parameters). Only present if the target COMP has non-default built-in parameters. |
 | `sequences` | object | No | Target COMP's own built-in/custom parameter sequences with non-default block counts or values. Same format as operator-level [`sequences`](#built-in-parameter-sequences). Added in v1.3. |
 | `flags` | array | No | Target COMP's own non-default [flags](#flags). Same format as operator-level flags. Added in v1.1. |
-| `color` | `[r, g, b]` | No | Target COMP's node color, if different from default gray. RGB floats 0.0–1.0, rounded to 4 decimal places. Added in v1.1. |
+| `color` | `[r, g, b]` | No | Target COMP's node color, if different from the color TouchDesigner gives its operator type at creation. RGB floats 0.0–1.0, rounded to 4 decimal places. Added in v1.1. On import with `clear_first` an absent `color` sets the COMP back to that creation color, unless the COMP carries a TOX or TDXN tag (the tag colors it) or the document has no root `type`; a merge leaves the COMP's color alone. |
 | `tags` | array of strings | No | Target COMP's tags, if any. Added in v1.1. |
 | `comment` | string | No | Target COMP's node comment, if non-empty. Added in v1.1. |
 | `storage` | object | No | Target COMP's persistent [storage entries](#operator-storage). Same format as operator-level storage. Added in v1.1. |
@@ -103,8 +103,8 @@ Each entry in the `operators` array (and in nested `children` arrays) is an oper
 | `name` | string | Yes | Always included. The operator's name. |
 | `type` | string | Yes | Always included. TouchDesigner operator type (e.g., `"baseCOMP"`, `"noiseTOP"`, `"textDAT"`, `"waveCHOP"`). |
 | `position` | `[x, y]` | No | Omitted when `[0, 0]` (default). Included only for operators not at the origin. |
-| `size` | `[width, height]` | No | Only if different from the default `[200, 100]`. |
-| `color` | `[r, g, b]` | No | Only if different from the default gray `[0.545, 0.545, 0.545]` (tolerance: 0.01 per channel). RGB values are floats from 0.0 to 1.0, rounded to 4 decimal places. |
+| `size` | `[width, height]` | No | Omitted only when the tile is `[200, 100]` and TouchDesigner creates this operator type at that size. A tile resized to `[200, 100]` on a type created at another size is written. |
+| `color` | `[r, g, b]` | No | Only if different from the color TouchDesigner gives this operator type at creation (tolerance: 0.01 per channel). That color varies by type and build, so there is no fixed default: absent means "keep the creation color". RGB values are floats from 0.0 to 1.0, rounded to 4 decimal places. |
 | `comment` | string | No | Only if non-empty. Annotation text on the node. |
 | `tags` | array of strings | No | Only if the operator has tags. |
 | `dock` | string | No | Only if the operator is docked to another operator. Sibling name or full path. |
@@ -118,7 +118,7 @@ Each entry in the `operators` array (and in nested `children` arrays) is an oper
 | `dat_content` | string or array | No | Only for editable DAT-family operators when `include_dat_content` is `true`, the DAT is inside an `animationCOMP`, or its content is saved nowhere else on disk; never for a DAT tagged `tdxn_exclude:dat_content`. See [DAT Content](#dat-content). |
 | `dat_content_format` | string | No | `"text"` or `"table"`. Present whenever `dat_content` is present. |
 | `dat_read_only` | boolean | No | `true` for a DAT whose content is read-only (TD auto-generates it and rejects writes on import). Written in place of `dat_content`. See [DAT Content](#dat-content). |
-| `children` | array | No | Only for COMPs with child operators (excluding palette clones). Contains nested operator objects. See [Children and Hierarchy](#children-and-hierarchy). |
+| `children` | array | No | COMPs only (excluding palette and sibling-clone black boxes, `tdn_ref`/`tox_ref` entries and COMPs past `max_depth`). Nested operator objects; an empty array is a statement that the COMP holds nothing. See [Children and Hierarchy](#children-and-hierarchy). |
 | `annotations` | array | No | Only for COMPs with [annotations](#annotations). Contains annotation objects. |
 | `palette_clone` | boolean | No | `true` if this COMP is cloned from the TouchDesigner palette (`/sys/`). When set, children are not exported (TD recreates them from the clone source). |
 | `sequences` | object | No | Only if the operator has built-in parameter sequences with non-default block counts or values. See [Built-in Parameter Sequences](#built-in-parameter-sequences). *Added in v1.3.* |
@@ -145,6 +145,22 @@ This keeps the most common short vectors compact while longer arrays stay readab
 ---
 
 ## Back-compatibility
+
+### Colors, empty COMPs and annotations (within 2.2)
+
+Embody v6.3.13 stopped comparing node colors with a fixed gray (the comparison is per operator
+type, see `color`), writes every child operator, writes `children: []` for an emptied COMP, and
+added `utility`, `colorFromNode`, `nodeColor`, `parameters`, `tags` and `comment` to annotation
+entries. There is no format version bump: an older build ignores the new keys. It sets an
+annotation's `color` as constants, so an annotation that followed its node color stops following
+it there. v6.3.13 applies three of its rules to a file of any age: a rebuild (`clear_first`) sets
+an untagged root COMP back to its type's color when the file names the root `type` and omits
+`color`, an explicit
+`children: []` clears what TouchDesigner creates inside that type, and a docked DAT that
+TouchDesigner spawns with its host, and that the file has no entry for, is removed when no
+parameter of the host names it any more.
+A vendored copy of `docs/tdxn.schema.yaml` from before this change rejects the new annotation
+keys -- refresh it.
 
 ### `exported_at` became optional (within 2.1)
 
@@ -447,7 +463,9 @@ The `custom_pars` object maps page names to arrays of parameter definitions. Unl
     externalized COMP, so most COMPs' `.tdxn` files carry no About page
     at all. An About page holding any additional authored parameter --
     including the Embody COMP's own, larger About page -- is exported
-    normally.
+    normally. So is a parameter that only shares a stamp's name: on
+    another page, or in another style than the stamp's (`Build` is an
+    Int, `Date` and `Touchbuild` are Str), it is the author's own.
 
 ### Page-Grouped Format
 
@@ -659,7 +677,6 @@ type_defaults:
     flags:
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
     tags:
     - source
 ```
@@ -933,7 +950,7 @@ Docking is a purely visual/organizational relationship — it has no effect on o
   dock: noise1
 ```
 
-During import, the dock target is resolved by sibling name first, then full path fallback. If the target cannot be found, a warning is logged and docking is skipped gracefully.
+During import, the dock target is resolved by sibling name first, then full path fallback. If the target cannot be found, a warning is logged and docking is skipped gracefully. In a file written by Embody v5.0.203 or later (the first to write `dock`; read from `generator`), an entry with no `dock` is undocked on import, including a DAT TouchDesigner docks to its host on creation. An older file, or a hand-written one with no such `generator`, keeps that dock.
 
 ---
 
@@ -1010,7 +1027,7 @@ DAT content is only included when:
 
 ### Boilerplate Omission
 
-Auto-created default docked compute DATs (the "Example Compute Shader" companion that TouchDesigner spawns alongside a `glslTOP` / `glslmultiTOP`) are **not serialized** when their text still matches TD's default template. TD recreates the exact default on import, so omitting it keeps the file smaller with no loss. A compute DAT whose shader has been edited away from the default is exported normally.
+The text of an auto-created default docked compute DAT (the "Example Compute Shader" companion that TouchDesigner spawns alongside a `glslTOP` / `glslmultiTOP`) is **not serialized** while it still matches TD's default template; the operator's entry is still written. TD recreates the exact default on import, so omitting the text keeps the file smaller with no loss. A compute DAT whose shader has been edited away from the default is exported normally.
 
 ---
 
@@ -1112,6 +1129,12 @@ COMPs can contain child operators. These are stored in the `children` array, whi
 ```
 
 Note that `container1` omits `position` (defaults to `[0, 0]`) and `noise1` also omits `position`. Only `null1` at `[300, 0]` includes its position.
+
+Every child is written, an untouched one as a bare `name`/`type` entry like `noise1` above. Not written as children: annotations (they go to `annotations`), Embody's own operators, TouchDesigner's system paths, a COMP carrying the exclude tag directly under the exported COMP, and a duplicate of a docked companion DAT. [Boilerplate Omission](#boilerplate-omission) drops a DAT's text, never its entry.
+
+On import, a `children` array is the whole content of the COMP it sits on: operators TouchDesigner creates inside a new COMP of that type (the `torus1` in a Geometry COMP) are removed before the listed ones are built. `children: []` is written for an emptied COMP of such a type, so what its author deleted stays deleted. An entry with no `children` key keeps what TouchDesigner creates; files written before Embody v6.3.13 have none on an empty COMP. An explicit `children: []` is read this way in a file of any age, hand-written ones included. A `tdn_ref` or `tox_ref` entry has no `children`: its content comes from the file it names. The importer reads a `children` key with no value (`children:`) as no key; Embody never writes one.
+
+The same holds for a DAT TouchDesigner docks to a new operator (a Timer CHOP's callbacks DAT, a GLSL TOP's info DAT). Import removes one the file has no entry for (Phase 3.5) when the file shows its author removed it, in either of two ways: no host parameter that named it at creation names it now; or the file was written by Embody v6.3.13 or later, which writes an entry for every docked DAT that exists, and the host's entry writes every parameter that names one of its companions. A bare hand-written `name`/`type` entry, and an older file whose host still names the DAT, keep it. When editing a file Embody v6.3.13 or later wrote, a host entry that writes a companion-naming parameter (`callbacks: timer1_callbacks`) needs the companion's own entry beside it (with `dock: timer1` to keep it docked), or the import removes the DAT.
 
 Nesting is recursive — COMPs inside COMPs can have their own `children`. The optional `max_depth` export parameter limits recursion depth (`null` means unlimited). COMPs may also contain an `annotations` array alongside `children` — see [Annotations](#annotations).
 
@@ -1218,6 +1241,8 @@ Detection uses two strategies:
 1. **Palette catalog** (primary): Embody ships a catalog at `embody/Embody/palette_catalog.tsv` built by scanning every `.tox` in TD's installed palette directory. The catalog records each component's `name`, `OPType`, and `min_children` count (264 entries for TD 099.2025.32280). A COMP is detected as a palette if its name matches a catalog entry, its `OPType` matches, and it has at least `min_children // 2` children (a floor that tolerates user modifications while rejecting empty user COMPs that happen to share a palette name).
 2. **Clone expression heuristic** (fallback): if the `clone` parameter points to `/sys/` or references `TDBasicWidgets`, `TDResources`, or `TDTox`, the COMP is detected as a palette. Catches cases where the catalog doesn't cover the current TD build. **Exception**: paths and expressions under `/sys/TDTox/defaultCOMPs/` are explicitly excluded. That directory holds TD's native-operator templates — every freshly-created `buttonCOMP`, `panelCOMP`, etc. clones from there by default, and those are stock types, not palette components. Export them as regular COMPs.
 
+A detected COMP is treated as palette boilerplate only when TouchDesigner can refill it: Enable Cloning is on and its `clone` parameter resolves to a live master. A COMP that merely shares a palette component's name and size has no such master and is ordinary content: it exports in full, never prompts, and can be externalized.
+
 The catalog is loaded into memory by `CatalogManagerExt.EnsureCatalogs()` at startup from the shipped TSV (skipping a runtime scan) or from `.embody/catalog_<build>.json` if already cached locally.
 
 #### Palette Handling
@@ -1236,7 +1261,7 @@ Per-COMP stored decisions take precedence over the project-wide par. To reset a 
 
 ### Sibling Clones
 
-An enabled clone (`enablecloning` on, `clone` resolving) whose master is a sibling COMP in the same network exports as its parameters only: `clone`, `enablecloning`, its custom parameter values, and no `children`. On import, Phase 3 sets the clone reference and TouchDesigner refills the COMP from the master before Phase 5 wires its connectors; a final pass (Phase 8.7) pulses a re-sync. A master, a clone that is itself a clone, a clone with an immune node inside it, or a clone whose master lives elsewhere exports in full. This is the shape to reach for whenever several COMPs share the same internals: one master, clones that differ only in their custom parameter values (32 mandala layers went from 12 children each in the file to their values, 2026-09-16).
+An enabled clone (`enablecloning` on, `clone` resolving) whose master is a sibling COMP in the same network exports as its parameters only: `clone`, `enablecloning`, its custom parameter values, and no `children`. On import, Phase 3 sets the clone reference and TouchDesigner refills the COMP from the master before Phase 5 wires its connectors; a final pass (Phase 8.7) pulses a re-sync. A master, a clone that is itself a clone, a clone with an immune node inside it, or a clone whose master lives elsewhere exports in full. So does an enabled clone holding operators its master does not, with a WARNING: the file shows them, but TouchDesigner removes them at its next clone sync and no rebuild restores them (turn Enable Cloning off on it, or externalize it as TOX, to keep them). This is the shape to reach for whenever several COMPs share the same internals: one master, clones that differ only in their custom parameter values (32 mandala layers went from 12 children each in the file to their values, 2026-09-16).
 
 ## Annotations
 
@@ -1277,11 +1302,17 @@ For nested COMPs, `annotations` appears alongside `children`:
 | `text` | string | No | Only if non-empty. Body text content. |
 | `position` | `[x, y]` | No | Omitted when `[0, 0]` (default). |
 | `size` | `[width, height]` | Yes | Always included — annotations have no standard default size. |
-| `color` | `[r, g, b]` | No | Only if different from the default gray `[0.545, 0.545, 0.545]`. Background color. |
+| `color` | `[r, g, b]` | No | Background color as it evaluates at export. Always written since Embody v6.3.13; older files omit a color near the old fixed gray. |
+| `colorFromNode` | boolean | No | `true` when the background still follows the node color, as on a new annotation. Import then sets the node color to `color` and leaves the background's expression in place. |
+| `nodeColor` | `[r, g, b]` | No | The annotation's own node color, when the background does not follow it and it differs from a new annotation's. |
 | `opacity` | number | No | Only if different from `1.0`. Background opacity (0.0 to 1.0). |
 | `backAlpha` | number | No | Only if different from `1.0`. Background alpha; `0.0` is a value and round-trips. |
 | `titleHeight` | number | No | Only if different from `30`. Title bar height. |
 | `bodyFontSize` | number | No | Only if different from `10`. Body text size. |
+| `utility` | boolean | No | `false` for an annotation that is not a utility operator. Absent means utility, as TouchDesigner creates them. |
+| `parameters` | object | No | Every other parameter on the annotation's own pages that differs from a new annotation's (the OP Viewer page, title alignment, word wrap), and any parameter above that holds an expression or bind instead of a constant. Pulse, Momentary and read-only parameters are not written, nor are the parameters every COMP has (Extensions, Common). Same value format as operator [`parameters`](#built-in-parameters). Applied after the keys above; a name that is not one of the annotation's own parameters is ignored. A custom parameter you add to an annotation is not written: the export logs a WARNING that names it. |
+| `tags` | array of strings | No | Only if non-empty. |
+| `comment` | string | No | Only if non-empty. |
 
 ### Export Behavior
 
@@ -1289,7 +1320,7 @@ Annotation COMPs (`annotateCOMP`) are serialized **exclusively** to the `annotat
 
 ### Import Behavior
 
-Annotations are created during Phase 7a (after operator positions, before file link restoration). Each annotation is created as an `annotateCOMP` with `utility=True` (matching TD's native behavior — annotations are utility operators hidden from `.children`).
+Annotations are created during Phase 7a (after operator positions, before file link restoration). Each annotation is created as an `annotateCOMP` and made a utility operator unless its entry says `utility: false` (TD's native behavior — annotations are utility operators hidden from `.children`).
 
 ---
 
@@ -1341,13 +1372,14 @@ When `clear_first` is set, existing children are destroyed before import — **e
 | 2 | **Create custom parameters** | Custom parameter definitions are created on COMPs (pages, types, ranges, menu entries, defaults). |
 | 2.5 | **Expand sequences** | Built-in/custom parameter sequences (`sequences` key) have their block counts and sequence parameters created before any values are set. *Added in v1.3.* |
 | 3 | **Set parameter values** | Both built-in and custom parameter values are applied. `=` prefix sets expression mode, `~` prefix sets bind mode, all other values set constant mode. A custom parameter whose `value`/`values` was omitted (it equalled its default) is seeded from `default` on every component. An absolute OP-reference value inside the document's `network_path` (a sequence block or custom parameter, from an Embody 6.2.56-or-earlier export) is remapped relative to its owner in the destination -- see [OP-Reference Values](#op-reference-values). `enablecloning: false` is applied before `clone`, so a COMP whose cloning is off is never re-synced from its master. A constant on a Pulse or Momentary parameter is ignored. |
+| 3.5 | **Drop removed companions** | A DAT TouchDesigner docked to a just-created operator is destroyed when the file has no entry for it and shows its author removed it: no host parameter that named it at creation names it now, or the file lists every child (Embody v6.3.13 or later) and the host's entry writes every parameter that names a companion. See [Children and Hierarchy](#children-and-hierarchy). |
 | 4 | **Set flags** | Operator flags are applied. Array entries without `-` prefix set the flag to `true`; entries with `-` prefix set to `false`. |
 | 5 | **Wire connections** | Operator and COMP connections are established. Source references are resolved (sibling name first, then full path). Array position equals input index. |
 | 6 | **Set DAT content** | Text or table data is loaded into DAT operators. |
 | 6a | **Restore storage** | Storage key-value pairs are restored via `op.store()`. `$type` wrappers are deserialized to Python types (tuple, set, bytes). |
 | 7 | **Set positions** | Node positions, sizes, colors, and comments are applied (later phases still follow). Missing position defaults to `[0, 0]`. |
-| 7b | **Set docking** | Docking relationships between operators are restored. |
-| 7a | **Create annotations** | Annotations are created from the `annotations` array (top-level and per-COMP). Each annotation is created as an `annotateCOMP` with `utility=True`, then its mode, title, body text, position, size, color, and opacity are set. |
+| 7b | **Set docking** | Docking relationships between operators are restored; in a file from Embody v5.0.203 or later an entry with no `dock` is undocked. See [Docking](#docking). |
+| 7a | **Create annotations** | Annotations are created from the `annotations` array (top-level and per-COMP). Each annotation is created as an `annotateCOMP`, a utility operator unless its entry says otherwise, then its mode, title, body text, position, size, color, opacity, remaining `parameters`, tags and comment are set. |
 | 8 | **Restore file links** | File/syncfile parameters are restored on externalized DATs. |
 | 8.5 | **Restore TOX content** | `.tox` content is loaded into `tox_ref` shells so their internals are present immediately after import. |
 | 8.6 | **Restore nested TDXN content** | `tdn_ref` shells are imported from their own `.tdxn` files (recursively, with an ancestor-chain cycle guard) so their internals are present immediately after import. Skipped by startup reconstruction and the post-save restore, whose own depth-sorted loops import every tracked TDXN COMP exactly once. See [COMP References](#comp-references-tdn_ref). A rebuilt shell that the externalizations table tracks gets its `_tdn_rel_path` recovery pointer back. |
@@ -1456,7 +1488,7 @@ For most networks, export → import → re-export produces identical `.tdxn` ou
 - Custom parameter definitions (all fields, all styles)
 - Flags, connections, positions, sizes, colors, comments, tags
 - Operator storage (serializable entries only — see [Operator Storage](#operator-storage))
-- Annotations (mode, title, body text, position, size, color, opacity)
+- Annotations (mode, title, body text, position, size, color, opacity, every other parameter on the annotation's own pages that differs from a new annotation's, expressions, tags, comment, the utility flag)
 - DAT text and table content (byte-for-byte when `include_dat_content` is `true`)
 - Float values (stable after the first export — see below)
 - Type defaults and parameter templates (re-computed on each export)
@@ -1465,7 +1497,7 @@ For most networks, export → import → re-export produces identical `.tdxn` ou
 
 **Palette clones** — On first export, a palette-cloned COMP is marked `"palette_clone": true` and its children are skipped. After import, TouchDesigner materializes the children from the clone source. A subsequent re-export will include those children as regular operators. This means the second export is larger than the first. Parameters that match `p.default` but differ from the clone source are preserved (see [Palette Clones](#palette-clones)).
 
-**Color tolerance** — Colors within `0.01` per channel of the default gray `[0.545, 0.545, 0.545]` are treated as default and not exported. A color of `[0.55, 0.55, 0.55]` survives; `[0.546, 0.546, 0.546]` is dropped.
+**Color tolerance** — A color within `0.01` per channel of the one TouchDesigner gives that operator type at creation is treated as untouched and not exported. On build 2025.33230 that is `[0.67, 0.67, 0.67]` for most operators and `[0.55, 0.55, 0.55]` for a Button COMP, so `[0.675, 0.675, 0.675]` on a Noise TOP is dropped and `[0.55, 0.55, 0.55]` on it survives.
 
 **Float precision** — Values are rounded to 10 decimal places on first export. This can change the last digits of very precise values (e.g., `3.14159265358979` → `3.1415926536`). After that first rounding, subsequent exports are stable.
 

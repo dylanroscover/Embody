@@ -501,6 +501,11 @@ class EmbodyExt:
         # ownerComp storage, NOT an instance attribute -- see the
         # _tdn_fingerprints property (must survive extension reinit).
 
+        # path -> (op id, build), from a strategy switch dropping the row
+        # until the new row is written (buildOf). a reinit in between
+        # costs only the number.
+        self._switch_builds: dict = {}
+
         # NOTE: _setupEnvironment() is NOT called here.
         # It runs inside EnvoyExt.Start(), which is invoked after init() and
         # _restoreSettings() have run. Calling it here (based on the baked
@@ -4800,18 +4805,9 @@ class EmbodyExt:
             # the syncfile-backed .tsv (~15ms each, measured), and writing
             # them before saveExternalTox() also advanced the table's build
             # past what was on disk if the save then threw.
-            row_changes = {}
-            if hasattr(oper.par, 'Build'):
-                new_build = oper.par.Build.val + 1
-                oper.par.Build = new_build
-                row_changes['build'] = str(new_build)
-
-            if hasattr(oper.par, 'Date'):
-                oper.par.Date.val = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S UTC")
-
-            if hasattr(oper.par, 'Touchbuild'):
-                oper.par.Touchbuild = app.build
-                row_changes['touch_build'] = app.build
+            new_build = self.buildOf(oper) + 1
+            row_changes = {'build': str(new_build), 'touch_build': app.build}
+            self._writeStamps(oper, Build=new_build, Touchbuild=app.build)
 
             # Issue #86: saveExternalTox() would otherwise write Embot's
             # annotation parts into the .tox -- see _retireVizBeforeWrite.
@@ -4924,18 +4920,14 @@ class EmbodyExt:
             # a second differing value and an extra full rewrite of the
             # syncfile-backed .tsv (~15ms measured -- see _updateRowCells).
             prior_build = None
-            if bump_build and hasattr(oper.par, 'Build'):
-                prior_build = oper.par.Build.val
-                new_build = prior_build + 1
-                oper.par.Build = new_build
-                self._updateRowCells(opPath, {'build': str(new_build)},
+            stamps = {'Touchbuild': app.build}
+            if bump_build:
+                prior_build = self.buildOf(oper)
+                stamps['Build'] = prior_build + 1
+                self._updateRowCells(opPath,
+                                     {'build': str(stamps['Build'])},
                                      strategy='tdn')
-
-            if hasattr(oper.par, 'Date'):
-                oper.par.Date.val = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S UTC")
-
-            if hasattr(oper.par, 'Touchbuild'):
-                oper.par.Touchbuild = app.build
+            self._writeStamps(oper, **stamps)
 
             abs_path = str(self.buildAbsolutePath(rel_path))
             result = self.my.ext.TDXN.ExportNetwork(
@@ -4947,7 +4939,9 @@ class EmbodyExt:
                 # file's header on every unchanged save, and the gap grows.
                 skipped = bool(result.get('skipped'))
                 if skipped and prior_build is not None:
-                    oper.par.Build = prior_build
+                    stamp = self.stampPar(oper, 'Build')
+                    if stamp is not None:
+                        stamp.val = prior_build
                     self._updateRowCells(opPath, {'build': str(prior_build)},
                                          strategy='tdn')
                 self.param_tracker.updateParamStore(oper)
@@ -5036,14 +5030,48 @@ class EmbodyExt:
             self.Log(f'checkpoint failed for {opPath}', 'WARNING', str(e))
             return False
 
-    # Embody's own About-page stamps; no .tdxn ever carries them (TDXNExt)
-    _ABOUT_PARS = frozenset({'Build', 'Date', 'Touchbuild'})
+    # Embody's own About-page stamps and their styles; no .tdxn ever
+    # carries them (TDXNExt._EMBODY_ABOUT_PARS)
+    _ABOUT_PARS = {'Build': 'Int', 'Date': 'Str', 'Touchbuild': 'Str'}
+
+    @staticmethod
+    def isStamp(par) -> bool:
+        """True for one of Embody's stamps: that name, that style, on the
+        About page. The same name on another page or in another style is
+        the user's own parameter, never read, written or dropped as a
+        stamp; the table row then carries the build alone."""
+        return (par.name in EmbodyExt._ABOUT_PARS and par.isCustom
+                and par.style == EmbodyExt._ABOUT_PARS[par.name]
+                and par.page.name == 'About')
+
+    def stampPar(self, oper: OP, name: str) -> Optional[Any]:
+        """Embody's stamp `name` on oper, or None (see isStamp)."""
+        par = getattr(oper.par, name, None)
+        return par if par is not None and self.isStamp(par) else None
+
+    def buildOf(self, oper: OP) -> int:
+        """oper's build number: its stamp, else its table row, else the one
+        a strategy switch took from the row it dropped, else 1."""
+        par = self.stampPar(oper, 'Build')
+        try:
+            return int(par.eval() if par is not None
+                       else self._cellVal(oper.path, 'build'))
+        except (ValueError, TypeError):
+            # held with the COMP's id: a new COMP at the path starts at 1
+            op_id, build = self._switch_builds.get(oper.path, (None, 1))
+            return build if op_id == oper.id else 1
+
+    def _writeStamps(self, oper: OP, **values) -> None:
+        """Set the stamps oper has, with Date always now."""
+        values['Date'] = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S UTC")
+        for name, value in values.items():
+            par = self.stampPar(oper, name)
+            if par is not None:
+                par.val = value
 
     def hasUserCustomPars(self, oper: OP) -> bool:
         """True when oper has custom pars beyond Embody's About-page stamps."""
-        return any(not (p.name in self._ABOUT_PARS
-                        and getattr(p.page, 'name', None) == 'About')
-                   for p in oper.customPars)
+        return any(not self.isStamp(p) for p in oper.customPars)
 
     def _fileHasUserPars(self, custom_pars) -> bool:
         """A .tdxn root's custom_pars hold more than an About-stamp page."""
@@ -5054,7 +5082,7 @@ class EmbodyExt:
         except Exception:
             return True
         return any(not (d.get('page') == 'About'
-                        and d.get('name') in self._ABOUT_PARS)
+                        and self.my.ext.TDXN.isStampDef(d))
                    for d in flat if isinstance(d, dict))
 
     def _refusesEmptyTDXNOverwrite(self, oper, abs_path: str,
@@ -6591,7 +6619,7 @@ class EmbodyExt:
         their session values, so a status flip must not mark the COMP dirty
         and trigger a byte-identical main-thread re-export.
         """
-        skip = set(EmbodyExt._ABOUT_PARS)
+        skip = set()
         shortcut = EmbodyExt._registryShortcut(operator)
         if shortcut:
             skip |= set(EmbodyExt._TRANSIENT_STATUS_PARS.get(shortcut, ()))
@@ -6599,8 +6627,8 @@ class EmbodyExt:
         out = []
         for p in operator.pars():
             try:
-                if (p.name in skip and p.mode.name == 'CONSTANT') \
-                        or p.isDefault:
+                if ((p.name in skip or EmbodyExt.isStamp(p))
+                        and p.mode.name == 'CONSTANT') or p.isDefault:
                     continue
                 mode = p.mode.name
                 if mode == 'EXPRESSION':
@@ -7479,8 +7507,8 @@ class EmbodyExt:
             strategy = 'tox'
             self._setupCompForExternalization(oper, rel_file_path, save_file_path)
             dirty = oper.dirty
-            build_num = int(oper.par.Build.eval()) if hasattr(oper.par, 'Build') else 1
-            touch_build = str(oper.par.Touchbuild.eval()) if hasattr(oper.par, 'Touchbuild') else app.build
+            build_num = self.buildOf(oper)
+            touch_build = app.build
             self.param_tracker.updateParamStore(oper)
         else:  # DAT
             ext = str(save_file_path).rsplit('.', 1)[-1] if '.' in str(save_file_path) else ''
@@ -7527,8 +7555,9 @@ class EmbodyExt:
         abs_path = self.buildAbsolutePath(rel_path)
         if self._refusesEmptyTDXNOverwrite(oper, str(abs_path)):
             timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S UTC")
-            self._addToTable(oper, str(rel_path), timestamp, False, 1,
-                             app.build, self._TDXN_STRATEGY_CELL)
+            self._addToTable(oper, str(rel_path), timestamp, False,
+                             self.buildOf(oper), app.build,
+                             self._TDXN_STRATEGY_CELL)
             self.Log(f"Adopted existing {rel_path} for empty '{oper.path}' "
                      f"without overwriting it -- reconstruct from the file, or "
                      f"Save from the manager to replace it", "WARNING")
@@ -7540,24 +7569,28 @@ class EmbodyExt:
         except Exception as e:
             self.Log(f"Error creating directory {abs_path.parent}", "ERROR", str(e))
 
-        # Setup build parameters
-        build_page = mod.embody_pardef.ensureCustomPage(oper, 'About')
-
-        current_build = 1
-        if hasattr(oper.par, 'Build'):
-            current_build = oper.par.Build.eval()
-        self.setupBuildParameters(oper, build_page, current_build, app.build)
-
-        result = self.my.ext.TDXN.ExportNetwork(
-            root_path=oper.path, output_file=str(abs_path))
+        # Build stamps. A COMP that is TOX has them already: kept whole
+        # here so a failed export hands them back.
+        prior_stamps = {
+            name: {attr: getattr(par, attr) for attr in self._STAMP_STATE}
+            for name, par in ((n, self.stampPar(oper, n))
+                              for n in sorted(self._ABOUT_PARS))
+            if par is not None}
+        had_about = any(p.name == 'About' for p in oper.customPages)
+        build_num = self.buildOf(oper)
+        try:
+            self.setupBuildParameters(oper, build_num, app.build)
+            result = self.my.ext.TDXN.ExportNetwork(
+                root_path=oper.path, output_file=str(abs_path))
+        except Exception as e:
+            # raised from here, the tag stayed on with nothing tracked
+            result = {'error': str(e)}
 
         if result.get('success'):
             timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S UTC")
-            build_num = int(oper.par.Build.eval()) if hasattr(oper.par, 'Build') else 1
-            touch_build = str(oper.par.Touchbuild.eval()) if hasattr(oper.par, 'Touchbuild') else app.build
             self.param_tracker.updateParamStore(oper)
             self._addToTable(oper, str(rel_path), timestamp, False,
-                             build_num, touch_build,
+                             build_num, app.build,
                              self._TDXN_STRATEGY_CELL)
             # Prime the dirty-detection baseline now, on the just-exported
             # (clean) network, so the dirty indicator is correct immediately
@@ -7578,11 +7611,40 @@ class EmbodyExt:
             # user strips the tag by hand.
             for spelling in self._tdxnTags():
                 oper.tags.discard(spelling)
+            for name, state in prior_stamps.items():
+                par = getattr(oper.par, name)
+                for attr in self._STAMP_STATE:
+                    if state[attr] is not None:
+                        setattr(par, attr, state[attr])
+            self._dropNewStamps(oper, prior_stamps, had_about)
+            self._removeEmptyParents(abs_path)
             self.Log(
                 f"TDXN export failed for {oper.path}: {result.get('error')} "
                 f"-- tag rolled back, fix the error and re-tag to retry"
                 f"{self._keptTaggedChildrenNote(oper)}",
                 "ERROR")
+
+    # what a stamp changes on a parameter that was already there; mode
+    # last, since setting val or expr moves it
+    _STAMP_STATE = ('label', 'readOnly', 'val', 'expr', 'bindExpr', 'mode')
+
+    def _dropNewStamps(self, oper: OP, prior_stamps: dict,
+                       had_about: bool) -> None:
+        """Undo the stamps a failed first export made: only the pars absent
+        from prior_stamps, and the About page only when this call made it
+        and nothing else is on it. The one place a stamp is destroyed; a
+        user's own par or page is never in reach (issue #209 review). Its
+        floor, as embody-code-conventions asks of any Par.destroy(): at
+        most the three stamps this call itself made, seconds old."""
+        for name in set(self._ABOUT_PARS) - set(prior_stamps):
+            par = self.stampPar(oper, name)
+            if par is not None:
+                par.destroy()
+        if had_about:
+            return
+        page = next((p for p in oper.customPages if p.name == 'About'), None)
+        if page is not None and not page.pars:
+            page.destroy()
 
     def _keptTaggedChildrenNote(self, oper: OP) -> str:
         """Sentence naming the TDXN-tagged COMPs inside oper, or ''.
@@ -7657,24 +7719,8 @@ class EmbodyExt:
 
     def _setupCompForExternalization(self, oper, rel_file_path, save_file_path):
         """Configure a COMP for TOX externalization."""
-        # Setup build info page
-        build_page = mod.embody_pardef.ensureCustomPage(oper, 'About')
-        
-        current_build = 1
-        if hasattr(oper.par, 'Build'):
-            current_build = oper.par.Build.eval()
-        else:
-            for row in range(1, self.Externalizations.numRows):
-                if self._cellVal(row, 'path') == oper.path:
-                    try:
-                        current_build = int(self._cellVal(row, 'build'))
-                    except (ValueError, TypeError) as e:
-                        self.Log(f"Failed to parse build number for {oper.path}: {e}", "DEBUG")
-                        pass
-                    break
-        
-        self.setupBuildParameters(oper, build_page, current_build, app.build)
-        
+        self.setupBuildParameters(oper, self.buildOf(oper), app.build)
+
         # Set external path
         if not oper.par.externaltox.eval():
             oper.par.externaltox = rel_file_path
@@ -7767,6 +7813,7 @@ class EmbodyExt:
         The dirty ARG is accepted for caller compatibility but routed to
         the runtime store -- the tsv's dirty column stays blank by
         contract (runtime-only since 2026-08-20)."""
+        self._switch_builds.pop(oper.path, None)
         self._setDirtyState(oper.path, dirty)
         dirty = ''
         normalized_path = self.normalizePath(rel_file_path)
@@ -7847,22 +7894,25 @@ class EmbodyExt:
             oper.par.file.readOnly = False
         self.Log(f"Removed '{oper.path}'", "SUCCESS")
 
-    def setupBuildParameters(self, oper: COMP, build_page: Any, build_num: int, touch_build: Union[str, int]) -> None:
-        """Setup build tracking parameters on a COMP."""
-        # Get-or-create through embody_pardef (issue #94, WP5): the schema
-        # (label, readOnly) is re-asserted on every call; the value is the
-        # build's, written below. These are Embody-owned stamps, not user
-        # settings, so assigning .val here is correct.
-        ensure = mod.embody_pardef.ensureCustomPar
-        build_par = ensure(oper, build_page, 'Build', 'Int',
-                           label='Build Number', readOnly=True)
-        build_par.val = build_num
-        date_par = ensure(oper, build_page, 'Date', 'Str',
-                          label='Build Date', readOnly=True)
-        date_par.val = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S UTC")
-        touch_par = ensure(oper, build_page, 'Touchbuild', 'Str',
-                           label='Touch Build', readOnly=True)
-        touch_par.val = touch_build
+    _STAMP_LABELS = {'Build': 'Build Number', 'Date': 'Build Date',
+                     'Touchbuild': 'Touch Build'}
+
+    def setupBuildParameters(self, oper: COMP, build_num: int,
+                             touch_build: Union[str, int]) -> None:
+        """Stamp oper's About page with its build, the date and TD's build.
+
+        Get-or-create through embody_pardef (issue #94, WP5): label and
+        readOnly are re-asserted on every call and the value is the
+        build's. A name the user's own parameter holds is skipped (see
+        isStamp), and the page is made only for a stamp that lands on it.
+        """
+        held = {p.tupletName for p in oper.customPars if not self.isStamp(p)}
+        for name in sorted(set(self._ABOUT_PARS) - held):
+            mod.embody_pardef.ensureCustomPar(
+                oper, mod.embody_pardef.ensureCustomPage(oper, 'About'),
+                name, self._ABOUT_PARS[name],
+                label=self._STAMP_LABELS[name], readOnly=True)
+        self._writeStamps(oper, Build=build_num, Touchbuild=touch_build)
 
     def _reconstructAboutPage(self, comp: 'COMP', comp_path: str) -> None:
         """Reconstruct Embody's About custom page from externalizations.tsv.
@@ -7884,12 +7934,11 @@ class EmbodyExt:
         ts_cell = self.Externalizations[comp_path, 'timestamp']
         date_str = (ts_cell.val if hasattr(ts_cell, 'val') else str(ts_cell)) if ts_cell else ''
 
-        build_page = mod.embody_pardef.ensureCustomPage(comp, 'About')
-
-        self.setupBuildParameters(comp, build_page, build_num, touch_build)
-        # Override Date with TSV timestamp (not current time from setupBuildParameters)
-        if hasattr(comp.par, 'Date'):
-            comp.par.Date.val = date_str
+        self.setupBuildParameters(comp, build_num, touch_build)
+        # the row's timestamp, not setupBuildParameters' now
+        date = self.stampPar(comp, 'Date')
+        if date is not None:
+            date.val = date_str
 
     # ==========================================================================
     # CONTINUITY & RENAME HANDLING
@@ -9431,8 +9480,10 @@ class EmbodyExt:
             timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S UTC")
             if oper.family == 'COMP':
                 strategy = 'tox'
-                build_num = int(oper.par.Build.eval())
-                touch_build = str(oper.par.Touchbuild.eval())
+                build_num = self.buildOf(oper)
+                stamp = self.stampPar(oper, 'Touchbuild')
+                touch_build = (str(stamp.eval()) if stamp is not None
+                               else app.build)
             else:
                 strategy = oper.type
                 build_num = ''
@@ -10077,6 +10128,8 @@ class EmbodyExt:
     def _removeCompStrategy(self, oper: OP, tag: str) -> None:
         """Remove a COMP strategy tag and clean up its externalization."""
         delete_file = self._shouldDeleteFile()
+        # the row goes; the next strategy's row takes the number (buildOf)
+        self._switch_builds[oper.path] = (oper.id, self.buildOf(oper))
         oper.tags.discard(tag)
         if tag == self.my.par.Toxtag.val:
             rel_file_path = self.getExternalPath(oper)
@@ -10122,6 +10175,8 @@ class EmbodyExt:
                                 return
                             if fp.is_file() and self.my.ext.TDXN.is_tdxn_network_file(fp):
                                 fp.unlink()
+                                self._removeEmptyParents(self.buildAbsolutePath(
+                                    self.normalizePath(rp)))
                                 self.Log(f'Removed TDXN externalization for {opp} ({rp})', 'SUCCESS')
                             else:
                                 debug(f"_delete skipped: is_file={fp.is_file()} suffix={fp.suffix}")
@@ -10133,6 +10188,23 @@ class EmbodyExt:
                 # no longer exist (the parent COMP was deleted/lost).
                 self._removeOrphanedTDXNChildren(op_path, delete_file=delete_file)
                 return
+
+    def _removeEmptyParents(self, file_path: Path) -> None:
+        """Remove the folders a deleted file left empty, walking up. rmdir
+        only, so a folder in use stops the walk; never the project folder
+        or anything outside it, however the row spells its way there ('..').
+        Takes the path as buildAbsolutePath gives it, not resolved: the
+        walk stops at a link (rmdir removes a link whatever it points at,
+        and its emptied target leaves it dangling)."""
+        root = Path(project.folder).resolve()
+        folder = Path(file_path).parent
+        while (root in folder.resolve().parents
+               and folder.resolve() == folder.parent.resolve() / folder.name):
+            try:
+                folder.rmdir()
+            except OSError:
+                return
+            folder = folder.parent
 
     def _rowReferencesFile(self, rel_path: str) -> bool:
         """True when any externalizations row still points at rel_path."""
@@ -10400,9 +10472,9 @@ class EmbodyExt:
         Returns whether oper carries the tag afterwards: False for a
         refusal, and for a TDXN tag whose first export failed and rolled
         back (_handleTDXNAddition). A TOX COMP switched to TDXN keeps its
-        .tox, row and link while that export runs, so a failed one leaves
-        it TOX (issue #209); a deferred one (unsaved project) drops them
-        with the tag kept, as before."""
+        .tox, row and link until that export has written its file: one
+        that fails, or is put off by an unsaved project, leaves it TOX
+        (issue #209)."""
         reason = self._tagRefusal(oper, tag)
         if reason:
             self.Log(f"Refusing to tag '{oper.path}': {reason}", 'WARNING')
@@ -10447,9 +10519,13 @@ class EmbodyExt:
                 if oper.par.externaltox.eval():
                     rel_file_path = self.normalizePath(oper.par.externaltox.eval())
                     timestamp = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S UTC")
+                    # this row is the one a switch's number waited for
+                    op_id, build = self._switch_builds.pop(
+                        oper.path, (None, ''))
                     self.Externalizations.appendRow([
                         oper.path, oper.type, 'tox', rel_file_path,
-                        timestamp, oper.dirty, '', ''
+                        timestamp, oper.dirty,
+                        build if op_id == oper.id else '', ''
                     ])
                     self.Log(f"Added existing TOX externalization to table", "SUCCESS")
             elif oper.family == "COMP" and tag in self._tdxnTags():
@@ -10458,16 +10534,26 @@ class EmbodyExt:
                     oper.color = prior_color  # rolled back: see docstring
                     if replaced_tox:
                         oper.tags.add(self.my.par.Toxtag.val)
+                elif replaced_tox and not self._getStrategyFilePath(
+                        oper.path, 'tdn'):
+                    # export put off (unsaved project): the .tox is still
+                    # the only copy on disk, so the switch waits too
+                    oper.tags.discard(tag)
+                    oper.tags.add(self.my.par.Toxtag.val)
+                    oper.color = prior_color
+                    self.Log(f"'{oper.path}' stays TOX until the project is "
+                             f"saved: save it, then switch to TDXN", 'WARNING')
                 elif replaced_tox:
                     # removeListerRow strips every Embody tag, the colour
                     # and the tracker entry along with the TOX row
                     self._removeCompStrategy(oper, self.my.par.Toxtag.val)
+                    # the TDXN row is in already: no row waits for the number
+                    self._switch_builds.pop(oper.path, None)
                     oper.tags.add(tag)
                     oper.color = color
-                    if self._getStrategyFilePath(oper.path, 'tdn'):
-                        self.param_tracker.updateParamStore(oper)
-                        # the export's baseline still held the .tox link
-                        self._storeTDXNFingerprint(oper)
+                    self.param_tracker.updateParamStore(oper)
+                    # the export's baseline still held the .tox link
+                    self._storeTDXNFingerprint(oper)
 
         return tag in oper.tags
 
@@ -10574,7 +10660,7 @@ class EmbodyExt:
         while node is not None and node.path != '/':
             if node.family == 'COMP' and (
                     node.type == 'annotate'
-                    or self.my.ext.TDXN._isPaletteClone(node)):
+                    or self.my.ext.TDXN._isRestorablePaletteClone(node)):
                 return None
             node = node.parent()
 
@@ -11197,18 +11283,8 @@ class EmbodyExt:
                 try:
                     if full_path.is_file():
                         full_path.unlink()
-
-                        # Clean up empty parent directories
-                        parent_dir = full_path.parent
-                        while parent_dir.exists() and parent_dir != Path(project.folder):
-                            try:
-                                if not any(parent_dir.iterdir()):
-                                    parent_dir.rmdir()
-                                    parent_dir = parent_dir.parent
-                                else:
-                                    break
-                            except OSError:
-                                break
+                        self._removeEmptyParents(
+                            self.buildAbsolutePath(normalized_path))
                     else:
                         self.Log(f"No file found: {normalized_path}", "WARNING")
                 except Exception as e:
@@ -12493,7 +12569,8 @@ class EmbodyExt:
 
         No below a nested TDXN row, a TOX/TDXN/exclude-tagged COMP, a clone
         or replicant (TDXNExt._isInsideNestedExternalization and
-        _isInsideCloneOrReplicant, the exporter-side walks), a palette clone,
+        _isInsideCloneOrReplicant, the exporter-side walks), a palette clone
+        TD can refill (TDXNExt._isRestorablePaletteClone),
         or an annotate widget (its tables once got filed as bogus per-DAT
         files). The one walk the externalize-candidate and storage finders share
         (issue #109). `cache` memoizes by (comp, parent) within one sweep.
@@ -12508,7 +12585,7 @@ class EmbodyExt:
         while (not outside and p is not None and p.path != comp.path
                and p.path != '/'):
             outside = (p.path in tdxn_paths or p.type == 'annotate'
-                       or self.my.ext.TDXN._isPaletteClone(p))
+                       or self.my.ext.TDXN._isRestorablePaletteClone(p))
             p = p.parent()
         if cache is not None:
             cache[key] = not outside
@@ -12613,7 +12690,7 @@ class EmbodyExt:
                 # storage is palette boilerplate, never user content.
                 if (target.path in seen
                         or self.my.ext.TDXN._hasExcludeTag(target)
-                        or self.my.ext.TDXN._isPaletteClone(target)):
+                        or self.my.ext.TDXN._isRestorablePaletteClone(target)):
                     continue
                 if target.path == comp_path:
                     if self._isNestedTDXNShell(comp, tdxn_paths):
@@ -14013,7 +14090,10 @@ class EmbodyExt:
             win.par.winclose.pulse()
 
     def resetOpColor(self, oper: OP) -> None:
-        """reset operator to Embody's default node color.
+        """Give an operator back the node colour TD creates its type with.
+        It varies by type and build (TDXNExt.creationColor); a fixed 0.55
+        left an untagged node darker than a new one and, once the export
+        compared per type, wrote a colour into its parent's .tdxn.
 
         Annotations are exempt. Making the removal primitives utility-aware
         newly exposed annotateCOMPs to this call (bare op() used to return
@@ -14023,7 +14103,11 @@ class EmbodyExt:
         if oper is not None and oper.family == 'COMP' \
                 and oper.type == 'annotate':
             return
-        oper.color = (0.55, 0.55, 0.55)
+        try:
+            created = self.my.ext.TDXN.creationColor(oper)
+        except Exception:
+            created = None  # cleanup paths (uninstall) must not stop here
+        oper.color = created or (0.55, 0.55, 0.55)
 
     def getProjectFolder(self) -> str:
         """Get project folder path."""

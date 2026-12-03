@@ -50,6 +50,14 @@ A save never shows a dialog: TouchDesigner has the `.toe` open for writing, and 
 - **"Tdxndatsafety = 'externalize': dialogs stayed suppressed"**: the deferred filing of unexternalized DATs gave up because a save or test run kept dialogs suppressed. Nothing is lost -- the content stays in the `.tdxn` -- and the next save retries.
 - **"TDXN content check failed (export continues)"** (an **ERROR**): the save-time content report hit an internal error. The export and strip still ran; please report the log line.
 
+### An Export Logged "Creation-state probe failed" or "Annotation probe failed"
+
+To leave out what TouchDesigner sets by itself, an export creates one throwaway operator of each type and reads its state. When that fails, the export logs this **WARNING** and compares operators of that type against parameter defaults instead, for that export only. The file it writes can then miss a setting you returned to its default where TouchDesigner creates the type with another value, so a rebuild from it brings TouchDesigner's value back. The probe runs once more at the next export. A file written while it failed is rewritten the next time its COMP changes, or at once with **Save tdxn** in the tagger (`save_externalization`). A type TouchDesigner cannot create on this machine (a device operator without its driver) logs the warning twice and is compared against defaults for the rest of the session.
+
+**Annotation probe failed** is the same failure for annotations, with a different loss: nothing is compared, so that export writes no annotation's node color, its link to the node color, or its parameters (the OP Viewer page, expressions), and a rebuild from the file loses them. Fix it the same way.
+
+Two more warnings belong to this family. **On-the-fly default probe failed for ...** is logged beside a failed probe and needs nothing of its own. **No creation-state probe for ...: TD has no class of that name** names an operator type this TouchDesigner build does not know by that name; its operators are compared against parameter defaults.
+
 ### A COMP Was "Left Alone" or a Save Was "REFUSED"
 
 Both mean a TOX-tracked COMP's **External .tox** now points at a different file than the one Embody tracks for it -- usually because your own project code switched it (for example, loading a per-machine variant on startup). Embody treats that as your choice:
@@ -63,6 +71,10 @@ If the COMP was never meant to be tracked (a `tox` tag that predates Embody), re
 
 - **"Refusing to tag '...'"** (a **WARNING**): the operator can never be externalized: Embody itself or anything inside it, TouchDesigner's system COMPs (`/perform`, `/ui`, `/sys`, `/local`) or anything inside them, the root `/`, an annotation, or a TOX tag on the COMP that holds Embody (tag that one TDXN). A tag typed by hand on such an operator logs **"Not externalizing '...'"** instead. See [What stays out](externalization.md#what-stays-out).
 - **The "Embody -- Embody Is Tracking Itself" dialog** appears after updating a project that Externalize Full Project over-tagged in Embody 6.2.75 or earlier. See [Cleaning up after Embody 6.2.75 or earlier](externalization.md#cleaning-up-after-embody-6275-or-earlier).
+
+### My Own Build, Date or Touchbuild Parameter Was Relabelled and Locked
+
+Embody 6.3.11 and earlier treated any custom parameter named `Build`, `Date` or `Touchbuild` on an externalized COMP as its own build stamp, whatever page it was on. One in the stamp's own style (an Int `Build`, a Str `Date` or `Touchbuild`) was relabelled, made read-only and overwritten on every save; one in another style made externalizing the COMP fail. From 6.3.13 only a parameter in that style on a page named `About` is a stamp, and yours is left alone. One case remains: your own Int `Build`, or Str `Date` or `Touchbuild`, on a page you named `About` is still taken for a stamp, so rename the parameter or the page. A parameter already taken over stays as it was left, because Embody cannot know what it held: clear **Read Only** on it in the Component Editor, and set its label and value again.
 
 ### Cross-Platform Issues
 

@@ -2,9 +2,9 @@
   {
     "slug": "murmuration",
     "kind": "tdxn",
-    "key": "c580b2523a3c8936c35212a7c895fb8933955a75d1ded4a33a7ffc5438bcb89f",
-    "sha256": "c580b2523a3c8936c35212a7c895fb8933955a75d1ded4a33a7ffc5438bcb89f",
-    "size": 13631,
+    "key": "69f2787a6467c3920d22467aba2be939faa13c3858ea65ef94539762e5ff3c19",
+    "sha256": "69f2787a6467c3920d22467aba2be939faa13c3858ea65ef94539762e5ff3c19",
+    "size": 13370,
     "content_type": "application/json",
     "path": "specimens/simulation/murmuration.tdxn"
   },
@@ -29,9 +29,9 @@
   {
     "slug": "reaction-diffusion",
     "kind": "tdxn",
-    "key": "f13b413e61f31cc52288c4940b48a51d51880320e9741db4f52d9c4850c4b69f",
-    "sha256": "f13b413e61f31cc52288c4940b48a51d51880320e9741db4f52d9c4850c4b69f",
-    "size": 6784,
+    "key": "28a7710f074c9809c037c829da95f52d93f597afe56fb2c1a64b20ca42c54a2d",
+    "sha256": "28a7710f074c9809c037c829da95f52d93f597afe56fb2c1a64b20ca42c54a2d",
+    "size": 6691,
     "content_type": "application/json",
     "path": "specimens/generative/reaction-diffusion.tdxn"
   },
@@ -56,9 +56,9 @@
   {
     "slug": "kaleidoscope",
     "kind": "tdxn",
-    "key": "d5c2d9fba5c73b85d86ad683d749f81d77a1c00a82b0f8a3554385b36fac01b1",
-    "sha256": "d5c2d9fba5c73b85d86ad683d749f81d77a1c00a82b0f8a3554385b36fac01b1",
-    "size": 7939,
+    "key": "19e92dbd765c3518c83a64a32ffa855a08d35d7b1938d81576a823d88239e1d8",
+    "sha256": "19e92dbd765c3518c83a64a32ffa855a08d35d7b1938d81576a823d88239e1d8",
+    "size": 7829,
     "content_type": "application/json",
     "path": "specimens/compositing/kaleidoscope.tdxn"
   },
@@ -83,9 +83,9 @@
   {
     "slug": "noise-terrain",
     "kind": "tdxn",
-    "key": "aa66136a6d59ec3ef1deda1e786a913b0a98cf1fb0bd91ea65c4a88702f3f533",
-    "sha256": "aa66136a6d59ec3ef1deda1e786a913b0a98cf1fb0bd91ea65c4a88702f3f533",
-    "size": 23723,
+    "key": "3c91268df4a270bf787995a1d0535cf0136edf5109aeff4af685814c9fe142c1",
+    "sha256": "3c91268df4a270bf787995a1d0535cf0136edf5109aeff4af685814c9fe142c1",
+    "size": 23160,
     "content_type": "application/json",
     "path": "specimens/3d/noise-terrain.tdxn"
   },
@@ -110,9 +110,9 @@
   {
     "slug": "plasma-interference",
     "kind": "tdxn",
-    "key": "b6e2814e8e8b230bb8967f4e3d01a0bebcabcc9a0fc16f74da2428534f355ff2",
-    "sha256": "b6e2814e8e8b230bb8967f4e3d01a0bebcabcc9a0fc16f74da2428534f355ff2",
-    "size": 6914,
+    "key": "8017cc1a9b57dd30686119dd1905c74b67e82a71ffab0ebf5340e0b577b234bb",
+    "sha256": "8017cc1a9b57dd30686119dd1905c74b67e82a71ffab0ebf5340e0b577b234bb",
+    "size": 6847,
     "content_type": "application/json",
     "path": "specimens/generative/plasma-interference.tdxn"
   },
@@ -137,9 +137,9 @@
   {
     "slug": "mandelbulb-march",
     "kind": "tdxn",
-    "key": "bbb8fd3067e2e283e16135f84a8877465526f3fa1d63f76b176e15786787e080",
-    "sha256": "bbb8fd3067e2e283e16135f84a8877465526f3fa1d63f76b176e15786787e080",
-    "size": 10191,
+    "key": "8e8f50f66561b5811b45da256eb828832f9c23bffa44410d4b129a129f734d66",
+    "sha256": "8e8f50f66561b5811b45da256eb828832f9c23bffa44410d4b129a129f734d66",
+    "size": 10124,
     "content_type": "application/json",
     "path": "specimens/raymarching-sdf/mandelbulb-march.tdxn"
   },
@@ -164,9 +164,9 @@
   {
     "slug": "prismatic-strata",
     "kind": "tdxn",
-    "key": "3bdb820e01dbdb5ef1b3d4bec77a16a21dd4da8e3e4e1f7ce439a09b185160cd",
-    "sha256": "3bdb820e01dbdb5ef1b3d4bec77a16a21dd4da8e3e4e1f7ce439a09b185160cd",
-    "size": 34243,
+    "key": "dbb37ecbd53793013c00d6afe50bb9131337b8f88918f8c97c7812a51c9d8e30",
+    "sha256": "dbb37ecbd53793013c00d6afe50bb9131337b8f88918f8c97c7812a51c9d8e30",
+    "size": 34011,
     "content_type": "application/json",
     "path": "specimens/generative/prismatic-strata.tdxn"
   },
@@ -182,9 +182,9 @@
   {
     "slug": "mandala",
     "kind": "tdxn",
-    "key": "3788fde3c9e2217d951901f957f36242a242aa8be5c146ea9104f96807bbbcc8",
-    "sha256": "3788fde3c9e2217d951901f957f36242a242aa8be5c146ea9104f96807bbbcc8",
-    "size": 89571,
+    "key": "87a81de16795e2300d40b4dd9cbcdd3bb4d43523b0640d613b90e7ab99dd1b52",
+    "sha256": "87a81de16795e2300d40b4dd9cbcdd3bb4d43523b0640d613b90e7ab99dd1b52",
+    "size": 88747,
     "content_type": "application/json",
     "path": "specimens/generative/mandala.tdxn"
   },
@@ -200,9 +200,9 @@
   {
     "slug": "thermite-and-freon",
     "kind": "tdxn",
-    "key": "453cc35654105b78ee3877d4b34026150a320c9db34ea51a73d67350c5f77b5f",
-    "sha256": "453cc35654105b78ee3877d4b34026150a320c9db34ea51a73d67350c5f77b5f",
-    "size": 130968,
+    "key": "cd8e08c582d3aeafd9bae8cc42b9a207a6a29bbb1cce8c89a008c9a8eac35697",
+    "sha256": "cd8e08c582d3aeafd9bae8cc42b9a207a6a29bbb1cce8c89a008c9a8eac35697",
+    "size": 130433,
     "content_type": "application/json",
     "path": "specimens/simulation/thermite-and-freon.tdxn"
   },
@@ -218,9 +218,9 @@
   {
     "slug": "tile-zoom-type",
     "kind": "tdxn",
-    "key": "f187a39bc552f38b96a2e802dd3fd19c1a4d02aad368f5634d43cc8d865fbf91",
-    "sha256": "f187a39bc552f38b96a2e802dd3fd19c1a4d02aad368f5634d43cc8d865fbf91",
-    "size": 15740,
+    "key": "e8e060200f79065363de0755fe3d519a490825705267e20fff0cb8e5d95042f1",
+    "sha256": "e8e060200f79065363de0755fe3d519a490825705267e20fff0cb8e5d95042f1",
+    "size": 15621,
     "content_type": "application/json",
     "path": "specimens/compositing/tile-zoom-type.tdxn"
   },
@@ -245,9 +245,9 @@
   {
     "slug": "ember-plume",
     "kind": "tdxn",
-    "key": "c6313eb45ee7cbf88f16777c253c217d17d839f1af206fbfb3339e20c2f97d3d",
-    "sha256": "c6313eb45ee7cbf88f16777c253c217d17d839f1af206fbfb3339e20c2f97d3d",
-    "size": 8212,
+    "key": "64cd8c30b6a2e7e38db8c6361a19fabfb21fd296814b39b0ba9f3cae5e4b27e3",
+    "sha256": "64cd8c30b6a2e7e38db8c6361a19fabfb21fd296814b39b0ba9f3cae5e4b27e3",
+    "size": 7843,
     "content_type": "application/json",
     "path": "specimens/simulation/ember-plume.tdxn"
   },
@@ -272,9 +272,9 @@
   {
     "slug": "strange-attractor",
     "kind": "tdxn",
-    "key": "9abb7e257249dbc007240a7252a6fffea36007742eeb9a783c0f09c4e6bbf08d",
-    "sha256": "9abb7e257249dbc007240a7252a6fffea36007742eeb9a783c0f09c4e6bbf08d",
-    "size": 12018,
+    "key": "3224e92f0b4618253129a10a2b76becfa3decfacbd9eda9fe37d4727d9b6ed8f",
+    "sha256": "3224e92f0b4618253129a10a2b76becfa3decfacbd9eda9fe37d4727d9b6ed8f",
+    "size": 11675,
     "content_type": "application/json",
     "path": "specimens/simulation/strange-attractor.tdxn"
   },
@@ -299,9 +299,9 @@
   {
     "slug": "flow-field",
     "kind": "tdxn",
-    "key": "aa12faaffcc0a4600da86e6022ac99387a3e32bfd3588b705e907d4285f57be9",
-    "sha256": "aa12faaffcc0a4600da86e6022ac99387a3e32bfd3588b705e907d4285f57be9",
-    "size": 14577,
+    "key": "cad2a3f4541570731739dab02d198f01782e2784fbbfc811ff3cdefee0106db8",
+    "sha256": "cad2a3f4541570731739dab02d198f01782e2784fbbfc811ff3cdefee0106db8",
+    "size": 14142,
     "content_type": "application/json",
     "path": "specimens/simulation/flow-field.tdxn"
   },

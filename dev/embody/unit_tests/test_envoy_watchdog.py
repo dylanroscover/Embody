@@ -1839,7 +1839,7 @@ class TestStartupBudget(EnvoyWatchdogBase):
 
 class TestWatchdogStrandedTestingStatus(EnvoyWatchdogBase):
     """The stranded-'Testing' self-heal (field, 2026-08-12): a run whose
-    completion poll died (reinit) or outlived the ~10 min poll window
+    completion poll died (reinit)
     left Status='Testing' forever, with the true prior parked in
     storage. The watchdog restores it after two consecutive stranded
     ticks -- and must NEVER touch a live run's Testing status.
@@ -1857,13 +1857,17 @@ class TestWatchdogStrandedTestingStatus(EnvoyWatchdogBase):
             '_test_saved_status', None, search=False)
         self._stranded_saved_ticks = getattr(
             self.envoy, '_strandedTestTicks', 0)
-        self._stranded_saved_liveness = self.envoy._testRunnerLive
+        self._stranded_saved_run = (
+            getattr(self.envoy, '_strandedRun', None),
+            getattr(self.envoy, '_strandedLive', None))
         # Keep the server branch of the tick inert.
         self.embody.par.Envoyenable = 0
 
     def tearDown(self):
-        self.envoy._testRunnerLive = self._stranded_saved_liveness
+        self.envoy.__dict__.pop('_testRunnerLive', None)   # the stub
         self.envoy._strandedTestTicks = self._stranded_saved_ticks
+        (self.envoy._strandedRun,
+         self.envoy._strandedLive) = self._stranded_saved_run
         if self._stranded_saved_marker is None:
             self.embody.unstore('_test_saved_status')
         else:
@@ -1905,6 +1909,67 @@ class TestWatchdogStrandedTestingStatus(EnvoyWatchdogBase):
             str(self.embody.par.Status.eval()), 'Testing',
             "a LIVE run's Testing status must never be yanked -- the "
             'suppression exists to hold Update off mid-run')
+
+    def test_a_runner_that_cannot_be_read_is_not_taken_for_idle(self):
+        """Its extension not ready (a save rebuilding the test COMP
+        mid-run) read as no run live, and two ticks restored Status
+        under the run."""
+        live_gen = self.embody.fetch('_watchdog_gen', 1)
+        self.embody.store('_test_saved_status', 'Enabled')
+        self.embody.par.Status = 'Testing'
+        self.envoy._strandedTestTicks = 0
+        self.envoy._testRunnerLive = lambda: None
+        for _ in range(5):
+            self.envoy._watchdogTick(live_gen)
+        self.assertEqual(str(self.embody.par.Status.eval()), 'Testing')
+        # ...but not for ever: a runner that never comes back
+        self.envoy._strandedTestTicks = self.envoy._STRANDED_UNKNOWN_TICKS
+        self.envoy._watchdogTick(live_gen)
+        self.assertEqual(str(self.embody.par.Status.eval()), 'Enabled')
+
+    def test_an_unreadable_tick_is_not_half_of_the_dwell(self):
+        """One tick with the runner unreadable and one with it idle
+        counted as the two idle ticks, and restored Status inside the
+        gap a run's own poll closes."""
+        live_gen = self.embody.fetch('_watchdog_gen', 1)
+        self.embody.store('_test_saved_status', 'Enabled')
+        self.embody.par.Status = 'Testing'
+        self.envoy._strandedTestTicks = 0
+        self.envoy._testRunnerLive = lambda: None
+        self.envoy._watchdogTick(live_gen)
+        self.envoy._testRunnerLive = lambda: False
+        self.envoy._watchdogTick(live_gen)
+        self.assertEqual(str(self.embody.par.Status.eval()), 'Testing')
+        self.envoy._watchdogTick(live_gen)
+        self.assertEqual(str(self.embody.par.Status.eval()), 'Enabled')
+
+    def test_two_runs_each_seen_once_are_not_one_stranded_run(self):
+        """Back-to-back runs: one tick landed in the gap before each
+        run's poll gave Status back, and the second restored it under
+        the poll (field 2026-12-03)."""
+        import sys
+        live_gen = self.embody.fetch('_watchdog_gen', 1)
+        self.embody.store('_test_saved_status', 'Enabled')
+        self.embody.par.Status = 'Testing'
+        self.envoy._strandedTestTicks = 0
+        self.envoy._testRunnerLive = lambda: False
+        live = sys.__dict__.get('_embody_test_run')
+        try:
+            sys._embody_test_run = {'results': [], 'left': 0}
+            self.envoy._watchdogTick(live_gen)
+            sys._embody_test_run = {'results': [], 'left': 0}
+            self.envoy._watchdogTick(live_gen)
+            self.assertEqual(
+                str(self.embody.par.Status.eval()), 'Testing',
+                'one tick on each of two runs is no dwell on either')
+            self.envoy._watchdogTick(live_gen)
+            self.assertEqual(str(self.embody.par.Status.eval()), 'Enabled')
+        finally:
+            self.envoy._strandedRun = None
+            if live is None:
+                del sys._embody_test_run
+            else:
+                sys._embody_test_run = live
 
 class TestRunTestsStatusRestore(EmbodyTestCase):
     """The MCP _run_tests Status='Testing' stomp: the prior Status survives in

@@ -73,7 +73,8 @@ class TestRemoveExternalization(EmbodyTestCase):
         self.embody_ext.handleAddition(comp)
 
         self.embody_ext._removeExternalization(comp)
-        default_color = (0.55, 0.55, 0.55)
+        default_color = tuple(
+            self.workspace.create(baseCOMP, 'fresh_color').color)
         close = all(abs(a - b) < 0.02 for a, b in zip(comp.color, default_color))
         self.assertTrue(close, f'Color should reset, got {comp.color}')
 
@@ -120,7 +121,8 @@ class TestRemoveExternalization(EmbodyTestCase):
         self.embody_ext.applyTagToOperator(comp, tdxn_tag)
 
         self.embody_ext._removeExternalization(comp)
-        default_color = (0.55, 0.55, 0.55)
+        default_color = tuple(
+            self.workspace.create(baseCOMP, 'fresh_color').color)
         close = all(abs(a - b) < 0.02 for a, b in zip(comp.color, default_color))
         self.assertTrue(close, f'Color should reset, got {comp.color}')
 
@@ -172,7 +174,8 @@ class TestRemoveTDXNEntry(EmbodyTestCase):
         """RemoveTDXNEntry must reset the operator color to default."""
         comp, _ = self._externalizedTDXN('x_reset_color')
         self.embody_ext.removeTDXNEntry(comp.path)
-        default_color = (0.55, 0.55, 0.55)
+        default_color = tuple(
+            self.workspace.create(baseCOMP, 'fresh_color').color)
         close = all(abs(a - b) < 0.02
                     for a, b in zip(comp.color, default_color))
         self.assertTrue(close, f'Color should reset, got {comp.color}')

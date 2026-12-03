@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 1
-generator: Embody/6.2.71
+generator: Embody/6.3.11
 td_build: 099.2025.33230
 network_path: /specimen_lab/prismatic_strata
 options:
@@ -12,23 +12,19 @@ type_defaults:
     parameters:
       format: rgba16float
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   infoDAT:
     flags:
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   renderselectTOP:
     parameters:
       format: rgba16float
       top: glsl_strata
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   textDAT:
     parameters:
       language: glsl
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
 type: baseCOMP
 custom_pars:
   Strata:
@@ -334,7 +330,6 @@ operators:
   - display
   position: [5400, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - bloom
 - name: bloom
@@ -347,7 +342,6 @@ operators:
     bloomintensity: =parent.Specimen.par.Bloom.eval()
   position: [5000, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - glsl_streaks
 - name: glsl_prism
@@ -428,7 +422,6 @@ operators:
     format: rgba16float
   position: [400, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: glsl_streaks
   type: glslTOP
   parameters:
@@ -535,7 +528,6 @@ operators:
   - -showDocked
   position: [400, -120]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   dock: ramp_strata
   dat_content:
   - - pos

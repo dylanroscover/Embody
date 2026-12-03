@@ -49,6 +49,7 @@ opencode.json
 .gemini/settings.json
 .codex/config.toml
 .embody_backup/
+.agents/mcp_config.json
 
 # Other AI clients' generated configs. This repo's own AI client is Claude Code
 # (.claude/, CLAUDE.md, AGENTS.md are committed -- .claude/ is the source of

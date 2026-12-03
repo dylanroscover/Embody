@@ -210,19 +210,29 @@ def move_clear(comp, new_ops):
         o.nodeX = start[o.path] + dx
 
 
-def new_annotation(parent, name=None):
+def annotate_master():
+    """TD's own annotateCOMP, the one every new annotation is a copy of, or
+    None in a build without it."""
+    lib = getattr(op, 'TDAnnotate', None)
+    return lib.op('annotate') if lib is not None else None
+
+
+def new_annotation(parent, name=None, fallback=True):
     """A new annotateCOMP in parent that does not take the keyboard. Every
     Embody path creates annotations here, never with create(): TDAnnotate's
     OnCreate runs inside create() and focuses the title with its text
     selected, so the user's next keystroke retitles the note (field
     2026-11-28). A copy of TD's master skips OnCreate and is otherwise the
     same op (probed 2025.33230). Mode 'annotate', utility False, as create()
-    leaves it; the current op is handed back."""
+    leaves it; the current op is handed back. Without the master it falls
+    back to create(), or returns None when fallback is off (a probe must
+    never take the keyboard)."""
     prev = parent.currentChild
-    lib = getattr(op, 'TDAnnotate', None)
-    master = lib.op('annotate') if lib is not None else None
+    master = annotate_master()
     if master is not None:
         ann = parent.copy(master, name=name or 'annotate1')
+    elif not fallback:
+        return None
     else:
         ann = parent.create(annotateCOMP)
         if name:

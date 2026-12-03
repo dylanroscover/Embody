@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 1
-generator: Embody/6.2.71
+generator: Embody/6.3.11
 td_build: 099.2025.33230
 network_path: /marketing_lab/callout
 options:
@@ -54,14 +54,12 @@ operators:
   - display
   position: [1400, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - glsl_callout
 - name: presets
   type: tableDAT
   position: [200, -400]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   dat_content:
   - - name
     - label
@@ -104,7 +102,6 @@ operators:
     resolutionh: 1080
   position: [600, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
 - name: glsl_callout
   type: glslTOP
   parameters:
@@ -128,7 +125,6 @@ operators:
       valuew: 1
   position: [1000, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - text_main
 - name: glsl_callout_info
@@ -139,7 +135,6 @@ operators:
   - viewer
   position: [1075, -120]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   dock: glsl_callout
   dat_read_only: true
 - name: glsl_callout_pixel
@@ -151,7 +146,6 @@ operators:
   - viewer
   position: [925, -120]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   dock: glsl_callout
   dat_content: "// callout: a ring lands on the target, a leader draws out to an elbow, a label opens away\n// from it and its text wipes on. The label goes to whichever side of the target has room.\n// Input 0 is the label (text_main, set at the frame's bottom left).\n#include <../kit_core/glsl_common>\nuniform vec4 uAnim;                 // x: Progress, y z: the target, 0-1 across and up the frame\nuniform vec4 uMain;                 // x: label width px\n\nconst float SIZE = 44.0;            // twin of text_main's font size\nconst float REACH = 120.0;          // how far the leader runs on each axis before it levels out\nconst float LEVEL = 44.0;           // the level run into the label\n\nlayout(location = 0) out vec4 fragColor;\n\nvoid main() {\n\tvec2 p = vUV.st * FRAME;\n\tfloat P = uAnim.x;\n\tvec2 target = uAnim.yz * FRAME;\n\tfloat side = target.x < 0.6 * FRAME.x ? 1.0 : -1.0;\n\tfloat up = target.y < 0.7 * FRAME.y ? 1.0 : -1.0;\n\tvec2 elbow = target + vec2(side, up) * REACH;\n\tfloat slant = REACH * 1.41421;\n\tvec4 o = vec4(0.0);\n\n\tif (P > 0.0) {\n\t\tfloat pop = easeOutBack(ramp(P, 0.0, 0.14));\n\t\tfloat r = length(p - target);\n\t\to = over(o, GREEN, max(fill(abs(r - 18.0 * pop) - 3.0), fill(r - 6.0 * pop)));\n\n\t\tfloat run = easeInOutCubic(ramp(P, 0.1, 0.4)) * (slant + LEVEL);\n\t\tif (run > 24.0) {\n\t\t\tvec2 dir = normalize(elbow - target);\n\t\t\tfloat d = sdSegment(p, target + dir * 24.0, target + dir * min(run, slant));\n\t\t\tif (run > slant) d = min(d, sdSegment(p, elbow, elbow + vec2(side * (run - slant), 0.0)));\n\t\t\to = over(o, GREEN, fill(d - 2.5));\n\t\t}\n\n\t\tfloat open = easeOutExpo(ramp(P, 0.36, 0.6));\n\t\tif (open > 0.0) {\n\t\t\tfloat near = elbow.x + side * LEVEL;\n\t\t\tvec2 halfSize = vec2(0.5 * uMain.x + 36.0, 46.0);\n\t\t\tfloat dBox = sdRoundBox(p - vec2(near + side * halfSize.x * open, elbow.y), vec2(halfSize.x * open, halfSize.y), min(12.0, halfSize.x * open));\n\t\t\to = over(o, DARK, fill(dBox));\n\t\t\to = over(o, GREEN, fill(dBox) * step(abs(p.x - near - side * 3.0), 3.0));\n\t\t\tvec2 origin = vec2(near + side * halfSize.x - 0.5 * uMain.x, elbow.y - 0.5 * 0.727 * SIZE);\n\t\t\to = over(o, INK, textAt(sTD2DInputs[0], p, origin, 0.24 * SIZE, 1.0) * step(p.x, origin.x + uMain.x * ramp(P, 0.5, 0.85)) * fill(dBox));\n\t\t}\n\t}\n\tfragColor = TDOutputSwizzle(o);\n}\n"
   dat_content_format: text

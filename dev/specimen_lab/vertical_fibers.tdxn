@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 3
-generator: Embody/6.2.71
+generator: Embody/6.3.11
 td_build: 099.2025.33230
 network_path: /specimen_lab/vertical_fibers
 options:
@@ -12,12 +12,10 @@ type_defaults:
     parameters:
       format: rgba16float
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   infoDAT:
     flags:
     - viewer
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
   textDAT:
     parameters:
       language: glsl
@@ -185,7 +183,6 @@ operators:
   - viewer
   position: [1500, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - glsl_finish
 - name: res_down
@@ -197,7 +194,6 @@ operators:
     format: rgba16float
   position: [300, -400]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - glsl_fibers
 - name: comp_bloom
@@ -210,7 +206,6 @@ operators:
     format: rgba16float
   position: [900, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - glsl_fibers
   - glsl_bloomblur

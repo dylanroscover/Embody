@@ -75,6 +75,17 @@ class TestDiffTdxnHandler(EmbodyTestCase):
         finally:
             self._cleanup(comp, rel)
 
+    def test_a_doubled_or_trailing_slash_names_the_same_comp(self):
+        """TD resolves '//a/', and the table row is keyed '/a'."""
+        comp, child, rel = self._make_tdxn_comp('diff_slash')
+        try:
+            res = op.Embody.ext.Envoy._diff_tdxn(
+                comp.parent().path + '//' + comp.name + '/')
+            self.assertNotIn('error', res)
+            self.assertEqual(res['baseline'], 'disk')
+        finally:
+            self._cleanup(comp, rel)
+
     def test_detects_child_param_change(self):
         comp, child, rel = self._make_tdxn_comp('diff_param')
         try:

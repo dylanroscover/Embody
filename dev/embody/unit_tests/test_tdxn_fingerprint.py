@@ -130,6 +130,15 @@ class TestTDXNFingerprint(EmbodyTestCase):
             before, self._fp(comp),
             'Build/Date/Touchbuild bumps must NOT change the fingerprint')
 
+    def test_a_users_own_date_is_not_a_stamp(self):
+        """The skip went by name alone, so an edit to a user's own Date
+        (another page) never marked the COMP dirty."""
+        comp, _ = self._make_comp()
+        comp.appendCustomPage('Show').appendStr('Date')[0].val = 'friday'
+        before = self._fp(comp)
+        comp.par.Date = 'saturday'
+        self.assertNotEqual(before, self._fp(comp))
+
     # --- determinism ---
 
     def test_fingerprint_stable_when_unchanged(self):

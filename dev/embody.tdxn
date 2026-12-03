@@ -1,12 +1,15 @@
 format: tdxn
 version: '2.2'
-build: 1333
-generator: Embody/6.3.8
+build: 1337
+generator: Embody/6.3.12
 td_build: 099.2025.33230
 network_path: /embody
 options:
   include_dat_content: false
   include_storage: true
+type_defaults:
+  baseCOMP:
+    size: [160, 130]
 type: containerCOMP
 parameters:
   w: 960
@@ -41,11 +44,16 @@ operators:
     - {}
     - {}
   position: [400, 102]
-  size: [160, 130]
   color: [0.3, 0.5, 0.9]
   tags:
   - tdxn
   tdn_ref: embody/unit_tests.tdxn
+- name: dslash_repro
+  type: baseCOMP
+  children:
+  - name: inside
+    type: textDAT
+    size: [130, 90]
 - name: execute_src_ctrl
   type: executeDAT
   parameters:
@@ -81,6 +89,7 @@ annotations:
   position: [-775, 50]
   size: [440, 480]
   color: [0.18, 0.22, 0.28]
+  utility: false
   opacity: 0.9
   bodyFontSize: 12
 - name: annotation_externalizations
@@ -90,6 +99,7 @@ annotations:
   position: [-250, -50]
   size: [223, 292]
   color: [0.18, 0.22, 0.28]
+  utility: false
   opacity: 0.9
 - name: annotation_unit_tests
   mode: annotate
@@ -98,4 +108,5 @@ annotations:
   position: [300, 50]
   size: [329, 322]
   color: [0.18, 0.22, 0.28]
+  utility: false
   opacity: 0.9

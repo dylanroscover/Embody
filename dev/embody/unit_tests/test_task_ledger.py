@@ -145,6 +145,9 @@ class TestTaskLedgerFlow(EmbodyTestCase):
                                   scopes=['file:dev\\embody\\x.py'])
         self.assertEqual(r['task']['scopes'], ['file:dev/embody/x.py'],
                          'file: scopes normalize to forward slashes')
+        r = self.w._announce_task('s', 'l', 'W', scopes=['//a//b/', '/'])
+        self.assertEqual(r['task']['scopes'], ['/a/b', '/'],
+                         'an op scope is held as tool paths are')
 
     def test_announce_requires_title_and_caps_inputs(self):
         self.assertIn('error', self.w._announce_task('s', 'l', '   '))

@@ -574,7 +574,7 @@ class TestTDXNFileIO(EmbodyTestCase):
 		`source_file`/`exported_at`: they changed on every write, and the
 		tsv + git already hold them (issue #106)."""
 		comp = self.sandbox.create(baseCOMP, 'tracked_src')
-		comp.appendCustomPage('Test').appendInt('Build')
+		comp.appendCustomPage('About').appendInt('Build')
 		comp.par.Build = 7
 		fp = str(Path(self._temp_dir) / 'tracked.tdxn')
 		result = self.embody.ext.TDXN.ExportNetwork(
@@ -1915,14 +1915,19 @@ class TestTDXNFileIO(EmbodyTestCase):
 		comp = self.sandbox.create(baseCOMP, 'stamps')
 		comp.appendCustomPage('About').appendInt('Build')
 		self.assertFalse(self.embody_ext.hasUserCustomPars(comp))
-		comp.appendCustomPage('Ctl').appendInt('Date')
+		# each half of the rule alone: the page, then the style
+		comp.appendCustomPage('Ctl').appendStr('Date')
 		self.assertTrue(self.embody_ext.hasUserCustomPars(comp))
+		other = self.sandbox.create(baseCOMP, 'stamps_style')
+		other.appendCustomPage('About').appendFloat('Build')
+		self.assertTrue(self.embody_ext.hasUserCustomPars(other))
 
 	def test_about_par_sets_agree(self):
-		"""EmbodyExt and TDXNExt each name Embody's About stamps."""
+		"""EmbodyExt and TDXNExt each name Embody's About stamps and
+		their styles."""
 		tdxn_mod = self.embody.op('TDXNExt').module
-		self.assertEqual(set(type(self.embody_ext)._ABOUT_PARS),
-			set(tdxn_mod._EMBODY_ABOUT_PARS))
+		self.assertEqual(type(self.embody_ext)._ABOUT_PARS,
+			tdxn_mod._EMBODY_ABOUT_PARS)
 
 	def test_restore_stripped_reports_whether_anything_was_stripped(self):
 		execute = self.embody.op('execute').module

@@ -164,7 +164,7 @@ class _AstScanResult:
         self.blocked = blocked
 
 
-def scan_tdxn(tdn: dict, scanner_version: str = "v6-scan-1") -> dict:
+def scan_tdxn(tdn: dict, scanner_version: str = "v6-scan-2") -> dict:
     """Return a C2 CapabilityJson dict for a parsed TDXN payload."""
     counts = empty_capability_counts()
     findings = []
@@ -312,6 +312,21 @@ def _scan_operator_like(op_data, op_path, type_defaults, state):
     _scan_sequences(op_data.get("sequences"), op_path, op_type, state, params)
     _scan_storage(op_data, op_path, state)
     _scan_external_refs(op_data, op_path, state)
+    _scan_annotations(op_data.get("annotations"), op_path, state)
+
+
+def _scan_annotations(annotations, op_path, state):
+    # The importer applies an annotation entry's `parameters` like an
+    # operator's, so an expression there is live code surface.
+    for ann in _safe_list(annotations):
+        if not isinstance(ann, dict):
+            continue
+        name = ann.get("name")
+        _scan_parameters(
+            ann.get("parameters"),
+            _join_path(op_path, name if isinstance(name, str) and name else "<unnamed>"),
+            state,
+        )
 
 
 def _scan_external_refs(op_data, op_path, state):

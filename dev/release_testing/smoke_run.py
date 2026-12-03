@@ -786,8 +786,14 @@ def probe_mcp(port, timeout=MCP_TIMEOUT_S, clock=None, sleep=None,
         call('create_op', {'parent_path': '/', 'op_type': 'constantCHOP',
                            'name': probe.strip('/')})
         created = True
-        call('set_parameter', {'op_path': probe, 'par_name': 'value0',
-                               'value': '1.5'})
+        # '//name/' is what parent + '/' + name gives under '/': every tool
+        # is handed the one clean path, and this one echoes what it got
+        echoed = call('set_parameter', {'op_path': '/' + probe + '/',
+                                        'par_name': 'value0',
+                                        'value': '1.5'}).get('path')
+        if echoed != probe:
+            raise RuntimeError(f'set_parameter was handed {echoed!r}, '
+                               f'not {probe!r}')
         net = call('query_network', {'parent_path': '/'})
         names = json.dumps(net)
         if probe.strip('/') not in names:

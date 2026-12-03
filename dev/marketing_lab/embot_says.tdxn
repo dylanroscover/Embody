@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 1
-generator: Embody/6.2.71
+generator: Embody/6.3.11
 td_build: 099.2025.33230
 network_path: /marketing_lab/embot_says
 options:
@@ -18,7 +18,6 @@ type_defaults:
       resolutionh: 1080
       resolutionw: 1920
     size: [130, 90]
-    color: [0.67, 0.67, 0.67]
 type: baseCOMP
 custom_pars:
   Embot:
@@ -58,14 +57,12 @@ operators:
   - display
   position: [1400, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - glsl_embot
 - name: presets
   type: tableDAT
   position: [200, -400]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   dat_content:
   - - name
     - label
@@ -150,7 +147,6 @@ operators:
       valuew: =op('text_name').evalTextSize(op('text_name').par.text.eval())[0]
   position: [1000, 0]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   inputs:
   - text_main
   - text_name
@@ -162,7 +158,6 @@ operators:
   - viewer
   position: [1075, -120]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   dock: glsl_embot
   dat_read_only: true
 - name: glsl_embot_pixel
@@ -174,7 +169,6 @@ operators:
   - viewer
   position: [925, -120]
   size: [130, 90]
-  color: [0.67, 0.67, 0.67]
   dock: glsl_embot
   dat_content: "// embot_says: Embot hops in, lands, waves and says his line in a bubble under his name, as he\n// does in the network editor. kit_core's overEmbot draws him, at U px per unit of Envoy's own\n// proportions for him, in the colour Envoy gives him (Warmth, see embotSkin).\n// Input 0 is the line (text_main), input 1 his name (text_name), both set at the frame's bottom left.\n#include <../kit_core/glsl_common>\nuniform vec4 uAnim;                 // x: Progress, y: Warmth\nuniform vec4 uMain;                 // the line: x width px, y advance px, z characters; w: the name's width px\n\nconst float U = 4.4;\nconst vec2 HOME = vec2(300.0, 330.0);   // where the middle of his body rests\nconst float FEET = -41.0;               // the soles of his feet, in units below that\nconst float SIZE = 44.0, NAME = 26.0;   // twins of the font sizes of text_main and text_name\n\nlayout(location = 0) out vec4 fragColor;\n\nvoid main() {\n\tvec2 p = vUV.st * FRAME;\n\tfloat P = uAnim.x;\n\tvec4 o = vec4(0.0);\n\tif (P > 0.0) {\n\t\t// hop in from the left, squash on landing\n\t\tfloat hop = ramp(P, 0.0, 0.22);\n\t\tvec2 at = vec2(mix(-260.0, HOME.x, easeOutCubic(hop)), HOME.y + 1040.0 * hop * (1.0 - hop));\n\t\tfloat squash = sin(PI * ramp(P, 0.22, 0.32));\n\t\tvec2 q = (p - at) / U;\n\t\tq = vec2(q.x / (1.0 + 0.08 * squash), (q.y - FEET) / (1.0 - 0.12 * squash) + FEET);\n\n\t\tvec3 skin = embotSkin(uAnim.y);\n\t\tfloat wave = sin(PI * ramp(P, 0.34, 0.74));     // his right arm goes up and waggles\n\t\to = overEmbot(o, q, U, vec2(3.0 * sin(110.0 * P) * wave, 16.0 * wave), sin(PI * ramp(P, 0.62, 0.68)), skin);     // and blinks once\n\n\t\t// the bubble grows out of a corner beside his head, tail first\n\t\tfloat say = easeOutBack(ramp(P, 0.32, 0.46));\n\t\tif (say > 0.0) {\n\t\t\tvec2 halfSize = vec2(0.5 * max(uMain.x, uMain.w) + 40.0, 72.0);\n\t\t\tvec2 g = (p - HOME - vec2(150.0, 150.0)) / say;\n\t\t\tfloat dB = min(sdRoundBox(g - halfSize, halfSize, 22.0), sdRoundBox(rot(PI / 4.0) * (g - vec2(26.0, 4.0)), vec2(16.0), 3.0)) * say;\n\t\t\to = over(o, mix(skin, DARK, fill(dB + 4.0)), fill(dB));\n\t\t\to = over(o, QUIET, textAt(sTD2DInputs[1], g, vec2(40.0, 97.0), 0.24 * NAME, 1.0));\n\t\t\tvec2 origin = vec2(40.0, 32.0);\n\t\t\tfloat typed = floor(ramp(P, 0.46, 0.9) * uMain.z + 0.001);\n\t\t\to = over(o, INK, textAt(sTD2DInputs[0], g, origin, 0.23 * SIZE, 1.0) * step(g.x, origin.x + typed * uMain.y));\n\t\t}\n\t}\n\tfragColor = TDOutputSwizzle(o);\n}\n"
   dat_content_format: text

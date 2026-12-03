@@ -173,13 +173,14 @@ class TestVersionSync(EmbodyTestCase):
     def test_save_tdxn_honours_bump_build_on_a_comp_that_has_one(self):
         """The flag has to reach par.Build, not merely exist in the signature.
 
-        A sandbox COMP with its own Build par is the only way to observe
-        this without moving the real Embody build number.
+        A sandbox COMP with a Build stamp (an Int on the About page, see
+        EmbodyExt.isStamp) is the only way to observe this without moving
+        the real Embody build number.
         """
         ext = self.embody_ext
         comp = self.sandbox.create(baseCOMP, 'bumpguard')
         comp.create(noiseTOP, 'n1')
-        page = comp.appendCustomPage('Test')
+        page = comp.appendCustomPage('About')
         page.appendInt('Build')[0].val = 5
         ext.applyTagToOperator(comp, self.embody.par.Tdxntag.val)
         ext.externalizeImmediate(comp)
@@ -189,13 +190,21 @@ class TestVersionSync(EmbodyTestCase):
             # Baseline AFTER externalization: the first export writes the file
             # and advances the counter itself, so the starting value is
             # whatever that left behind, not the 5 seeded above.
+            # A stamp is never in the file, so each save needs a change of
+            # its own: an unchanged network is a skipped write, and a
+            # skipped write takes the bump back.
             base = comp.par.Build.eval()
+            comp.create(noiseTOP, 'n2')
             ext.saveTDXN(comp.path, bump_build=False)
             self.assertEqual(comp.par.Build.eval(), base,
                              'bump_build=False still advanced par.Build')
+            comp.create(noiseTOP, 'n3')
             ext.saveTDXN(comp.path, bump_build=True)
             self.assertEqual(comp.par.Build.eval(), base + 1,
                              'the default must still bump par.Build')
+            ext.saveTDXN(comp.path, bump_build=True)
+            self.assertEqual(comp.par.Build.eval(), base + 1,
+                             'an unchanged save advanced par.Build')
         finally:
             try:
                 ext._removeTDXNStrategy(comp.path, delete_file=True)

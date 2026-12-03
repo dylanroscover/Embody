@@ -102,6 +102,29 @@ class EmbodyTestCase(TestCase):
             raise AssertionError(
                 msg or f'Expected length {expected_len}, got {actual}')
 
+    def clearHeldErrors(self, par) -> list:
+        """Mend a parameter a test broke; returns the operators still
+        holding its error (assert on it outside any finally).
+
+        TD files a bind or expression error on whatever was cooking, in or
+        out of the sandbox, and it stays there after the owner is destroyed:
+        every later error scan in the session then reports it. So the scan
+        is project-wide. Mend first: a recook while the parameter is still
+        broken files the error again."""
+        owner = par.owner.path
+        par.bindExpr = ''
+        par.expr = ''
+        par.val = 0  # back to constant mode
+        read = self.embody.op('envoy_read').module
+
+        def held():
+            return [e['heldBy']
+                    for e in read.cook_errors(op('/'), 'errors', True)
+                    if e['nodePath'] == owner and e.get('heldBy')]
+        for holder in held():
+            op(holder).cook(force=True)
+        return held()
+
     # --- shared OS-clipboard helpers -------------------------------------
     # The Windows clipboard is a single machine-wide resource guarded by
     # OpenClipboard(): while ANY process holds it open, every other write
@@ -341,8 +364,9 @@ class TestRunnerExt:
     _AX_KEY = '_test_saved_autoexternalize'
 
     # Run-active state lives in COMP STORAGE, not on this instance -- see the
-    # _running property below for why. Stamped with wall-clock time so an
-    # abandoned run expires instead of muting dialogs forever.
+    # _running property below for why. Stamped with the monotonic clock so
+    # an abandoned run expires instead of muting dialogs forever, and a
+    # wall-clock step (NTP) cannot expire a healthy one.
     _RUN_ACTIVE_KEY = '_test_run_active'
     _RUN_ACTIVE_TTL_S = 90.0
 
@@ -376,10 +400,10 @@ class TestRunnerExt:
         if stamp is None:
             return False
         try:
-            age = time.time() - float(stamp)
+            age = time.monotonic() - float(stamp)
         except (TypeError, ValueError):
             return False
-        # Negative age = a stamp from the future (clock change); treat as stale.
+        # Negative age = a stamp another session saved with the project.
         return 0 <= age < self._RUN_ACTIVE_TTL_S
 
     @_running.setter
@@ -387,7 +411,7 @@ class TestRunnerExt:
         import time
         try:
             if value:
-                self.ownerComp.store(self._RUN_ACTIVE_KEY, time.time())
+                self.ownerComp.store(self._RUN_ACTIVE_KEY, time.monotonic())
             else:
                 self.ownerComp.unstore(self._RUN_ACTIVE_KEY)
         except Exception:
@@ -396,15 +420,15 @@ class TestRunnerExt:
     def _touchRunActive(self):
         """Re-stamp an in-flight run so a long one cannot age past the TTL.
 
-        Called per test method, which covers both the synchronous and the
-        deferred runners. Never STARTS a run -- only refreshes one already
+        Called per test method and per tick (deferred and agent), which
+        covers every runner. Never STARTS a run -- only refreshes one already
         marked active, so it cannot resurrect a finished run.
         """
         import time
         try:
             if self.ownerComp.fetch(self._RUN_ACTIVE_KEY, None,
                                     search=False) is not None:
-                self.ownerComp.store(self._RUN_ACTIVE_KEY, time.time())
+                self.ownerComp.store(self._RUN_ACTIVE_KEY, time.monotonic())
         except Exception:
             pass
 
@@ -415,8 +439,8 @@ class TestRunnerExt:
         # Deliberately NOT resetting _running here: a reinit mid-run must not
         # clear the guard (that is the whole point of backing it with
         # storage). A genuinely stale flag expires via _RUN_ACTIVE_TTL_S.
-        self._results = []
         self._deferred_queue = []
+        self._deferred_per_test_queue = []
         self._deferred_test_filter = None
         self._agent_queue = []
         self._agent_delay_frames = 30
@@ -555,11 +579,9 @@ class TestRunnerExt:
             return {'error': 'Tests already running'}
 
         self._running = True
-        self._suppressFileCleanupDialog()
-        self._results = []
-        self._initResultsTable()
-
         try:
+            self._suppressFileCleanupDialog()
+            self._initResultsTable()
             suites = self._discoverTestSuites(suite_name)
             self._log(f'Discovered {len(suites)} test suite(s)')
 
@@ -646,10 +668,9 @@ class TestRunnerExt:
             f'Anything changed since that save will be lost.', 'WARNING')
 
         self._running = True
-        self._suppressFileCleanupDialog()
-        self._results = []
-        self._initResultsTable()
         try:
+            self._suppressFileCleanupDialog()
+            self._initResultsTable()
             suites = self._discoverTestSuites(suite_name, tier='destructive')
             self._log(f'Running {len(suites)} DESTRUCTIVE suite(s) in isolation '
                       f'(save-gated)', 'WARNING')
@@ -689,12 +710,14 @@ class TestRunnerExt:
             return {'error': 'Tests already running'}
 
         self._running = True
-        self._suppressFileCleanupDialog()
-        self._results = []
-        self._agent_delay_frames = max(1, int(delay_frames))
-        self._initResultsTable()
-
-        suites = self._discoverTestSuites(suite_name, tier='agent')
+        try:
+            self._suppressFileCleanupDialog()
+            self._agent_delay_frames = max(1, int(delay_frames))
+            self._initResultsTable()
+            suites = self._discoverTestSuites(suite_name, tier='agent')
+        except Exception:
+            self._startFailed()
+            raise
         self._log(f'Discovered {len(suites)} AGENT suite(s) '
                   f'[async, polled every {self._agent_delay_frames} frames]')
 
@@ -729,6 +752,7 @@ class TestRunnerExt:
         seq = int(getattr(sys, '_embody_agent_run_seq', 0)) + 1
         sys._embody_agent_run_seq = seq
         self._agent_run_id = seq
+        self._run['agent'] = seq   # whose stamp it is, for the orphan reap
         self._suppressAutoexternalize()
         self._scheduleAgentTick()
         return {'started': True, 'suites': len(self._agent_queue),
@@ -751,12 +775,14 @@ class TestRunnerExt:
             return
 
         self._running = True
-        self._suppressFileCleanupDialog()
-        self._results = []
-        self._delay_frames = delay_frames
-        self._initResultsTable()
-
-        suites = self._discoverTestSuites(suite_name)
+        try:
+            self._suppressFileCleanupDialog()
+            self._delay_frames = int(delay_frames)
+            self._initResultsTable()
+            suites = self._discoverTestSuites(suite_name)
+        except Exception:
+            self._startFailed()
+            raise
         self._log(f'Discovered {len(suites)} test suite(s) [deferred]')
 
         if not suites:
@@ -769,7 +795,7 @@ class TestRunnerExt:
         self._deferred_test_filter = test_name
 
         # Schedule the first suite on the next frame
-        run('args[0]()', self._runNextDeferredSuite, delayFrames=self._delay_frames)
+        self._scheduleTick(self._runNextDeferredSuite)
 
     def RunTestsDeferredPerTest(self, suite_name=None, test_name=None, delay_frames=1):
         """
@@ -789,12 +815,14 @@ class TestRunnerExt:
             return
 
         self._running = True
-        self._suppressFileCleanupDialog()
-        self._results = []
-        self._delay_frames = delay_frames
-        self._initResultsTable()
-
-        suites = self._discoverTestSuites(suite_name)
+        try:
+            self._suppressFileCleanupDialog()
+            self._delay_frames = int(delay_frames)
+            self._initResultsTable()
+            suites = self._discoverTestSuites(suite_name)
+        except Exception:
+            self._startFailed()
+            raise
         self._log(f'Discovered {len(suites)} test suite(s) [deferred-per-test]')
 
         if not suites:
@@ -832,8 +860,9 @@ class TestRunnerExt:
             self._reportSummary()
             return
 
+        self._run['left'] = self._testsLeft()
         # Schedule the first test
-        run('args[0]()', self._runNextDeferredTest, delayFrames=self._delay_frames)
+        self._scheduleTick(self._runNextDeferredTest)
 
     def RunSuite(self, suite_name):
         """Run a single test suite by name."""
@@ -847,21 +876,19 @@ class TestRunnerExt:
     # DEFERRED EXECUTION
     # =========================================================================
 
-    def _runNextDeferredSuite(self):
+    def _runNextDeferredSuite(self, mine):
         """Run the next suite in the deferred queue, then schedule the next."""
+        self._tickOfRun(self._deferredSuiteTick, mine)
+
+    def _deferredSuiteTick(self):
         if not self._deferred_queue:
-            self._running = False
-            self._restoreFileCleanupDialog()
-            self._reportSummary()
+            self._finalizeDeferredRun()
             return
 
         suite_class, module_name = self._deferred_queue.pop(0)
         self._runSuite(suite_class, module_name, self._deferred_test_filter)
-
-        if self._deferred_queue:
-            run('args[0]()', self._runNextDeferredSuite, delayFrames=self._delay_frames)
-        else:
-            run('args[0]()', self._finalizeDeferredRun, delayFrames=self._delay_frames)
+        # an empty queue finalizes on the next tick, as this chain's own
+        self._scheduleTick(self._runNextDeferredSuite)
 
     def _finalizeDeferredRun(self):
         """Called after all deferred suites have completed."""
@@ -870,8 +897,87 @@ class TestRunnerExt:
         self._deferred_test_filter = None
         self._reportSummary()
 
-    def _runNextDeferredTest(self):
+    def _runNextDeferredTest(self, mine):
         """Run the next individual test method in the per-test deferred queue."""
+        self._tickOfRun(self._deferredTestTick, mine)
+
+    def _scheduleTick(self, step) -> None:
+        """The next tick of the run in flight, carrying that run: a
+        chain asks no runner which run is its own (the runner may have
+        started the next one)."""
+        run('args[0](args[1])', step, self._run,
+            delayFrames=self._delay_frames)
+
+    def _tickOfRun(self, tick, mine):
+        """One tick of a deferred run, if `mine` is still the run.
+
+        A chain outlives its run when a poll files it as dead or a new
+        run starts over an expired stamp: it then runs nothing more. A
+        tick that raises schedules no next one, so it ends the run. The
+        stamp is renewed around the whole tick (a suite's setup, teardown
+        and sandbox are not inside any test)."""
+        if not self._isTheRun(mine):
+            return
+        self._touchRunActive()
+        try:
+            tick()
+        except Exception as e:
+            self._log(f'Test run ended, a step outside any test raised: {e}',
+                      'ERROR')
+            self.abandonRun()
+            raise
+        finally:
+            if not mine.get('dead'):
+                mine['left'] = self._testsLeft()
+            self._touchRunActive()
+
+    def _ownsRun(self) -> bool:
+        return self._isTheRun(self._run)
+
+    @staticmethod
+    def _isTheRun(mine) -> bool:
+        import sys
+        return (mine is sys.__dict__.get('_embody_test_run')
+                and not mine.get('dead'))
+
+    def _testsLeft(self) -> int:
+        """Tests of a per-test run not yet run."""
+        return sum(len(entry['methods']) - entry['method_index']
+                   for entry in self._deferred_per_test_queue)
+
+    def abandonRun(self) -> None:
+        """End a run found dead: its chain, should it wake, runs nothing
+        more, no sandbox stays and Filecleanup comes back from 'delete'
+        (last: the sandbox receipt is cleared only once they are gone)."""
+        mine = self._run
+        if self._deferred_per_test_queue:   # else another instance's count
+            mine['left'] = self._testsLeft()
+            self._deferred_per_test_queue = []
+        mine['dead'] = True
+        self._running = False
+        self._dropSandboxes()
+        self._restoreFileCleanupDialog()
+
+    def _startFailed(self) -> None:
+        """A start that raised: no chain and no poll exist yet to give
+        the run flag and Filecleanup back. It made no sandbox, and the
+        record it may have left is an empty one."""
+        self._running = False
+        self._restoreFileCleanupDialog()
+
+    def _dropSandboxes(self) -> None:
+        try:
+            sandboxes = list(self.sandbox_comp.children)
+        except Exception as e:   # the COMP itself, held from before a rebuild
+            self._log(f'Could not read the test sandboxes: {e}', 'WARNING')
+            return
+        for sandbox in sandboxes:
+            try:
+                sandbox.destroy()
+            except Exception as e:
+                self._log(f'Could not remove a test sandbox: {e}', 'WARNING')
+
+    def _deferredTestTick(self):
         if not self._deferred_per_test_queue:
             self._finalizeDeferredPerTestRun()
             return
@@ -892,10 +998,7 @@ class TestRunnerExt:
                 self._addResult(module_name, 'INIT', 'ERROR', str(e))
                 self._destroySandbox(entry['sandbox'])
                 self._deferred_per_test_queue.pop(0)
-                if self._deferred_per_test_queue:
-                    run('args[0]()', self._runNextDeferredTest, delayFrames=self._delay_frames)
-                else:
-                    run('args[0]()', self._finalizeDeferredPerTestRun, delayFrames=self._delay_frames)
+                self._scheduleTick(self._runNextDeferredTest)
                 return
 
         instance = entry['instance']
@@ -911,7 +1014,7 @@ class TestRunnerExt:
                     # Skip entire suite
                     self._destroySandbox(entry['sandbox'])
                     self._deferred_per_test_queue.pop(0)
-                    run('args[0]()', self._runNextDeferredTest, delayFrames=self._delay_frames)
+                    self._scheduleTick(self._runNextDeferredTest)
                     return
 
         # Run the current test method
@@ -932,11 +1035,9 @@ class TestRunnerExt:
             self._destroySandbox(entry['sandbox'])
             self._deferred_per_test_queue.pop(0)
 
-        # Schedule the next test
-        if self._deferred_per_test_queue:
-            run('args[0]()', self._runNextDeferredTest, delayFrames=self._delay_frames)
-        else:
-            run('args[0]()', self._finalizeDeferredPerTestRun, delayFrames=self._delay_frames)
+        # Schedule the next test; an empty queue finalizes there, as this
+        # chain's own tick
+        self._scheduleTick(self._runNextDeferredTest)
 
     def _finalizeDeferredPerTestRun(self):
         """Called after all per-test deferred tests have completed."""
@@ -971,8 +1072,9 @@ class TestRunnerExt:
         keying on it could finalize a normal run that started after the
         reinit. Stale ticks only reap what the dead run left behind."""
         if run_id is None or run_id != self._agent_run_id:
-            self._reapOrphanAgentJobs()
+            self._reapOrphanAgentJobs(run_id)
             return
+        self._touchRunActive()   # a job runs for minutes, no test starting
         if not self._agent_queue:
             self._finalizeAgentRun()
             return
@@ -1289,16 +1391,18 @@ class TestRunnerExt:
                 except Exception:
                     pass
 
-    def _reapOrphanAgentJobs(self):
+    def _reapOrphanAgentJobs(self, run_id=None):
         """Clean up after a reinit-interrupted (or superseded) agent run.
 
         Kills leftover subprocesses via the sys mirror -- poll-first: an
         entry whose Popen already exited is just dropped, so a recycled pid
-        is never taskkilled. Then, ONLY when no run is active on this
-        instance (restoring mid-run would un-suppress a live run's dialogs),
-        restores the suppressed preferences (storage-backed, so the fresh
-        instance still has the originals) and clears sandbox debris the dead
-        run left behind."""
+        is never taskkilled. Then, ONLY when no run is active (restoring
+        mid-run would un-suppress a live run's dialogs), restores the
+        suppressed preferences (storage-backed, so the fresh instance still
+        has the originals) and clears sandbox debris the dead run left
+        behind. The stamp of the dead run itself (`run_id` still on the
+        record in flight: no run started since) is no live run: its ticks
+        kept it fresh to the last."""
         mirror = getattr(sys, '_embody_agent_jobs', None) or {}
         for pid in list(mirror):
             info = mirror.pop(pid, None) or {}
@@ -1310,14 +1414,14 @@ class TestRunnerExt:
                       f'({label}) - an interrupted agent run left it behind',
                       'ERROR')
             self._killPidTree(pid, proc=proc)
+        record = sys.__dict__.get('_embody_test_run') or {}
+        if run_id is not None and record.get('agent') == run_id:
+            record['dead'] = True
+            self._running = False
         if not self._running:
             self._restoreFileCleanupDialog()
             self._restoreAutoexternalize()
-            try:
-                for child in list(self.sandbox_comp.children):
-                    child.destroy()
-            except Exception:
-                pass
+            self._dropSandboxes()
 
     # =========================================================================
     # TEST DISCOVERY
@@ -1505,7 +1609,15 @@ class TestRunnerExt:
         # Keep the run-active stamp fresh. A full run takes minutes, far
         # longer than _RUN_ACTIVE_TTL_S, so without this the dialog-suppression
         # guard would expire partway through and start letting real modals out.
+        # On the way out too: a test longer than the TTL handed the frame
+        # back with the run reading finished, for a job's poll to file.
         self._touchRunActive()
+        try:
+            self._runTestBody(instance, suite_name, method_name)
+        finally:
+            self._touchRunActive()
+
+    def _runTestBody(self, instance, suite_name, method_name):
         # setUp
         if hasattr(instance, 'setUp'):
             try:
@@ -1565,21 +1677,32 @@ class TestRunnerExt:
     # =========================================================================
 
     def _initResultsTable(self):
-        """Initialize the results tableDAT with header row."""
+        """Start a run's record, a new one per run (a chain that outlived
+        the run before keeps its own), and the tableDAT's header row."""
+        import sys
+        # the table first: a start that raises here replaces no record
         self.results_dat.clear()
         self.results_dat.appendRow(
             ['suite', 'test', 'status', 'message', 'duration_ms'])
+        before = sys.__dict__.get('_embody_test_run')
+        if before and before.get('left') and not before.get('dead'):
+            # started over a run that stalled past its stamp
+            before['dead'] = True
+            self._log('The run before stopped with %d test(s) not run'
+                      % before['left'], 'WARNING')
+            self._dropSandboxes()
+        self._deferred_per_test_queue = []   # that run's, counted as this one's
+        self._my_run = sys._embody_test_run = {'results': [], 'left': 0}
 
     def _addResult(self, suite, test, status, message, duration_ms=0):
         """Record a single test result."""
-        result = {
+        self._run['results'].append({
             'suite': suite,
             'test': test,
             'status': status,
             'message': message,
             'duration_ms': round(duration_ms, 2),
-        }
-        self._results.append(result)
+        })
         self.results_dat.appendRow([
             suite, test, status, message, f'{duration_ms:.2f}',
         ])
@@ -1588,21 +1711,31 @@ class TestRunnerExt:
         elif status == 'SKIP':
             self._log(f'SKIP: {suite}.{test} - {message}', 'WARNING')
 
+    @property
+    def _run(self) -> dict:
+        """A run's results and its count of tests not yet run.
+
+        The run this instance started, else the one in flight on sys:
+        saving any test file mid-run rebuilds the extension while the old
+        instance's tick chain runs on, and the summary then read 0 tests.
+        Not storage (it is saved with the project) and not the results
+        table (a cell drops the newlines of a message)."""
+        import sys
+        return self.__dict__.get('_my_run') or sys.__dict__.setdefault(
+            '_embody_test_run', {'results': [], 'left': 0})
+
     def _getSummary(self):
-        """Build summary dict from results."""
-        total = len(self._results)
-        passed = sum(1 for r in self._results if r['status'] == 'PASS')
-        failed = sum(1 for r in self._results if r['status'] == 'FAIL')
-        errors = sum(1 for r in self._results if r['status'] == 'ERROR')
-        skipped = sum(1 for r in self._results if r['status'] == 'SKIP')
-        return {
-            'total': total,
-            'passed': passed,
-            'failed': failed,
-            'errors': errors,
-            'skipped': skipped,
-            'results': self._results,
-        }
+        """Build summary dict from results. 'unfinished' counts the tests
+        of a per-test run not yet run: a run that stopped short must not
+        read as a short green one."""
+        results = self._run['results']
+        summary = {'total': len(results), 'results': results}
+        for key, status in (('passed', 'PASS'), ('failed', 'FAIL'),
+                            ('errors', 'ERROR'), ('skipped', 'SKIP')):
+            summary[key] = sum(1 for r in results if r['status'] == status)
+        if self._run['left']:
+            summary['unfinished'] = self._run['left']
+        return summary
 
     def _reportSummary(self):
         """Log a one-line summary."""
