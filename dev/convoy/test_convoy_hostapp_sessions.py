@@ -543,8 +543,20 @@ def test_wss_manifest_preflight_refuses_before_envelope(
     monkeypatch.setattr(
         peerclient, "send_envelope",
         lambda *args, **kwargs: envelope_calls.append(1))
-    code, refusal = mesh.a.relay_submit(mesh.relay_body(
-        mesh.a, mesh.b, mesh.node_b, f"compat-refuse-{change}"))
+    # The first request after the WSS swap can still land on the connection
+    # being replaced on a slow runner (Windows CI, 2026-12-03): that answer
+    # is the transport's, not the preflight's, so ask again on a fresh key.
+    deadline = time.monotonic() + 8.0
+    attempt = 0
+    while True:
+        code, refusal = mesh.a.relay_submit(mesh.relay_body(
+            mesh.a, mesh.b, mesh.node_b,
+            f"compat-refuse-{change}-{attempt}"))
+        if (refusal.get("reason") != "stale_connection"
+                or time.monotonic() >= deadline):
+            break
+        attempt += 1
+        time.sleep(0.05)
     assert code in (403, 409)
     assert refusal["reason"] == reason
     assert refusal["operation"] == "convoy_ping"
