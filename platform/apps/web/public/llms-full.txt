@@ -676,7 +676,7 @@ The reduce-don't-dump contract for CHOP and DAT reads is adapted from the `view`
 
 | Tool | Parameters | Description |
 |------|-----------|-------------|
-| `create_annotation` | `parent_path`, `mode?`, `text?`, `title?`, `x?`, `y?`, `width?`, `height?`, `color?`, `opacity?`, `name?` | Create an annotation. Modes: `"annotate"` (default, has title bar), `"comment"`, `"networkbox"`. Created `utility=True` (matching TD UI-drawn annotations): visible to `get_annotations`, hidden from `query_network`/`find_children` unless `include_utility=True`. Every op-path tool still resolves it by path; delete with `delete_op` (durable), never a raw `.destroy()` |
+| `create_annotation` | `parent_path`, `mode?`, `text?`, `title?`, `x?`, `y?`, `width?`, `height?`, `color?`, `opacity?`, `name?` | Create an annotation. Modes: `"annotate"` (default, has title bar), `"comment"`, `"networkbox"`. Created `utility=True` (matching TD UI-drawn annotations): visible to `get_annotations`, hidden from `query_network`/`find_children` unless `include_utility=True`. Every op-path tool still resolves it by path; delete with `delete_op` (durable), never a raw `.destroy()`. The new note never takes the keyboard (TD's own create focuses its title, so your next keystroke would rename it); a `name` already taken gets a number appended |
 | `get_annotations` | `parent_path` | List all annotations in a COMP with their properties and enclosed operators |
 | `set_annotation` | `op_path`, `text?`, `title?`, `color?`, `opacity?`, `width?`, `height?`, `x?`, `y?` | Modify properties of an existing annotation |
 | `get_enclosed_ops` | `op_path` | Get operators enclosed by an annotation, or annotations enclosing an operator |
@@ -722,7 +722,7 @@ The reduce-don't-dump contract for CHOP and DAT reads is adapted from the `view`
 
 | Tool | Parameters | Description |
 |------|-----------|-------------|
-| `externalize_op` | `op_path`, `tag_type?` | Tag and externalize operator to disk (auto-detects type if omitted). Refuses, tagging nothing, while Embody is `Disabled` (`envoy.embody.disabled`: pulse **Enable / Update**) or in Perform Mode (`envoy.embody.perform_mode`), and returns `envoy.embody.not_written` instead of success when a saved project ends with no file. Never shows the locked-content dialog: a TDXN export with locked TOP/CHOP/SOP/POP operators logs one WARNING (in `_logs`) naming each operator's source and the COMP to tag `tox` |
+| `externalize_op` | `op_path`, `tag_type?` | Tag and externalize operator to disk (auto-detects type if omitted). Refuses, tagging nothing, while Embody is `Disabled` (`envoy.embody.disabled`: pulse **Enable / Update**) or in Perform Mode (`envoy.embody.perform_mode`), and returns `envoy.embody.not_written` instead of success when a saved project ends with no file. A TDXN export that fails rolls the tag back and returns `envoy.embody.export_failed`, naming any COMP inside that keeps its own TDXN tag (the next Update externalizes those on their own); a COMP that was TOX keeps its `.tox` and stays TOX. Never shows the locked-content dialog: a TDXN export with locked TOP/CHOP/SOP/POP operators logs one WARNING (in `_logs`) naming each operator's source and the COMP to tag `tox` |
 | `remove_externalization_tag` | `op_path`, `delete_file?` | Remove externalization tracking (tag + row + TDXN breadcrumb); `delete_file=True` also deletes the file (best-effort). Returns `removed_tags`, `removed_rows`, `removed_anything`, `summary` -- an operator can have a tracked row but NO tag, so check `removed_anything`, not `removed_tags`, to confirm cleanup |
 | `get_externalizations` | _(none)_ | List all externalized operators with status |
 | `save_externalization` | `op_path` | Force save an externalized operator to disk. Refuses to overwrite a non-empty file with an operator-empty COMP and returns an error instead - untrack the operator or delete the file if the empty state is intended. Like `externalize_op`, it logs locked-content findings instead of showing the dialog |
@@ -734,7 +734,7 @@ The reduce-don't-dump contract for CHOP and DAT reads is adapted from the `view`
 |------|-----------|-------------|
 | `read_tdxn` | `comp_path?`, `include_dat_content?`, `max_depth?`, `embed_all?` | **Preferred for reading >=3 operators.** Return the live network as a TDXN dict (in-memory, never written to disk). ~20-90x fewer tokens than a `get_op` walk thanks to default-omission, `type_defaults`, and `par_templates` compaction |
 | `export_network` | `root_path?`, `include_dat_content?`, `output_file?`, `max_depth?`, `embed_all?` | Write a `.tdxn` file to disk. Same payload as `read_tdxn` plus file I/O. Set `embed_all=True` to recurse into TDXN-tagged COMPs instead of skipping their children (self-contained export) |
-| `import_network` | `target_path`, `tdn`, `clear_first?`, `override?` | Recreate a network from a `.tdxn` file. Nested externalized-TDXN children are rebuilt from their own `.tdxn` files in the same import, recursively, so no nested COMP is left an empty shell; the result's `restored_tdn_shells` lists what was restored. With `clear_first=True`, gated against live peer sessions like `delete_op`. `clear_first` into the Embody COMP, an ancestor or `/` is refused (`envoy.embody.host_destroy_refused`) |
+| `import_network` | `target_path`, `tdn`, `clear_first?`, `override?` | Recreate a network from a `.tdxn` file. Nested externalized-TDXN children are rebuilt from their own `.tdxn` files in the same import, recursively, so no nested COMP is left an empty shell; the result's `restored_tdn_shells` lists what was restored, and `still_erroring` any operator that kept an error after the import's recook. With `clear_first=True`, gated against live peer sessions like `delete_op`. `clear_first` into the Embody COMP, an ancestor or `/` is refused (`envoy.embody.host_destroy_refused`) |
 | `diff_tdxn` | `target?`, `max_changed_ops?`, `max_bytes?` | **What is UNSAVED in TDXN networks** -- the live in-memory network vs the on-disk `.tdxn`, the view git cannot give. Omit `target` for a whole-project summary (every live TDXN COMP, which changed + counts); pass a COMP path OR a `.tdxn` file path/bare filename for one COMP in full per-field detail (`old`=disk, `new`=live). For committed/history diffs use plain `git diff`. Read-only, non-interactive |
 
 ## TOP Capture
@@ -1449,19 +1449,24 @@ The following built-in parameters are never exported, as they are internal actio
 
 **By name:**
 
-- `externaltox`, `enableexternaltox`, `reloadtox`
-- `reinitextensions`, `savebackup`
-- `savecustom`, `reloadcustom`
+- `externaltox`, `reloadtox`
+- `reinitextensions`, `savecustom`
 - `pageindex`
+
+`enableexternaltox`, `reloadcustom` and `savebackup` are authored toggles and ARE exported when they differ from the value TouchDesigner creates the operator with (a Button COMP is created with Enable External .tox off). Through 6.3.9 they were skipped and every one came back on.
 
 !!! info
     `file` and `syncfile` parameters ARE exported when non-default, so that TDXN files are self-contained for externalized DATs. This ensures file references survive import into a different project.
 
 **By style:**
 
-- `Pulse` - action buttons (fire-once, no persistent state)
-- `Momentary` - momentary buttons (no persistent state)
 - `Header` - visual section dividers (no value)
+
+`Pulse` and `Momentary` parameters, built-in and custom, never export a **constant** (a file that carried one would fire the action on every load, and the importer refuses to apply one). An expression or bind on one is authored wiring and is exported in the usual `=` / `~` shorthand.
+
+### Values Written Even at the Default
+
+A built-in parameter is normally written only when it differs from its default. Two kinds are written whenever they hold a constant, because the state TouchDesigner creates them in is not their default: parameters created in expression mode (a Button COMP's `clone`, a Movie File In TOP's `index`, a CHOP's `rate`) and parameters created holding a name derived from the operator (a Timer CHOP's `callbacks`). Without the explicit value, a `clone` cleared to empty or an `index` frozen at `0` would be rebuilt as the creation expression.
 
 **Other exclusions:**
 
@@ -2211,7 +2216,7 @@ Auto-created default docked compute DATs (the "Example Compute Shader" companion
 
 ## Operator Storage
 
-Every TouchDesigner operator has a `.storage` dictionary for persistent Python data. TDXN exports all serializable storage entries except known transient/internal keys used by Embody's runtime. Keys are written in sorted order. A non-finite float (`nan`, `inf`) is skipped with a debug log, never aborting the export.
+Every TouchDesigner operator has a `.storage` dictionary for persistent Python data. TDXN exports all serializable storage entries except known transient/internal keys used by Embody's runtime. Keys are written in sorted order. A non-finite float (`nan`, `inf`) is skipped with a debug log, never aborting the export. NumPy scalars and subclasses of the basic types (`np.float64`, an `IntEnum`) are written as the plain value and come back as plain Python values; a NumPy array is skipped like any other non-serializable value.
 
 !!! warning "Reserved keys"
     A two-key mapping of exactly `$type` and `$value` is the wrapper the format uses for tuples, sets and bytes (see [Value Serialization](#value-serialization)); a user dictionary of that exact shape is reconstructed as the wrapped type on import. Any other dictionary containing `$type` is a plain dictionary.
@@ -2535,7 +2540,7 @@ When `clear_first` is set, existing children are destroyed before import - **exc
 | 1 | **Create operators** | All operators are created depth-first. COMPs are created first so their children can be placed inside them. |
 | 2 | **Create custom parameters** | Custom parameter definitions are created on COMPs (pages, types, ranges, menu entries, defaults). |
 | 2.5 | **Expand sequences** | Built-in/custom parameter sequences (`sequences` key) have their block counts and sequence parameters created before any values are set. *Added in v1.3.* |
-| 3 | **Set parameter values** | Both built-in and custom parameter values are applied. `=` prefix sets expression mode, `~` prefix sets bind mode, all other values set constant mode. A custom parameter whose `value`/`values` was omitted (it equalled its default) is seeded from `default` on every component. An absolute OP-reference value inside the document's `network_path` (a sequence block or custom parameter, from an Embody 6.2.56-or-earlier export) is remapped relative to its owner in the destination -- see [OP-Reference Values](#op-reference-values). |
+| 3 | **Set parameter values** | Both built-in and custom parameter values are applied. `=` prefix sets expression mode, `~` prefix sets bind mode, all other values set constant mode. A custom parameter whose `value`/`values` was omitted (it equalled its default) is seeded from `default` on every component. An absolute OP-reference value inside the document's `network_path` (a sequence block or custom parameter, from an Embody 6.2.56-or-earlier export) is remapped relative to its owner in the destination -- see [OP-Reference Values](#op-reference-values). `enablecloning: false` is applied before `clone`, so a COMP whose cloning is off is never re-synced from its master. A constant on a Pulse or Momentary parameter is ignored. |
 | 4 | **Set flags** | Operator flags are applied. Array entries without `-` prefix set the flag to `true`; entries with `-` prefix set to `false`. |
 | 5 | **Wire connections** | Operator and COMP connections are established. Source references are resolved (sibling name first, then full path). Array position equals input index. |
 | 6 | **Set DAT content** | Text or table data is loaded into DAT operators. |
@@ -2545,8 +2550,9 @@ When `clear_first` is set, existing children are destroyed before import - **exc
 | 7a | **Create annotations** | Annotations are created from the `annotations` array (top-level and per-COMP). Each annotation is created as an `annotateCOMP` with `utility=True`, then its mode, title, body text, position, size, color, and opacity are set. |
 | 8 | **Restore file links** | File/syncfile parameters are restored on externalized DATs. |
 | 8.5 | **Restore TOX content** | `.tox` content is loaded into `tox_ref` shells so their internals are present immediately after import. |
-| 8.6 | **Restore nested TDXN content** | `tdn_ref` shells are imported from their own `.tdxn` files (recursively, with an ancestor-chain cycle guard) so their internals are present immediately after import. Skipped by startup reconstruction and the post-save restore, whose own depth-sorted loops import every tracked TDXN COMP exactly once. See [COMP References](#comp-references-tdn_ref). |
+| 8.6 | **Restore nested TDXN content** | `tdn_ref` shells are imported from their own `.tdxn` files (recursively, with an ancestor-chain cycle guard) so their internals are present immediately after import. Skipped by startup reconstruction and the post-save restore, whose own depth-sorted loops import every tracked TDXN COMP exactly once. See [COMP References](#comp-references-tdn_ref). A rebuilt shell that the externalizations table tracks gets its `_tdn_rel_path` recovery pointer back. |
 | 9 | **Apply target COMP properties** | The target COMP's own type, custom and built-in parameters, flags, color, tags, and comment are applied - last, so extension reinit triggered by recreating source DATs cannot overwrite them. |
+| 9.5 | **Recook stale errors** | An operator that cooked before its input was wired, or before the DAT its expression reads was filled, keeps that error until it cooks again. Operators this import created that still report an error and have an input or an expression are force-cooked (never a COMP, and not while the target's cooking is off). The result lists any still in error as `still_erroring`; startup reconstruction and the post-save restore cook those once more after every COMP is rebuilt, for operators that read into a nested TDXN COMP. |
 | 10 | **Warn about locked non-DATs** | Locked TOP/CHOP/SOP/POP operators this import created are logged with their source, after every wire (the target COMP's own external wires included) is restored. The lock is preserved but the frozen data is not (see [Lock Flag Limitation](#lock-flag-limitation)). Startup reconstruction and the post-save restore log only the count, since nested shells are not filled yet. |
 
 The importer accepts either a full `.tdxn` document (with metadata) or just the `operators` array directly.
@@ -2575,7 +2581,7 @@ The importer accepts either a full `.tdxn` document (with metadata) or just the 
 | 3 | Post-save: `ImportNetwork` re-imports children from `.tdxn`, shallowest first; a nested TDXN COMP the strip destroyed is re-imported from its own file. A failed import rolls back to the newest backup only while the COMP is still empty |
 | 4 | Extensions may reinitialize during restore |
 
-**Impact:** If an extension's `onInitTD` creates operators, sets parameter values, writes to storage, or builds any state inside the COMP, that work is destroyed by the import. This affects extensions that live inside TDXN COMPs **and** extensions whose ownerComp is a TDXN-strategy COMP.
+**Impact:** If an extension's `onInitTD` creates operators, sets parameter values, writes to storage on an operator inside the COMP, or builds any state inside the COMP, that work is destroyed by the import (the rebuilt COMP's own storage survives). This affects extensions that live inside TDXN COMPs **and** extensions whose ownerComp is a TDXN-strategy COMP.
 
 **Solution:** Defer initialization using `run()` with `delayFrames`:
 
@@ -2674,9 +2680,9 @@ For most networks, export -> import -> re-export produces identical `.tdxn` outp
 The following are never exported and are not considered a loss:
 
 - **Export-mode parameters** - set by the exporting operator, not the parameter itself
-- **Pulse / Momentary / Header styles** - no persistent state
+- **Header style, and constants on Pulse / Momentary parameters** - no persistent state (an expression or bind on a Pulse / Momentary is exported)
 - **Read-only parameters** - cannot be set on import
-- **COMP externalization parameters** (`externaltox`, `enableexternaltox`, `reloadtox`) - COMP `.tox` externalization is managed separately by Embody
+- **COMP externalization parameters** (`externaltox`, `reloadtox`) - COMP `.tox` externalization is managed separately by Embody
 - **Transient storage keys** - runtime state used by Embody (`envoy_running`, `_git_root`, etc.)
 - **Non-serializable storage values** - threading objects, operator references, custom class instances
 
@@ -2910,9 +2916,9 @@ Use the `export_network` tool with these options:
 ### What Gets Excluded
 
 - System paths (`/local`, `/sys`, `/perform`, `/ui`)
-- Pulse, Momentary, and Header parameters (no persistent state)
+- Header parameters, and constant values on Pulse and Momentary parameters (an expression or bind on one is kept)
 - Read-only parameters
-- COMP externalization parameters (`externaltox`, `enableexternaltox`, etc.)
+- The COMP's external `.tox` path (`externaltox`), which Embody manages
 - Children of palette clones (TD recreates them from the clone source)
 
 ---
@@ -2938,7 +2944,7 @@ The import process runs in a pre-phase plus the ordered phases below. This order
 | 1 | **Create operators** | Depth-first creation. COMPs first so children can be placed inside. |
 | 2 | **Create custom parameters** | Pages, types, ranges, menu entries, defaults. |
 | 2.5 | **Expand sequences** | Resizable parameter blocks (sequences on ops like `mathmixPOP`, `glslPOP`, `constantCHOP`) have their sequence parameters created before any values are set. |
-| 3 | **Set parameter values** | Both built-in and custom. `=` prefix -> expression, `~` prefix -> bind. Absolute OP references inside the document's `network_path` (sequence blocks and custom parameters written by Embody 6.2.56 or earlier) are remapped onto the destination -- see the specification's [OP-Reference Values](specification.md#op-reference-values). |
+| 3 | **Set parameter values** | Both built-in and custom. `=` prefix -> expression, `~` prefix -> bind. Absolute OP references inside the document's `network_path` (sequence blocks and custom parameters written by Embody 6.2.56 or earlier) are remapped onto the destination -- see the specification's [OP-Reference Values](specification.md#op-reference-values). `enablecloning: false` is applied before `clone`, so a COMP whose cloning is off is never re-synced from its master. A constant on a Pulse or Momentary parameter is ignored. |
 | 4 | **Set flags** | Array entries without `-` -> `true`; with `-` -> `false`. |
 | 5 | **Wire connections** | Resolve sources (sibling name first, then full path). |
 | 6 | **Set DAT content** | Text or table data loaded into DATs. |
@@ -2948,8 +2954,9 @@ The import process runs in a pre-phase plus the ordered phases below. This order
 | 7a | **Create annotations** | Annotations created with `utility=True`. |
 | 8 | **Restore file links** | File/syncfile parameters restored on externalized DATs. |
 | 8.5 | **Restore TOX content** | `.tox` content loaded into `tox_ref` shells. |
-| 8.6 | **Restore nested TDXN content** | `tdn_ref` shells filled from their own `.tdxn` files in the same import (recursive, with an ancestor-chain cycle guard). Skipped by startup reconstruction and the post-save restore, whose own depth-sorted loops import every tracked TDXN COMP exactly once. |
+| 8.6 | **Restore nested TDXN content** | `tdn_ref` shells filled from their own `.tdxn` files in the same import (recursive, with an ancestor-chain cycle guard). Skipped by startup reconstruction and the post-save restore, whose own depth-sorted loops import every tracked TDXN COMP exactly once. A rebuilt shell that the externalizations table tracks gets its `_tdn_rel_path` recovery pointer back. |
 | 9 | **Apply target COMP properties** | The target COMP's own type, custom and built-in parameters, flags, color, tags applied last. |
+| 9.5 | **Recook stale errors** | Operators this import created that still report an error from their creation cook (before a wire or the DAT an expression reads existed) are force-cooked. Any still in error are returned as `still_erroring`; startup reconstruction and the post-save restore cook those once more after every COMP is rebuilt. See the [specification](specification.md). |
 | 10 | **Warn about locked non-DATs** | Locked TOP/CHOP/SOP/POP operators this import created are logged with their source (lock preserved, frozen data is not), after every wire is restored. See [Lock Flag Limitation](specification.md#lock-flag-limitation). |
 
 ### Version Compatibility

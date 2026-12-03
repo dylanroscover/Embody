@@ -1,5 +1,15 @@
 # Changelog
 
+## v6.3.11
+
+A TDXN rebuild gives back what you built: the round-trip losses of issue #209 are fixed.
+
+- **Pulse references survive.** An expression or bind on a Pulse or Momentary parameter (custom, built-in or in a sequence) round-trips; a constant on one is never written.
+- **Settings stay as you left them.** Enable External .tox, Reload Custom Parameters, Save Backup and TouchDesigner's creation-time expressions no longer come back after a rebuild, and a clone with Enable Cloning off keeps its contents. The first save rewrites some `.tdxn` files once.
+- **Storage never aborts an export.** NumPy scalars and subclassed numbers and strings are written plainly; an unwritable value costs only its own key.
+- **A failed export leaves nothing half done.** `externalize_op` returns `envoy.embody.export_failed`, rolls the tag back and names any tagged child; a TOX COMP stays TOX.
+- **Fixes.** Stale "not enough sources" errors clear after import, open and save; a nested COMP keeps its file pointer. +27 tests.
+
 ## v6.3.9
 
 Embody installs and pastes land clear of your network, and new notes leave your keyboard alone.

@@ -136,10 +136,10 @@ The deeper design doctrine — the same text Embody ships to AI agents as the `/
 | The state is | Use | Survives ext reinit | Survives tox reload / TDXN rebuild |
 |---|---|---|---|
 | User-facing, part of the COMP's interface | **custom parameter** | yes | yes |
-| Durable bookkeeping the user shouldn't see | **`storage`** | **yes** | **no** (wiped) |
+| Durable bookkeeping the user shouldn't see | **`storage`** | **yes** | tox reload: **no** (wiped). TDXN rebuild: the rebuilt COMP's own storage **yes**; operators inside it, only what the `.tdxn` holds |
 | A derived value that must recook its readers | **`tdu.Dependency`** | **no** (rebuild in `__init__`) | no |
 
-(Probed on TD 2025.33070. The widespread belief that a reinit clears storage is wrong — storage lives on the COMP; what clears it is the COMP's *contents being replaced*.)
+(Probed on TD 2025.33070. The widespread belief that a reinit clears storage is wrong — storage lives on the COMP; what clears it is the operator *being replaced*. A TDXN rebuild replaces every operator inside the rebuilt COMP, never the COMP itself: see [Content Safety](../embody/externalization.md#content-safety-save-time-check) for what **Embed Storage** keeps.)
 
 **Publish the value; do not push it.** Code that recomputes something and then assigns it onto each consumer (`other.par.Value = x` in a loop) goes stale the moment someone adds a reader. Publish once as a dependable — a `tdu.Dependency`, `store()`, or a custom parameter — and let readers pull; expressions recook on change automatically. Writing `comp.storage[k] = v` directly, mutating a fetched list in place, or setting a plain `self.attr` all change the value and notify **nobody** — always write through `store()` or `dep.val`.
 

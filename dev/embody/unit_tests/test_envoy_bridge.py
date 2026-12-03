@@ -5667,6 +5667,10 @@ class TestSuiteWritesNoHeartbeat(EmbodyTestCase):
         fence = getattr(subprocess.Popen.__init__, '_embody_kill_fence', None)
         if fence is not None:
             dirs.add(fence.real_temp)  # the real temp, not the per-run one
+        # a dead process that once had this pid can have left one behind
+        # (TD reused another project's bridge pid, full run 2026-12-02)
+        stale = {d: os.path.getmtime(os.path.join(d, name))
+                 for d in dirs if os.path.exists(os.path.join(d, name))}
         with patch.object(sys, 'stdin', io.StringIO('')), \
              patch.object(sys, 'stdout', io.StringIO()), \
              patch.object(sys, 'stderr', io.StringIO()), \
@@ -5677,8 +5681,10 @@ class TestSuiteWritesNoHeartbeat(EmbodyTestCase):
                           return_value={'convoy': 'absent', 'detail': ''}):
             bridge.main()
         for d in sorted(dirs):
+            path = os.path.join(d, name)
             self.assertFalse(
-                os.path.exists(os.path.join(d, name)),
+                os.path.exists(path)
+                and os.path.getmtime(path) != stale.get(d),
                 f'{name} in {d}: a heartbeat under this pid (TD\'s, in TD) '
                 'is what a later cleanup killed')
 

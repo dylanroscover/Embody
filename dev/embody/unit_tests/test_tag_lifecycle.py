@@ -236,6 +236,7 @@ class TestTagLifecycle(EmbodyTestCase):
         silently does nothing until the tag is stripped by hand.
         """
         comp = self.workspace.create(containerCOMP, 'rollback_victim')
+        comp.color = (0.1, 0.2, 0.3)
         tdxn_tag = self.embody.par.Tdxntag.val
         initial_rows = self.embody_ext.Externalizations.numRows
 
@@ -249,7 +250,9 @@ class TestTagLifecycle(EmbodyTestCase):
 
         cls.ExportNetwork = failing_export
         try:
-            self.embody_ext.applyTagToOperator(comp, tdxn_tag)
+            self.assertFalse(
+                self.embody_ext.applyTagToOperator(comp, tdxn_tag),
+                'A rolled-back tag must not report itself applied')
             self.assertLen(attempts, 1, 'First tag must attempt an export')
             self.assertNotIn(tdxn_tag, comp.tags,
                 'Tag must be rolled back after a failed export')
@@ -264,8 +267,78 @@ class TestTagLifecycle(EmbodyTestCase):
                 'Retag after rollback must re-attempt the export')
             self.assertNotIn(tdxn_tag, comp.tags,
                 'Second failed export must roll back again')
+            self.assertEqual(
+                [round(c, 2) for c in comp.color], [0.1, 0.2, 0.3],
+                'the rollback hands back the colour the tag replaced')
+
+            # Any accepted spelling rolls back, not only the configured one.
+            legacy = next(t for t in self.embody_ext._tdxnTags()
+                          if t != tdxn_tag)
+            self.assertFalse(
+                self.embody_ext.applyTagToOperator(comp, legacy))
+            self.assertNotIn(legacy, comp.tags)
         finally:
             cls.ExportNetwork = orig_export
+
+    def _tox_comp(self, name):
+        """A COMP externalized as TOX, its .tox written. Returns
+        (comp, rel path of the .tox)."""
+        comp = self.workspace.create(containerCOMP, name)
+        comp.create(textDAT, 'inside')
+        tox_tag = self.embody.par.Toxtag.val
+        self.assertTrue(self.embody_ext.applyTagToOperator(comp, tox_tag))
+        self.embody_ext.externalizeImmediate(comp)
+        rel = comp.par.externaltox.eval()
+        self.assertTrue(rel, 'test setup: the .tox link is set')
+        self.assertTrue(self.embody_ext.buildAbsolutePath(rel).is_file(),
+                        'test setup: the .tox is on disk')
+        return comp, rel
+
+    def test_failed_switch_to_tdxn_leaves_the_comp_tox(self):
+        """The .tox, its row, link and tag outlive a TDXN export that fails:
+        they used to go before the export ran (issue #209 review)."""
+        comp, rel = self._tox_comp('switch_victim')
+        tox_tag = self.embody.par.Toxtag.val
+        colour = tuple(comp.color)
+        tdxn_cls = type(self.embody.ext.TDXN)
+        orig_export = tdxn_cls.ExportNetwork
+        tdxn_cls.ExportNetwork = lambda *a, **k: {'error': 'forced (test)'}
+        try:
+            self.embody_ext.handleStrategySwitch(comp)
+        finally:
+            tdxn_cls.ExportNetwork = orig_export
+        self.assertFalse(self.embody_ext._hasTDXNTag(comp))
+        self.assertIn(tox_tag, comp.tags)
+        self.assertEqual(comp.par.externaltox.eval(), rel)
+        self.assertEqual(
+            self.embody_ext._getStrategyFilePath(comp.path, 'tox'), rel)
+        self.assertTrue(self.embody_ext.buildAbsolutePath(rel).is_file())
+        self.assertEqual(tuple(comp.color), colour)
+
+    def test_switch_to_tdxn_drops_the_tox_once_the_export_lands(self):
+        comp, rel = self._tox_comp('switch_ok')
+        self.embody_ext.handleStrategySwitch(comp)
+        self.assertTrue(self.embody_ext._hasTDXNTag(comp))
+        self.assertNotIn(self.embody.par.Toxtag.val, comp.tags)
+        self.assertEqual(comp.par.externaltox.eval(), '')
+        self.assertIsNone(
+            self.embody_ext._getStrategyFilePath(comp.path, 'tox'))
+        tdxn_rel = self.embody_ext._getStrategyFilePath(comp.path, 'tdn')
+        self.assertTrue(tdxn_rel)
+        self.assertTrue(self.embody_ext.buildAbsolutePath(tdxn_rel).is_file())
+        self.assertEqual(
+            [round(c, 3) for c in comp.color],
+            [round(float(c), 3) for c in self.embody_ext._getTagColor(
+                comp, self.embody.par.Tdxntag.val)])
+
+    def test_a_comp_just_switched_to_tdxn_is_not_dirty(self):
+        """The baseline is taken at export, while the .tox link is still on
+        the COMP; dropping the link afterwards must not read as an edit."""
+        comp, rel = self._tox_comp('switch_clean')
+        self.assertTrue(self.embody_ext.applyTagToOperator(
+            comp, self.embody.par.Tdxntag.val))
+        self.assertEqual(comp.par.externaltox.eval(), '')
+        self.assertFalse(self.embody_ext._isTDXNDirty(comp))
 
     # =========================================================================
     # _getTagColor edge cases

@@ -4671,7 +4671,9 @@ class TestTDXNReconstruction(EmbodyTestCase):
 	def test_verify_ignores_errors_from_before_the_wires(self):
 		"""A SOP cooks once on creation, before the import wires its input,
 		and keeps "Not enough sources specified" until it recooks: the startup
-		report logged that as a reconstruction error (field 2026-10-24)."""
+		report logged that as a reconstruction error (field 2026-10-24). The
+		import itself recooks it now (issue #209), so nothing is left for the
+		verifier to hide."""
 		geo = self.sandbox.create(geometryCOMP, 'verify_stale')
 		for c in list(geo.children):
 			c.destroy()
@@ -4682,8 +4684,8 @@ class TestTDXNReconstruction(EmbodyTestCase):
 		tex.display = True
 		tex.render = True
 		self._simulateReconstruction(geo)
-		self.assertTrue(geo.op('texture1').errors(),
-			'precondition: the rebuilt SOP still holds its pre-wire error')
+		self.assertFalse(geo.op('texture1').errors(),
+			'the import must not leave the SOP holding its pre-wire error')
 		self.assertEqual(self.embody_ext._verifyReconstructedComp(geo), [],
 			'a wired SOP must not report its pre-wire error')
 

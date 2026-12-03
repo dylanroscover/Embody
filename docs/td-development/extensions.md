@@ -119,7 +119,7 @@ class MyFeatureExt:
 | **Always defer initialization inside TDXN COMPs** | `onInitTD` fires before import — any setup is overwritten |
 | **Make deferred init idempotent** | It may run multiple times: project open, every save, manual reimport |
 | **Null-check operators in deferred init** | During strip phase, children are temporarily gone |
-| **Use `store()` on the COMP for persistent state** | Storage on the COMP itself survives TDXN import (it's preserved in phase 6a) |
+| **Use `store()` on the TDXN COMP itself for persistent state** | The import rebuilds its children, never the COMP, so its own storage survives (a TDXN COMP nested inside another is recreated by its parent's rebuild and gets back what its `.tdxn` holds). Storage on operators inside it comes back only from the `.tdxn` (**Embed Storage** on, a serializable value) |
 | **Use a delay of at least 5 frames** | The import runs across multiple phases; 5 frames provides sufficient margin |
 
 !!! tip "How to tell if you're inside a TDXN COMP"

@@ -73,21 +73,27 @@ def _no_dialogs():
     yield
 
 
-def _externalize(status='Enabled', perform=False, saved=True, writes=True):
+def _externalize(status='Enabled', perform=False, saved=True, writes=True,
+                 tag_type=None, export_fails=False, tags=()):
     """envoy_ops.externalize_op('/project1') on a fake Embody whose Update()
     behaves like the real one: a no-op while Disabled or in Perform Mode.
     Returns (result, the COMP)."""
     written = ['']
     comp = SimpleNamespace(
-        family='COMP', type='base', path='/project1', tags=set(),
+        family='COMP', type='base', path='/project1', tags=set(tags),
         par=SimpleNamespace(externaltox=SimpleNamespace(eval=lambda: written[0])),
         fetch=lambda *args, **kwargs: '')
 
+    updates = []
+
     def tag(target, value):
-        target.tags.add(value)
-        return True
+        target.tags.clear()        # mutual exclusivity, then the rollback
+        if not export_fails:
+            target.tags.add(value)
+        return value in target.tags
 
     def update():
+        updates.append(1)
         if status != 'Disabled' and not perform and writes:
             written[0] = 'project1.tox'
 
@@ -95,15 +101,18 @@ def _externalize(status='Enabled', perform=False, saved=True, writes=True):
         _performMode=perform, _isInsideAnnotate=lambda target: False,
         _tdxnTags=lambda: ('tdxn', 'tdn'), _tagRefusal=lambda target, value: None,
         applyTagToOperator=tag, _projectSavedOnDisk=lambda: saved,
-        _getStrategyFilePath=lambda path, strategy: '')
+        _getStrategyFilePath=lambda path, strategy: '',
+        _keptTaggedChildrenNote=lambda target: ': /project1/kept')
     _OPS.op = SimpleNamespace(Embody=SimpleNamespace(
         par=SimpleNamespace(Status=SimpleNamespace(eval=lambda: status),
-                            Tdxntag=SimpleNamespace(eval=lambda: 'tdxn')),
+                            Tdxntag=SimpleNamespace(eval=lambda: 'tdxn'),
+                            Toxtag=SimpleNamespace(eval=lambda: 'tox')),
         ext=SimpleNamespace(Embody=embody_ext,
                             TDXN=SimpleNamespace(suppressLockedDialogs=_no_dialogs)),
         Update=update))
     ext = SimpleNamespace(_resolve_op=lambda path: comp)
-    return _OPS.externalize_op(ext, '/project1'), comp
+    comp.updates = updates
+    return _OPS.externalize_op(ext, '/project1', tag_type), comp
 
 
 def test_externalize_op_reports_the_file_it_wrote():
@@ -136,6 +145,24 @@ def test_externalize_op_fails_when_a_saved_project_wrote_nothing():
     assert result['error_code'] == 'envoy.embody.not_written'
 
 
+def test_externalize_op_names_a_failed_tdxn_export():
+    """Issue #209: a rolled-back TDXN tag answered "tag_type was rejected",
+    then the sweep tracked a tagged child under the untracked parent."""
+    result, comp = _externalize(tag_type='tdxn', export_fails=True)
+    assert 'success' not in result
+    assert result['error_code'] == 'envoy.embody.export_failed'
+    assert '/project1/kept' in result['error']
+    assert comp.tags == set() and comp.updates == []
+    assert 'TOX' not in result['error']
+
+
+def test_a_failed_switch_to_tdxn_says_the_comp_is_still_tox():
+    result, _comp = _externalize(tag_type='tdxn', export_fails=True,
+                                 tags=('tox',))
+    assert result['error_code'] == 'envoy.embody.export_failed'
+    assert 'still externalized as TOX' in result['error']
+
+
 def test_externalize_op_still_defers_on_a_never_saved_project():
     result, _comp = _externalize(saved=False, writes=False)
     assert result['success'] is True and result['deferred'] is True
@@ -144,7 +171,8 @@ def test_externalize_op_still_defers_on_a_never_saved_project():
 def test_externalize_refusals_draw_no_unrelated_recovery_hint():
     """The codes ride on the envelope; the wording must not trip another
     rule's regex and hand the agent the wrong advice."""
-    for kwargs in ({'status': 'Disabled'}, {'perform': True}, {'writes': False}):
+    for kwargs in ({'status': 'Disabled'}, {'perform': True}, {'writes': False},
+                   {'tag_type': 'tdxn', 'export_fails': True}):
         result, _comp = _externalize(**kwargs)
         assert _ENVOY._error_code_for(result['error']) == _ENVOY._ERROR_CODE_FALLBACK
 

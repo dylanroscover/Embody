@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 1236
-generator: Embody/6.3.9
+generator: Embody/6.3.11
 td_build: 099.2025.33230
 network_path: /embody/Embody
 options:
@@ -851,7 +851,7 @@ custom_pars:
     startSection: true
     readOnly: true
     help: Embody version string (read-only).
-    value: 6.3.9
+    value: 6.3.11
   - name: Touchbuild
     style: Str
     label: Touch Build
@@ -921,6 +921,7 @@ parameters:
   nodeview: opviewer
   opviewer: ./viz_status
   reloadbuiltin: false
+  savebackup: false
 sequences:
   ext:
   - object: op('./EmbodyExt').module.EmbodyExt(me)
@@ -1671,6 +1672,7 @@ operators:
       type: textCOMP
       parameters:
         text: =parent().parent().op('status_table')['r0c0','value'].val
+        callbacks: ''
         font: Consolas
         fontsize: =float(parent().parent().op('status_table')['font','value'].val or 10)
         fontcolorr: =float(parent().parent().op('status_table')['r0c0','r'].val or 0)
@@ -1687,6 +1689,7 @@ operators:
       type: textCOMP
       parameters:
         text: =parent().parent().op('status_table')['r0c1','value'].val
+        callbacks: ''
         font: Consolas
         fontsize: =float(parent().parent().op('status_table')['font','value'].val or 10)
         fontcolorr: =float(parent().parent().op('status_table')['r0c1','r'].val or 0)
@@ -1717,6 +1720,7 @@ operators:
       type: textCOMP
       parameters:
         text: =parent().parent().op('status_table')['r1c0','value'].val
+        callbacks: ''
         font: Consolas
         fontsize: =float(parent().parent().op('status_table')['font','value'].val or 10)
         fontcolorr: =float(parent().parent().op('status_table')['r1c0','r'].val or 0)
@@ -1733,6 +1737,7 @@ operators:
       type: textCOMP
       parameters:
         text: =parent().parent().op('status_table')['r1c1','value'].val
+        callbacks: ''
         font: Consolas
         fontsize: =float(parent().parent().op('status_table')['font','value'].val or 10)
         fontcolorr: =float(parent().parent().op('status_table')['r1c1','r'].val or 0)
@@ -1763,6 +1768,7 @@ operators:
       type: textCOMP
       parameters:
         text: =parent().parent().op('status_table')['r2c0','value'].val
+        callbacks: ''
         font: Consolas
         fontsize: =float(parent().parent().op('status_table')['font','value'].val or 10)
         fontcolorr: =float(parent().parent().op('status_table')['r2c0','r'].val or 0)
@@ -1779,6 +1785,7 @@ operators:
       type: textCOMP
       parameters:
         text: =parent().parent().op('status_table')['r2c1','value'].val
+        callbacks: ''
         font: Consolas
         fontsize: =float(parent().parent().op('status_table')['font','value'].val or 10)
         fontcolorr: =float(parent().parent().op('status_table')['r2c1','r'].val or 0)
@@ -1809,6 +1816,7 @@ operators:
       type: textCOMP
       parameters:
         text: =parent().parent().op('status_table')['r3c0','value'].val
+        callbacks: ''
         font: Consolas
         fontsize: =float(parent().parent().op('status_table')['font','value'].val or 10)
         fontcolorr: =float(parent().parent().op('status_table')['r3c0','r'].val or 0)
@@ -1825,6 +1833,7 @@ operators:
       type: textCOMP
       parameters:
         text: =parent().parent().op('status_table')['r3c1','value'].val
+        callbacks: ''
         font: Consolas
         fontsize: =float(parent().parent().op('status_table')['font','value'].val or 10)
         fontcolorr: =float(parent().parent().op('status_table')['r3c1','r'].val or 0)
@@ -1854,6 +1863,7 @@ operators:
       type: textCOMP
       parameters:
         text: =parent().parent().op('status_table')['r4c0','value'].val
+        callbacks: ''
         font: Consolas
         fontsize: =float(parent().parent().op('status_table')['font','value'].val or 10)
         fontcolorr: =float(parent().parent().op('status_table')['r4c0','r'].val or 0)
@@ -1870,6 +1880,7 @@ operators:
       type: textCOMP
       parameters:
         text: =parent().parent().op('status_table')['r4c1','value'].val
+        callbacks: ''
         font: Consolas
         fontsize: =float(parent().parent().op('status_table')['font','value'].val or 10)
         fontcolorr: =float(parent().parent().op('status_table')['r4c1','r'].val or 0)
@@ -2404,6 +2415,7 @@ operators:
         parameters:
           text: Cancel
           type: multiline
+          callbacks: ''
           legacyfontselection: true
           scaletofit: =parent().par[me.curPar.name] or me.curPar.val
           fontsize: 12

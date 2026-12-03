@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 23
-generator: Embody/6.2.72
+generator: Embody/6.3.9
 td_build: 099.2025.33230
 network_path: /specimen_lab/thermite_and_freon
 options:
@@ -47,6 +47,7 @@ type_defaults:
     color: [0.67, 0.67, 0.67]
   glslmultiTOP:
     parameters:
+      computedat: ''
       premultrgbbyalpha: false
     size: [130, 90]
     color: [0.67, 0.67, 0.67]
@@ -846,6 +847,7 @@ operators:
   type: glslTOP
   parameters:
     pixeldat: glsl_orbit_pixel
+    computedat: ''
     outputresolution: custom
     resolutionw: 6
     resolutionh: 1
@@ -932,6 +934,7 @@ operators:
   type: glslTOP
   parameters:
     pixeldat: glsl_bright_pixel
+    computedat: ''
     outputresolution: half
     format: rgba16float
   position: [6400, -1200]
@@ -941,6 +944,7 @@ operators:
   type: glslTOP
   parameters:
     pixeldat: glsl_canopy_pixel
+    computedat: ''
     outputresolution: custom
     resolutionw: =512 * parent.Specimen.par.Aspect
     resolutionh: 512
@@ -999,6 +1003,7 @@ operators:
   type: glslTOP
   parameters:
     pixeldat: glsl_ground_pixel
+    computedat: ''
     format: rgba16float
   sequences:
     vec:
@@ -1020,6 +1025,7 @@ operators:
   type: glslTOP
   parameters:
     pixeldat: glsl_stream_pixel
+    computedat: ''
     outputresolution: custom
     resolutionw: =parent.Specimen.par.Simresolution * parent.Specimen.par.Aspect
     resolutionh: =parent.Specimen.par.Simresolution
@@ -1342,6 +1348,7 @@ operators:
   type: glslTOP
   parameters:
     pixeldat: glsl_streaks_pixel
+    computedat: ''
     format: rgba16float
   sequences:
     vec:
@@ -1358,6 +1365,7 @@ operators:
   type: glslTOP
   parameters:
     pixeldat: glsl_terrain_pixel
+    computedat: ''
     outputresolution: custom
     resolutionw: =parent.Specimen.par.Resolution * parent.Specimen.par.Aspect / 2
     resolutionh: =parent.Specimen.par.Resolution // 2
@@ -1535,6 +1543,7 @@ operators:
   type: glslTOP
   parameters:
     pixeldat: glsl_pressure_pixel
+    computedat: ''
     npasses: =parent.Specimen.par.Pressureiterations
     format: rgba32float
   sequences:

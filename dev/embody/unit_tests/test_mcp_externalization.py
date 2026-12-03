@@ -117,6 +117,105 @@ class TestMCPExternalization(EmbodyTestCase):
         self.envoy._remove_externalization_tag(op_path=comp.path)
         self._deleteExportedFile(reported)
 
+    def test_failed_tdxn_export_names_the_tagged_child_it_leaves(self):
+        """Issue #209: the parent's export failed and its tag rolled back,
+        but the same call swept a hand-tagged child into the table and the
+        answer was "the sweep wrote no file" -- a tracked child under an
+        untracked parent, with nothing saying so. The child's tag is the
+        user's, so it stays; the answer names it and sweeps nothing."""
+        tdxn_tag = self.embody.par.Tdxntag.val
+        parent = self.sandbox.create(baseCOMP, 'nest_parent')
+        inner = parent.create(baseCOMP, 'inner')
+        inner.tags.add(tdxn_tag)
+        cls = type(self.embody.ext.TDXN)
+        orig_export = cls.ExportNetwork
+
+        def parent_fails(tdxn_self, *args, **kwargs):
+            if kwargs.get('root_path') == parent.path:
+                return {'error': 'forced failure (test)'}
+            return orig_export(tdxn_self, *args, **kwargs)
+
+        cls.ExportNetwork = parent_fails
+        try:
+            result = self.envoy._externalize_op(
+                op_path=parent.path, tag_type=tdxn_tag)
+        finally:
+            cls.ExportNetwork = orig_export
+            swept = self.embody_ext._getStrategyFilePath(inner.path, 'tdn')
+            inner.tags.discard(tdxn_tag)
+            self._deleteExportedFile(swept)
+        self.assertEqual(result.get('error_code'),
+                         'envoy.embody.export_failed', result)
+        self.assertNotIn(tdxn_tag, parent.tags, 'the tag must roll back')
+        self.assertIn(inner.path, result['error'],
+                      'the tagged child it leaves must be named')
+        self.assertFalse(
+            swept, 'a failed call must not sweep the child into the table')
+
+    def test_failed_export_of_a_hand_tagged_parent_says_so(self):
+        """Same failure with the parent tagged by hand: the tagger no-ops,
+        the sweep runs, the child is tracked and the parent rolls back
+        inside it. The answer was "the sweep wrote no file" (issue #209)."""
+        tdxn_tag = self.embody.par.Tdxntag.val
+        parent = self.sandbox.create(baseCOMP, 'hand_parent')
+        inner = parent.create(baseCOMP, 'inner')
+        inner.tags.add(tdxn_tag)
+        parent.tags.add(tdxn_tag)
+        cls = type(self.embody.ext.TDXN)
+        orig_export = cls.ExportNetwork
+
+        def parent_fails(tdxn_self, *args, **kwargs):
+            if kwargs.get('root_path') == parent.path:
+                return {'error': 'forced failure (test)'}
+            return orig_export(tdxn_self, *args, **kwargs)
+
+        cls.ExportNetwork = parent_fails
+        try:
+            result = self.envoy._externalize_op(
+                op_path=parent.path, tag_type=tdxn_tag)
+        finally:
+            cls.ExportNetwork = orig_export
+            swept = self.embody_ext._getStrategyFilePath(inner.path, 'tdn')
+            self.envoy._remove_externalization_tag(op_path=inner.path)
+            self._deleteExportedFile(swept)
+        self.assertEqual(result.get('error_code'),
+                         'envoy.embody.export_failed', result)
+        self.assertNotIn(tdxn_tag, parent.tags, 'the tag must roll back')
+        self.assertIn(inner.path, result['error'])
+
+    def test_rebuilt_nested_tdxn_comp_keeps_its_recovery_pointer(self):
+        """Issue #209: rebuilding a TDXN COMP recreates the TDXN COMP nested
+        in it as a new operator, which came back without the _tdn_rel_path
+        breadcrumb the orphan-recovery sweep reads."""
+        tdxn = self.embody.ext.TDXN
+        parent = self.sandbox.create(baseCOMP, 'pointer_parent')
+        parent.create(baseCOMP, 'pointer_nest').create(textDAT, 'inner')
+        files = []
+        try:
+            for comp in (parent.op('pointer_nest'), parent):
+                result = self.envoy._externalize_op(
+                    op_path=comp.path, tag_type='tdn')
+                self.assertTrue(result.get('success'), result)
+                files.append(str(result.get('file', '')))
+            pointer = parent.op('pointer_nest').fetch(
+                '_tdn_rel_path', None, search=False)
+            self.assertEqual(pointer, files[0], 'precondition')
+            exported = tdxn.ExportNetwork(root_path=parent.path)
+            self.assertTrue(exported.get('success'), exported)
+            imported = tdxn.ImportNetwork(
+                parent.path, exported['tdn'], clear_first=True)
+            self.assertTrue(imported.get('success'), imported)
+            rebuilt = parent.op('pointer_nest')
+            self.assertIsNotNone(rebuilt.op('inner'),
+                'the nested COMP is rebuilt from its own file')
+            self.assertEqual(
+                rebuilt.fetch('_tdn_rel_path', None, search=False), pointer)
+        finally:
+            for path in (parent.path + '/pointer_nest', parent.path):
+                self.envoy._remove_externalization_tag(op_path=path)
+            for rel in files:
+                self._deleteExportedFile(rel)
+
     def test_remove_externalization_tag_tdxn_prunes_row(self):
         """REGRESSION: TDXN untag must remove the table row + breadcrumb.
 

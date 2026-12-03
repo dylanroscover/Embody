@@ -166,21 +166,32 @@ def is_tdxn_network_file(path) -> bool:
 	return Path(path).suffix.lower() in TDXN_FILE_SUFFIXES
 
 
-# Parameters to always skip (Embody-managed or internal)
+# Parameters to always skip (Embody-managed or internal). Enable External
+# .tox, Reload Custom Parameters and Save Backup are NOT here: they are
+# authored toggles, and skipping them rebuilt every one at ON (issue #209).
 SKIP_PARAMS = {
-	'externaltox', 'enableexternaltox', 'reloadtox',
-	'reinitextensions', 'savebackup',
-	'savecustom', 'reloadcustom',
+	'externaltox', 'reloadtox',
+	'reinitextensions',
+	'savecustom',
 	'pageindex',  # UI state (visible parameter page tab), not config
 }
+
+# Built-in pars the defaults catalog never records (CatalogManagerExt
+# _SKIP_PARAMS), so _creationState probes their creation value: a Button COMP
+# is created with Enable External .tox OFF while the par default reads True.
+_PROBED_CREATION_PARS = ('enableexternaltox', 'reloadcustom', 'savebackup')
 
 # Embody's About-page metadata stamp -- excluded from export, rebuilt from
 # externalizations.tsv at import. The Embody COMP's own larger About page
 # stays; only its churning values are omitted (_TDXN_VALUE_OMIT_PARS, A-50).
 _EMBODY_ABOUT_PARS = {'Build', 'Date', 'Touchbuild'}
 
-# Built-in parameter styles to skip (actions, not state)
-SKIP_BUILTIN_STYLES = {'Pulse', 'Momentary', 'Header'}
+# Action styles hold no constant state, but an expression or bind on one is
+# authored wiring (a Timer CHOP started by an expression) and round-trips.
+ACTION_STYLES = frozenset({'Pulse', 'Momentary'})
+
+# Built-in parameter styles with nothing to export at all
+SKIP_BUILTIN_STYLES = {'Header'}
 
 # Parameters to skip on palette clones -- TD plumbing that interferes
 # with parameter round-tripping. The clone expression causes TD to
@@ -591,7 +602,8 @@ class TDXNExt:
 		# Built-in parameter defaults and exportable names are stable per type,
 		# so we cache them to avoid repeated Python-to-C++ bridge calls.
 		self._defaults_cache: dict[str, dict[str, Any]] = {}
-		self._exportable_cache: dict[str, set[str]] = {}
+		# {op_type: {par_name: is_action}} -- see ACTION_STYLES.
+		self._exportable_cache: dict[str, dict[str, bool]] = {}
 		self._seq_default_blocks_cache: dict[tuple[str, str], int] = {}
 		# (op_path, par_name) pairs already warned about bad tdn_omit
 		# tags; cleared per export so a standing typo warns once per run.
@@ -616,13 +628,9 @@ class TDXNExt:
 		self._divergent_loaded: bool = False
 		# On-the-fly fallback cache for unknown TD builds.
 		self._runtime_creation_cache: dict[str, dict[str, Any]] = {}
-		# Per-OPType creation FLAG values. Flag defaults vary by type --
-		# object COMPs (geometryCOMP etc.) create with render/display ON,
-		# so the global DEFAULT_FLAGS table alone would silently drop a
-		# user's render-off through the round-trip. Populated lazily by
-		# _getCreationFlagDefaults; deliberately NOT cleared per export
-		# (creation defaults are stable for a TD session).
-		self._flag_defaults_cache: dict[str, dict[str, bool]] = {}
+		# Per-OPType creation state (_creationState). Deliberately NOT
+		# cleared per export: creation state is stable for a TD session.
+		self._creation_state_cache: dict[str, dict[str, Any]] = {}
 		self._scan_workspace: Optional['COMP'] = None
 		# Palette component catalog: {name: {'type': op_type, 'min_children': N}}.
 		# Populated by CatalogManagerExt after palette scan completes.
@@ -2817,7 +2825,7 @@ class TDXNExt:
 
 				# Built-in parameters
 				tdxn_params = tdn.get('parameters', {})
-				for par_name, value in tdxn_params.items():
+				for par_name, value in self._cloningFirst(tdxn_params):
 					self._setParValue(dest, par_name, value)
 
 				# Built-in parameter sequences (v1.3+)
@@ -2939,6 +2947,13 @@ class TDXNExt:
 			except Exception:
 				pass
 
+			# Outermost import only: a nested tdn_ref import is mid-build.
+			# Not while dest's cooking is off (an untrusted paste).
+			still_erroring = []
+			if _tdxn_seen is None and dest.allowCooking:
+				still_erroring = self.recookStaleErrors(
+					created, restored_shells)
+
 			# Warn about locked non-DATs this import created, only now that
 			# every wire (external ones included) is back so sources trace;
 			# shells left unfilled make tracing untrustworthy (issue #108).
@@ -2969,6 +2984,8 @@ class TDXNExt:
 				# unsaved live edits inside them were replaced by the disk
 				# copies (review finding).
 				result['restored_tdn_shells'] = restored_shells
+			if still_erroring:
+				result['still_erroring'] = still_erroring
 			return result
 
 		except Exception as e:
@@ -2986,6 +3003,50 @@ class TDXNExt:
 			return {'error': f'Import failed: {e}'}
 		finally:
 			self._import_rebase = prev_import_rebase
+
+	def recookStaleErrors(self, created: list, shells: list = ()) -> list:
+		"""Force-cook the operators an import built that report an error.
+
+		An operator cooks once on creation -- before the import wired it or
+		filled the DAT its expression imports -- and keeps that cook's error
+		("Not enough sources specified", "No input POP") until IT recooks:
+		cooking its parent or a downstream operator does not clear it
+		(measured 2025.33230; field 2026-10-24, issue #209).
+
+		Only what the import created or refilled (`created` paths, the
+		contents of `shells`), never a COMP (that cooks its whole network),
+		never an operator with no input and no expression (its error is its
+		own: a device, a missing file). The second pass runs only when the
+		first cleared something: an operator that recooked ahead of its
+		upstream. Returns the paths still in error: a caller that imports
+		COMP by COMP (project open, the save's restore) passes them back
+		in once every COMP is built, since a reader of a nested TDXN COMP
+		cooked here against an empty shell.
+		"""
+		stale = []
+		try:
+			built = [op(p) for p in created]
+			for path in shells:
+				shell = op(path)
+				if shell is not None:
+					built.extend(shell.findChildren())
+			stale = [c for c in built
+					 if c is not None and not c.isCOMP and c.errors()
+					 and (c.inputs or any(
+						 p.mode != ParMode.CONSTANT for p in c.pars()))]
+			for _ in range(2):
+				for c in stale:
+					try:
+						c.cook(force=True)
+					except Exception as e:
+						self._log(f'Could not recook {c.path}: {e}', 'DEBUG')
+				left = [c for c in stale if c.valid and c.errors()]
+				if len(left) == len(stale):
+					break
+				stale = left
+		except Exception as e:
+			self._log(f'Post-import recook failed: {e}', 'WARNING')
+		return [c.path for c in stale if c.valid]
 
 	def importNetworkFromFile(self, file_path: str, target_path: str = '/',
 							   clear_first: bool = False) -> dict[str, Any]:
@@ -3490,7 +3551,8 @@ class TDXNExt:
 						continue
 					if p.name in SKIP_PARAMS:
 						continue
-					if p.style in SKIP_BUILTIN_STYLES:
+					style = p.style
+					if style in SKIP_BUILTIN_STYLES or style in ACTION_STYLES:
 						continue
 					try:
 						if p.val != p.default:
@@ -3508,20 +3570,27 @@ class TDXNExt:
 		self._runtime_creation_cache[op_type] = vals
 		return vals
 
-	def _getCreationFlagDefaults(self, target):
-		"""Per-OPType creation values for the DEFAULT_FLAGS set.
+	def _creationState(self, target):
+		"""Per-OPType creation state, probed from one throwaway instance.
 
-		Flag defaults vary by type (geometryCOMP creates render/display
-		ON), so diffing against the global table dropped "render off"
-		through the round-trip. Probes one throwaway instance per OPType,
-		cached for the extension lifetime; falls back to DEFAULT_FLAGS.
+		'flags': DEFAULT_FLAGS creation values (they vary by type:
+		geometryCOMP creates render/display ON, so diffing against the
+		global table dropped "render off"). 'explicit': built-in pars whose
+		creation state par.default cannot stand in for -- created in
+		expression or bind mode (a Button COMP's clone, a CHOP's rate) or
+		named after the operator (a Timer CHOP's callbacks). An author's
+		constant on one is state even when it equals par.default.
+		'values': creation values of _PROBED_CREATION_PARS.
+		Cached for the extension lifetime; a failed probe falls back to
+		DEFAULT_FLAGS and nothing else.
 		"""
 		op_type = target.OPType
-		cached = self._flag_defaults_cache.get(op_type)
+		cached = self._creation_state_cache.get(op_type)
 		if cached is not None:
 			return cached
 
-		defaults = dict(DEFAULT_FLAGS)
+		state = {'flags': dict(DEFAULT_FLAGS), 'explicit': frozenset(),
+				 'values': {}}
 		try:
 			if self._scan_workspace is None or not self._scan_workspace.valid:
 				self._scan_workspace = self.ownerComp.create(
@@ -3536,18 +3605,34 @@ class TDXNExt:
 						if not _flagApplies(temp, flag_name):
 							continue
 						try:
-							defaults[flag_name] = bool(getattr(temp, flag_name))
+							state['flags'][flag_name] = bool(
+								getattr(temp, flag_name))
 						except Exception:
 							pass
+					for name in _PROBED_CREATION_PARS:
+						par = getattr(temp.par, name, None)
+						if par is not None:
+							state['values'][name] = par.val
+					explicit = set()
+					for p in temp.pars():
+						try:
+							if not p.isCustom and (
+									p.mode != ParMode.CONSTANT
+									or temp.name in str(p.val)):
+								explicit.add(p.name)
+						except Exception:
+							pass  # one unreadable par must not cost the type
+					state['explicit'] = frozenset(explicit)
 				finally:
 					temp.destroy()
 		except Exception as e:
+			# WARNING: without the probe this type falls back to
+			# par.default and the issue #209 losses return for it.
 			self._log(
-				f'Creation flag-default probe failed for {op_type}: {e}',
-				'DEBUG')
+				f'Creation-state probe failed for {op_type}: {e}', 'WARNING')
 
-		self._flag_defaults_cache[op_type] = defaults
-		return defaults
+		self._creation_state_cache[op_type] = state
+		return state
 
 	def _cleanupScanWorkspace(self):
 		"""Destroy the on-the-fly scan workspace if it exists."""
@@ -3653,6 +3738,7 @@ class TDXNExt:
 		"""
 		op_type = target.OPType
 		divergent = self._getDivergentDefaults(op_type)
+		probed = self._creationState(target)['values']
 		exportable = {}
 		defaults = {}
 		for p in target.pars():
@@ -3664,10 +3750,12 @@ class TDXNExt:
 				continue
 			if p.name in SKIP_PARAMS:
 				continue
-			if p.style in SKIP_BUILTIN_STYLES:
+			style = p.style
+			if style in SKIP_BUILTIN_STYLES:
 				continue
-			exportable[p.name] = True
-			defaults[p.name] = divergent.get(p.name, p.default)
+			exportable[p.name] = style in ACTION_STYLES
+			defaults[p.name] = probed.get(
+				p.name, divergent.get(p.name, p.default))
 		self._exportable_cache[op_type] = exportable
 		self._defaults_cache[op_type] = defaults
 
@@ -3684,6 +3772,7 @@ class TDXNExt:
 
 		exportable = self._exportable_cache[op_type]
 		defaults = self._defaults_cache[op_type]
+		explicit = self._creationState(target)['explicit']
 		params = {}
 		omit = self._tagOmittedParNames(target)
 
@@ -3699,11 +3788,17 @@ class TDXNExt:
 				elif mode == ParMode.BIND:
 					params[name] = '~' + p.bindExpr
 				elif mode == ParMode.CONSTANT:
-					if name in omit:
+					# An action par ships no constant (see
+					# _exportCustomParGroup).
+					if name in omit or exportable[name]:
 						continue
 					current = p.val
 					default = defaults.get(name)
-					if self._valuesDiffer(current, default):
+					# Written even at par.default, or the import leaves
+					# the creation expression or name in place (issue
+					# #209; see _creationState).
+					if (name in explicit
+							or self._valuesDiffer(current, default)):
 						params[name] = self._serializeValue(current)
 				# Skip EXPORT mode (set by the exporter op, not importable)
 			except Exception as e:
@@ -3803,7 +3898,9 @@ class TDXNExt:
 			block_data = {}
 			for p in block_pars.get(block.index, []):
 				base_name = self._getSequenceBaseName(p, seq)
-				value = self._getParValue(p)
+				# an action par ships no constant (see _exportCustomParGroup)
+				value = (self._getParRef(p) if p.style in ACTION_STYLES
+						 else self._getParValue(p))
 
 				if value is not None:
 					creation_default = self._getCreationDefault(
@@ -4141,10 +4238,15 @@ class TDXNExt:
 		if enable_val is not None:
 			par_def['enable'] = enable_val
 
-		# Momentary pars never serialize a value: an export catching a
+		# Action pars never serialize a CONSTANT: an export catching a
 		# Pulse in flight writes `value: true` and import re-fires it on
-		# every load (shipped twice, v6.0.243/244). Import side agrees.
-		if style in ('Pulse', 'Momentary'):
+		# every load (shipped twice, v6.0.243/244; _setParValue refuses one
+		# too). An expression or bind is authored wiring and does ship
+		# (issue #209).
+		if style in ACTION_STYLES:
+			ref = self._getParRef(first_par)
+			if ref is not None:
+				par_def['value'] = ref
 			return par_def
 
 		# Current values -- only if different from default
@@ -4232,6 +4334,16 @@ class TDXNExt:
 		if all(v == vals[0] for v in vals):
 			return vals[0]
 		return vals
+
+	@staticmethod
+	def _getParRef(p):
+		"""'=expr' or '~bind' shorthand when p is in that mode, else None."""
+		mode = p.mode
+		if mode == ParMode.EXPRESSION:
+			return '=' + p.expr
+		if mode == ParMode.BIND:
+			return '~' + p.bindExpr
+		return None
 
 	def _getParValue(self, p):
 		"""Get current value/expr/bind for a parameter. Returns serialized form."""
@@ -4340,13 +4452,13 @@ class TDXNExt:
 		Flags with a default of True are listed with a '-' prefix when False.
 		Example: ['viewer', 'display'] or ['-expose', '-render']
 
-		Defaults are per-OPType creation values (_getCreationFlagDefaults),
+		Defaults are per-OPType creation values (_creationState),
 		not the global DEFAULT_FLAGS table -- object COMPs create with
 		render/display ON, so only a per-type baseline round-trips a
 		user's render-off/display-off correctly.
 		"""
 		flags = []
-		defaults = self._getCreationFlagDefaults(target)
+		defaults = self._creationState(target)['flags']
 		for flag_name, default_val in defaults.items():
 			if not _flagApplies(target, flag_name):
 				continue
@@ -4384,9 +4496,11 @@ class TDXNExt:
 			if key in SKIP_STORAGE_KEYS:
 				continue
 			try:
-				serialized = self._serializeStorageValue(value)
-				result[key] = serialized
-			except (TypeError, ValueError, RecursionError, OverflowError) as e:
+				if not isinstance(key, str):
+					raise TypeError('non-string key')
+				result[str.__str__(key)] = self._serializeStorageValue(value)
+			except Exception as e:
+				# Any failure costs this key only, never the COMP's export.
 				self._log(
 					f'Skipping non-serializable storage key '
 					f'"{key}" on {target.path}: {type(value).__name__} - {e}',
@@ -4399,25 +4513,41 @@ class TDXNExt:
 		Primitive types (str, int, float, bool, None) are stored directly.
 		Collections (list, dict) are recursed. Non-JSON types (tuple, set,
 		bytes) use a $type/$value wrapper. Unserializable types raise TypeError.
+
+		CONTRACT: every scalar returned is an EXACT bool/int/float/str. The
+		YAML dumper represents by exact type, so a subclass that passes
+		isinstance (np.float64, np.str_, an IntEnum) fails at DUMP time,
+		outside _exportStorage's per-key catch, and takes the whole COMP's
+		export with it (issue #209).
 		"""
 		if value is None:
 			return None
+		# NumPy scalars (duck-typed: numpy is not imported here) unwrap to
+		# their Python value. An array, a matrix or a datetime stays skipped:
+		# .item() would bring it back as a different type than was stored.
+		if (type(value).__module__ == 'numpy'
+				and getattr(value, 'ndim', None) == 0
+				and type(value).__name__ not in (
+					'ndarray', 'datetime64', 'timedelta64')):
+			value = value.item()
 		if isinstance(value, bool):
 			return value
 		if isinstance(value, int):
-			return value
+			return int(value)
 		if isinstance(value, float):
 			if math.isnan(value) or math.isinf(value):
 				# int(inf) raises OverflowError, which escaped the
 				# caller's catch and aborted the WHOLE export for one
 				# value (TDXN review 2026-08-30). Skip it like nan.
 				raise ValueError('non-finite float')
-			rounded = round(value, 10)
+			rounded = round(float(value), 10)
 			if rounded == int(rounded) and abs(rounded) < 2**53:
 				return int(rounded)
 			return rounded
 		if isinstance(value, str):
-			return value
+			# str.__str__, not str(): a (str, Enum) member's str() is its
+			# qualified name, not its value.
+			return str.__str__(value)
 		if isinstance(value, list):
 			return [self._serializeStorageValue(v) for v in value]
 		if isinstance(value, dict):
@@ -4425,7 +4555,7 @@ class TDXNExt:
 			for k, v in value.items():
 				if not isinstance(k, str):
 					raise TypeError(f'Non-string dict key: {type(k).__name__}')
-				result[k] = self._serializeStorageValue(v)
+				result[str.__str__(k)] = self._serializeStorageValue(v)
 			return result
 		if isinstance(value, tuple):
 			return {
@@ -5647,7 +5777,8 @@ class TDXNExt:
 				# explicit parameter values below overwrite master values
 				# (the buttontype problem) instead of the reverse.
 				self._applyPaletteCloneRef(target, op_def)
-			for par_name, value in op_def.get('parameters', {}).items():
+			for par_name, value in self._cloningFirst(
+					op_def.get('parameters', {})):
 				# clone/enablecloning were handled by
 				# _applyPaletteCloneRef above for palette clones -- never
 				# set them again mid-loop, where a re-established clone
@@ -5665,6 +5796,19 @@ class TDXNExt:
 			children = op_def.get('children', [])
 			if children and target.isCOMP:
 				self._setParameters(target, children)
+
+	@staticmethod
+	def _cloningFirst(params: dict) -> list:
+		"""A built-in parameter dict's items with `enablecloning` first.
+
+		`clone` applied while Enable Cloning is still at its default ON makes
+		TD re-sync from the master at once, replacing authored children and
+		custom pages. File order cannot be trusted to prevent that:
+		type_defaults sorts `clone` ahead of `enablecloning` (issue #209).
+		Only an OFF moves: turning cloning on stays after `clone`, as before.
+		"""
+		return sorted(params.items(), key=lambda kv: not (
+			kv[0] == 'enablecloning' and not kv[1]))
 
 	def _applyPaletteCloneRef(self, target, op_def):
 		"""Re-establish a blackboxed palette clone's link to its master.
@@ -5816,6 +5960,14 @@ class TDXNExt:
 			return
 
 		try:
+			# A constant on an action par would FIRE it on load; only an
+			# expression or bind is state there (see _exportCustomParGroup).
+			is_ref = (isinstance(value, dict)
+					  or (isinstance(value, str)
+						  and value[:1] in ('=', '~')
+						  and value[:2] not in ('==', '~~')))
+			if not is_ref and (par.isPulse or par.isMomentary):
+				return
 			if isinstance(value, str):
 				if value.startswith('='):
 					if value.startswith('=='):
@@ -6437,10 +6589,12 @@ class TDXNExt:
 		"""
 		embody = self.ownerComp.ext.Embody
 		restored = []
+		files = None  # tracked TDXN files, read once on the first shell
 		if seen is None:
 			seen = set()
 
 		def _walk(comp):
+			nonlocal files
 			for child in list(getattr(comp, 'children', ()) or ()):
 				try:
 					pending = child.fetch('_pending_tdn_restore', None,
@@ -6450,6 +6604,14 @@ class TDXNExt:
 				if pending:
 					try:
 						child.unstore('_pending_tdn_restore')
+						# The shell is a new operator: its recovery pointer
+						# went with the old one (issue #209). From the table,
+						# never the ref: a pasted copy must not claim the
+						# original's file (SKIP_STORAGE_KEYS).
+						if files is None:
+							files = self._tdxnFilesByPath()
+						if files.get(child.path):
+							child.store('_tdn_rel_path', files[child.path])
 					except Exception:
 						pass
 					if not restore:
@@ -6975,8 +7137,8 @@ class TDXNExt:
 		diffs = {}
 		for p in target.pars():
 			name = p.name
-			if name not in exportable:
-				continue
+			if name not in exportable or exportable[name]:
+				continue  # unknown, or a Pulse/Momentary: never a constant
 			if name in _PALETTE_CLONE_SKIP_PARAMS:
 				continue
 			if p.mode != ParMode.CONSTANT:
@@ -6996,21 +7158,25 @@ class TDXNExt:
 				pass
 		return diffs
 
-	def _getTDXNExternalizedPaths(self) -> set:
-		"""Return a set of all TDXN-strategy COMP paths from the externalizations table."""
+	def _tdxnFilesByPath(self) -> dict:
+		"""{COMP path: rel file path} for every TDXN row in the externalizations table."""
 		try:
 			table = self.ownerComp.ext.Embody.Externalizations
 			if not table or table.numRows < 2:
-				return set()
+				return {}
 			if table[0, 'strategy'] is None:
-				return set()
+				return {}
 		except Exception:
-			return set()
-		paths = set()
+			return {}
+		files = {}
 		for i in range(1, table.numRows):
 			if normalized_strategy(table[i, 'strategy'].val) == 'tdn':
-				paths.add(table[i, 'path'].val)
-		return paths
+				files[table[i, 'path'].val] = table[i, 'rel_file_path'].val
+		return files
+
+	def _getTDXNExternalizedPaths(self) -> set:
+		"""Return a set of all TDXN-strategy COMP paths from the externalizations table."""
+		return set(self._tdxnFilesByPath())
 
 	def _getTOXExternalizedPaths(self) -> set:
 		"""Return a set of all TOX-strategy COMP paths from the externalizations table."""

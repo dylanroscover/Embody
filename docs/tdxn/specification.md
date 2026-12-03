@@ -249,19 +249,24 @@ The following built-in parameters are never exported, as they are internal actio
 
 **By name:**
 
-- `externaltox`, `enableexternaltox`, `reloadtox`
-- `reinitextensions`, `savebackup`
-- `savecustom`, `reloadcustom`
+- `externaltox`, `reloadtox`
+- `reinitextensions`, `savecustom`
 - `pageindex`
+
+`enableexternaltox`, `reloadcustom` and `savebackup` are authored toggles and ARE exported when they differ from the value TouchDesigner creates the operator with (a Button COMP is created with Enable External .tox off). Through 6.3.9 they were skipped and every one came back on.
 
 !!! info
     `file` and `syncfile` parameters ARE exported when non-default, so that TDXN files are self-contained for externalized DATs. This ensures file references survive import into a different project.
 
 **By style:**
 
-- `Pulse` — action buttons (fire-once, no persistent state)
-- `Momentary` — momentary buttons (no persistent state)
 - `Header` — visual section dividers (no value)
+
+`Pulse` and `Momentary` parameters, built-in and custom, never export a **constant** (a file that carried one would fire the action on every load, and the importer refuses to apply one). An expression or bind on one is authored wiring and is exported in the usual `=` / `~` shorthand.
+
+### Values Written Even at the Default
+
+A built-in parameter is normally written only when it differs from its default. Two kinds are written whenever they hold a constant, because the state TouchDesigner creates them in is not their default: parameters created in expression mode (a Button COMP's `clone`, a Movie File In TOP's `index`, a CHOP's `rate`) and parameters created holding a name derived from the operator (a Timer CHOP's `callbacks`). Without the explicit value, a `clone` cleared to empty or an `index` frozen at `0` would be rebuilt as the creation expression.
 
 **Other exclusions:**
 
@@ -1011,7 +1016,7 @@ Auto-created default docked compute DATs (the "Example Compute Shader" companion
 
 ## Operator Storage
 
-Every TouchDesigner operator has a `.storage` dictionary for persistent Python data. TDXN exports all serializable storage entries except known transient/internal keys used by Embody's runtime. Keys are written in sorted order. A non-finite float (`nan`, `inf`) is skipped with a debug log, never aborting the export.
+Every TouchDesigner operator has a `.storage` dictionary for persistent Python data. TDXN exports all serializable storage entries except known transient/internal keys used by Embody's runtime. Keys are written in sorted order. A non-finite float (`nan`, `inf`) is skipped with a debug log, never aborting the export. NumPy scalars and subclasses of the basic types (`np.float64`, an `IntEnum`) are written as the plain value and come back as plain Python values; a NumPy array is skipped like any other non-serializable value.
 
 !!! warning "Reserved keys"
     A two-key mapping of exactly `$type` and `$value` is the wrapper the format uses for tuples, sets and bytes (see [Value Serialization](#value-serialization)); a user dictionary of that exact shape is reconstructed as the wrapped type on import. Any other dictionary containing `$type` is a plain dictionary.
@@ -1335,7 +1340,7 @@ When `clear_first` is set, existing children are destroyed before import — **e
 | 1 | **Create operators** | All operators are created depth-first. COMPs are created first so their children can be placed inside them. |
 | 2 | **Create custom parameters** | Custom parameter definitions are created on COMPs (pages, types, ranges, menu entries, defaults). |
 | 2.5 | **Expand sequences** | Built-in/custom parameter sequences (`sequences` key) have their block counts and sequence parameters created before any values are set. *Added in v1.3.* |
-| 3 | **Set parameter values** | Both built-in and custom parameter values are applied. `=` prefix sets expression mode, `~` prefix sets bind mode, all other values set constant mode. A custom parameter whose `value`/`values` was omitted (it equalled its default) is seeded from `default` on every component. An absolute OP-reference value inside the document's `network_path` (a sequence block or custom parameter, from an Embody 6.2.56-or-earlier export) is remapped relative to its owner in the destination -- see [OP-Reference Values](#op-reference-values). |
+| 3 | **Set parameter values** | Both built-in and custom parameter values are applied. `=` prefix sets expression mode, `~` prefix sets bind mode, all other values set constant mode. A custom parameter whose `value`/`values` was omitted (it equalled its default) is seeded from `default` on every component. An absolute OP-reference value inside the document's `network_path` (a sequence block or custom parameter, from an Embody 6.2.56-or-earlier export) is remapped relative to its owner in the destination -- see [OP-Reference Values](#op-reference-values). `enablecloning: false` is applied before `clone`, so a COMP whose cloning is off is never re-synced from its master. A constant on a Pulse or Momentary parameter is ignored. |
 | 4 | **Set flags** | Operator flags are applied. Array entries without `-` prefix set the flag to `true`; entries with `-` prefix set to `false`. |
 | 5 | **Wire connections** | Operator and COMP connections are established. Source references are resolved (sibling name first, then full path). Array position equals input index. |
 | 6 | **Set DAT content** | Text or table data is loaded into DAT operators. |
@@ -1345,8 +1350,9 @@ When `clear_first` is set, existing children are destroyed before import — **e
 | 7a | **Create annotations** | Annotations are created from the `annotations` array (top-level and per-COMP). Each annotation is created as an `annotateCOMP` with `utility=True`, then its mode, title, body text, position, size, color, and opacity are set. |
 | 8 | **Restore file links** | File/syncfile parameters are restored on externalized DATs. |
 | 8.5 | **Restore TOX content** | `.tox` content is loaded into `tox_ref` shells so their internals are present immediately after import. |
-| 8.6 | **Restore nested TDXN content** | `tdn_ref` shells are imported from their own `.tdxn` files (recursively, with an ancestor-chain cycle guard) so their internals are present immediately after import. Skipped by startup reconstruction and the post-save restore, whose own depth-sorted loops import every tracked TDXN COMP exactly once. See [COMP References](#comp-references-tdn_ref). |
+| 8.6 | **Restore nested TDXN content** | `tdn_ref` shells are imported from their own `.tdxn` files (recursively, with an ancestor-chain cycle guard) so their internals are present immediately after import. Skipped by startup reconstruction and the post-save restore, whose own depth-sorted loops import every tracked TDXN COMP exactly once. See [COMP References](#comp-references-tdn_ref). A rebuilt shell that the externalizations table tracks gets its `_tdn_rel_path` recovery pointer back. |
 | 9 | **Apply target COMP properties** | The target COMP's own type, custom and built-in parameters, flags, color, tags, and comment are applied — last, so extension reinit triggered by recreating source DATs cannot overwrite them. |
+| 9.5 | **Recook stale errors** | An operator that cooked before its input was wired, or before the DAT its expression reads was filled, keeps that error until it cooks again. Operators this import created that still report an error and have an input or an expression are force-cooked (never a COMP, and not while the target's cooking is off). The result lists any still in error as `still_erroring`; startup reconstruction and the post-save restore cook those once more after every COMP is rebuilt, for operators that read into a nested TDXN COMP. |
 | 10 | **Warn about locked non-DATs** | Locked TOP/CHOP/SOP/POP operators this import created are logged with their source, after every wire (the target COMP's own external wires included) is restored. The lock is preserved but the frozen data is not (see [Lock Flag Limitation](#lock-flag-limitation)). Startup reconstruction and the post-save restore log only the count, since nested shells are not filled yet. |
 
 The importer accepts either a full `.tdxn` document (with metadata) or just the `operators` array directly.
@@ -1375,7 +1381,7 @@ The importer accepts either a full `.tdxn` document (with metadata) or just the 
 | 3 | Post-save: `ImportNetwork` re-imports children from `.tdxn`, shallowest first; a nested TDXN COMP the strip destroyed is re-imported from its own file. A failed import rolls back to the newest backup only while the COMP is still empty |
 | 4 | Extensions may reinitialize during restore |
 
-**Impact:** If an extension's `onInitTD` creates operators, sets parameter values, writes to storage, or builds any state inside the COMP, that work is destroyed by the import. This affects extensions that live inside TDXN COMPs **and** extensions whose ownerComp is a TDXN-strategy COMP.
+**Impact:** If an extension's `onInitTD` creates operators, sets parameter values, writes to storage on an operator inside the COMP, or builds any state inside the COMP, that work is destroyed by the import (the rebuilt COMP's own storage survives). This affects extensions that live inside TDXN COMPs **and** extensions whose ownerComp is a TDXN-strategy COMP.
 
 **Solution:** Defer initialization using `run()` with `delayFrames`:
 
@@ -1474,9 +1480,9 @@ For most networks, export → import → re-export produces identical `.tdxn` ou
 The following are never exported and are not considered a loss:
 
 - **Export-mode parameters** — set by the exporting operator, not the parameter itself
-- **Pulse / Momentary / Header styles** — no persistent state
+- **Header style, and constants on Pulse / Momentary parameters** — no persistent state (an expression or bind on a Pulse / Momentary is exported)
 - **Read-only parameters** — cannot be set on import
-- **COMP externalization parameters** (`externaltox`, `enableexternaltox`, `reloadtox`) — COMP `.tox` externalization is managed separately by Embody
+- **COMP externalization parameters** (`externaltox`, `reloadtox`) — COMP `.tox` externalization is managed separately by Embody
 - **Transient storage keys** — runtime state used by Embody (`envoy_running`, `_git_root`, etc.)
 - **Non-serializable storage values** — threading objects, operator references, custom class instances
 
