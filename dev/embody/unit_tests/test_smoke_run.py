@@ -564,6 +564,27 @@ class TestProbeMcp(_Case):
                           'delete_op', 'query_network', 'verify_delete'])
         self.assertEqual(r['tools'], 5)
 
+    def test_a_previous_release_is_handed_the_plain_path(self):
+        """The upgrade leg boots the previous release, which answers for
+        a path as written: the doubled path is a failure there only when
+        the probe is told the build cleans it."""
+        handed = []
+
+        def echo(args):
+            handed.append(args['op_path'])
+            return {'success': True, 'path': args['op_path']}
+
+        for clean, ok, path in ((False, True, '/smoke_mcp_probe'),
+                                (True, False, '//smoke_mcp_probe/')):
+            replies = self._happy()
+            replies['set_parameter'] = echo
+            r = smoke.probe_mcp(9871, timeout=5, clock=lambda: 0.0,
+                                sleep=lambda s: None,
+                                rpc=_envoy_like_rpc(replies),
+                                clean_paths=clean)
+            self.assertEqual(r['ok'], ok, r['error'])
+            self.assertEqual(handed.pop(), path)
+
     def test_missing_error_count_is_a_failure(self):
         replies = self._happy()
         replies['get_op_errors'] = {'errors': []}  # no errorCount key

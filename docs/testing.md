@@ -1,6 +1,6 @@
 # Testing
 
-Embody includes a comprehensive automated test suite with **172 test suites** and **5,988 tests** (the three agent-tier suites run only on request) covering core externalization, MCP tools, TDXN format, the community/Collection safe-import path, the auto-save checkpoint engine, Envoy server/session coordination, launch/config generation, install/uninstall paths, and palette catalogs. Tests run inside TouchDesigner using a custom test runner with sandbox isolation; the pure-Python suites also run under pytest, and about twenty run only there.
+Embody includes a comprehensive automated test suite with **172 test suites** and **5,990 tests** (the three agent-tier suites run only on request) covering core externalization, MCP tools, TDXN format, the community/Collection safe-import path, the auto-save checkpoint engine, Envoy server/session coordination, launch/config generation, install/uninstall paths, and palette catalogs. Tests run inside TouchDesigner using a custom test runner with sandbox isolation; the pure-Python suites also run under pytest, and about twenty run only there.
 
 ## Running Tests
 
@@ -376,7 +376,7 @@ The LAN work relay: the node-side reconciler, the host-app client and installer,
 | `test_convoy_forget_ux` | 5 | The Forget Offline Nodes daemon -> panel contract |
 | `test_convoy_machine_rows` | 33 | The Convoy Machines page and project auto-join |
 
-### Install, Uninstall & Release (27 suites, 1065 tests)
+### Install, Uninstall & Release (27 suites, 1067 tests)
 
 | Suite | Tests | Coverage |
 |-------|-------|----------|
@@ -392,8 +392,8 @@ The LAN work relay: the node-side reconciler, the host-app client and installer,
 | `test_updater` | 116 | UpdaterExt self-update logic (no network, no swap) |
 | `test_config_migration` | 49 | Repo-config writers across a VERSION BUMP -- the migration axis a single-run test cannot see (duplicate managed headers, block consolidation that never swallows user content, `.gitattributes` backfill, the order-dependent `.embody/*` / `!.embody/project.json` pair, and the `git check-ignore` respect for a repo that deliberately ignores `project.json`), and retiring the old `.tdxn` git diff driver |
 | `test_embody_pyenv` | 81 | The shared project Python environment -- constraints, declared extras stewardship, DLL-path parity, tdPyEnvManager detection, the venv interpreter probe and in-place repair |
-| `test_smoke_run` | 105 | The fresh-install smoke orchestrator and the pure helpers of its in-TD bootstrap: manifest-driven `.tox` selection, seeded-dialog parity + sentinel, sidecar/flag directory, flag parsing (PENDING vs SKIP), staging, the MCP probe with an injected transport (identity check, fail-closed replies, delete verification, budget), the pid ownership guard and the quit ladder, exit codes |
-| `test_smoke_leg_upgrade` | 54 | The `upgrade` smoke leg on a scripted TD: staged asset, `ApplyUpdate` driven through the product API, the port re-read across a swap, identity/health/rollback failure modes, a busy updater, a foreign project on the port |
+| `test_smoke_run` | 106 | The fresh-install smoke orchestrator and the pure helpers of its in-TD bootstrap: manifest-driven `.tox` selection, seeded-dialog parity + sentinel, sidecar/flag directory, flag parsing (PENDING vs SKIP), staging, the MCP probe with an injected transport (identity check, fail-closed replies, delete verification, budget), the pid ownership guard and the quit ladder, exit codes |
+| `test_smoke_leg_upgrade` | 55 | The `upgrade` smoke leg on a scripted TD: staged asset, `ApplyUpdate` driven through the product API, the port re-read across a swap, identity/health/rollback failure modes, a busy updater, a foreign project on the port |
 | `test_smoke_leg_wizard` | 23 | The `wizard` smoke leg on recorded results: each claim has a broken result that turns it red, and a failed leg halts no other |
 | `test_smoke_leg_faults` | 103 | The `faults` smoke leg on a fake TD (fake clock, fake ports, a real temp run dir): each of the four recoveries is a switch a test flips off, deferred-only kills, the target gate, the probe kit |
 | `test_smoke_leg_uninstall` | 84 | The `uninstall` smoke leg on a fake TD with a real run directory: the manifest-derived plan, planted user content that must survive, the summary handed back through a file once Envoy dies, the run-dir and plan-root gates, and the repo-checkout fence |

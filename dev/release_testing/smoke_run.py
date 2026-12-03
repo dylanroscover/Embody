@@ -703,9 +703,14 @@ def _tool_result(reply):
 
 
 def probe_mcp(port, timeout=MCP_TIMEOUT_S, clock=None, sleep=None,
-              rpc=None, expect_dir=None):
+              rpc=None, expect_dir=None, clean_paths=True):
     """Handshake, tools/list, and one create/set/query/errors/delete
     round-trip against the smoke instance's Envoy.
+
+    `clean_paths` hands set_parameter a doubled, trailing-slash path and
+    expects the clean one back (6.3.13 on). False when the instance booted
+    on the previous release (the upgrade leg, which checks it after the
+    update instead).
 
     Retries the handshake because the feature phase's save reinitialises
     the server underneath the port. With `expect_dir`, refuses to mutate
@@ -788,10 +793,11 @@ def probe_mcp(port, timeout=MCP_TIMEOUT_S, clock=None, sleep=None,
         created = True
         # '//name/' is what parent + '/' + name gives under '/': every tool
         # is handed the one clean path, and this one echoes what it got
-        echoed = call('set_parameter', {'op_path': '/' + probe + '/',
+        handed = '/' + probe + '/' if clean_paths else probe
+        echoed = call('set_parameter', {'op_path': handed,
                                         'par_name': 'value0',
                                         'value': '1.5'}).get('path')
-        if echoed != probe:
+        if clean_paths and echoed != probe:
             raise RuntimeError(f'set_parameter was handed {echoed!r}, '
                                f'not {probe!r}')
         net = call('query_network', {'parent_path': '/'})
@@ -1247,7 +1253,8 @@ def main(argv=None):
                     result['mcp'] = probe_mcp(ready['envoy_port'],
                                               timeout=min(MCP_TIMEOUT_S,
                                                           budget()),
-                                              expect_dir=run['dir'])
+                                              expect_dir=run['dir'],
+                                              clean_paths=not install_tox)
             mcp_ok = args.no_mcp or bool((result['mcp'] or {}).get('ok'))
             if legs and mcp_ok and ready['envoy_port']:
                 ctx = make_leg_context(run, build, result['installed'],
