@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
-build: 2
-generator: Embody/6.3.11
+build: 3
+generator: Embody/6.3.13
 td_build: 099.2025.33230
 network_path: /specimen_lab/essence_streams
 options:
@@ -218,34 +218,13 @@ operators:
       valuey: =parent().par.Vignette.eval()
       valuez: =parent().par.Streams.eval()
       valuew: =absTime.seconds
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
+    - {}
+    - {}
+    - {}
+    - {}
+    - {}
+    - {}
+    - {}
   position: [1200, 0]
   inputs:
   - comp_bloom
@@ -274,26 +253,11 @@ operators:
       valuey: =parent().par.Syncline.eval()
       valuez: =parent().par.Brightness.eval()
       valuew: =absTime.seconds
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
+    - {}
+    - {}
+    - {}
+    - {}
+    - {}
 - name: glsl_bloomblur
   type: glslTOP
   parameters:
@@ -308,34 +272,13 @@ operators:
       valuex: =parent().par.Bloom.eval()
       valuey: 0.55
       valuez: =parent().par.Bloomwidth.eval()
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
+    - {}
+    - {}
+    - {}
+    - {}
+    - {}
+    - {}
+    - {}
   position: [600, -400]
   inputs:
   - res_down

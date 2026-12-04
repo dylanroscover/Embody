@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
-build: 2
-generator: Embody/6.3.11
+build: 3
+generator: Embody/6.3.13
 td_build: 099.2025.33230
 network_path: /specimen_lab/crosspoint_matrix
 options:
@@ -220,34 +220,13 @@ operators:
       valuey: 0.5
       valuez: =parent().par.Glitch.eval()
       valuew: =absTime.seconds
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
+    - {}
+    - {}
+    - {}
+    - {}
+    - {}
+    - {}
+    - {}
   position: [2400, 0]
   inputs:
   - comp_bloom
@@ -275,26 +254,11 @@ operators:
       valuey: =parent().par.Reconfigrate.eval()
       valuez: =parent().par.Lockindicators.eval()
       valuew: =absTime.seconds
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
+    - {}
+    - {}
+    - {}
+    - {}
+    - {}
 - name: glsl_bloomblur
   type: glslTOP
   parameters:
@@ -308,34 +272,13 @@ operators:
       valuex: =parent().par.Bloom.eval()
       valuey: 0.45
       valuez: 2.2
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
+    - {}
+    - {}
+    - {}
+    - {}
+    - {}
+    - {}
+    - {}
   position: [1200, 0]
   inputs:
   - res_down

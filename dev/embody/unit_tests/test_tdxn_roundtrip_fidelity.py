@@ -31,9 +31,12 @@ ORACLE_EXCLUDED_PARS = {
 }
 
 
-# Flags an author sets. `current` and `selected` are UI state.
-ORACLE_FLAGS = ('bypass', 'lock', 'display', 'render', 'viewer', 'expose',
-                'allowCooking')
+# Flags are every attribute an operator lets Python set to a bool, read off
+# a throwaway of its type: a fixed list here was the exporter's own list, and
+# hid a CHOP's export flag from this suite (issue #209, round 3). These three
+# are UI state.
+ORACLE_UI_FLAGS = {'current', 'selected', 'activeViewer'}
+_oracle_flags = {}
 
 # DAT types whose text is authored (others compute theirs).
 ORACLE_TEXT_TYPES = ('textDAT', 'tableDAT')
@@ -69,13 +72,50 @@ class TestTDXNRoundtripFidelity(EmbodyTestCase):
         if mode == self.modes.BIND:
             return ('BIND', p.bindExpr)
         if mode == self.modes.EXPORT:
-            return None  # owned by the exporting CHOP, not the parameter
+            return ('EXPORT', None)  # the value is the exporting CHOP's
         if p.isPulse or p.isMomentary:
             return ('CONSTANT', None)  # a constant pulse carries no state
         val = p.val
         if isinstance(val, float):
-            val = round(val, 6)
+            val = round(val, 9)  # the file keeps 10 decimals
         return ('CONSTANT', val)
+
+    @staticmethod
+    def _drop_pending_error():
+        """A TD getter can hand back a value with an error still set; the
+        next C call then raises SystemError in its place. Take it here."""
+        try:
+            ''.startswith('')
+        except SystemError:
+            pass
+
+    def _flags(self, o):
+        """Names of the bool attributes Python can set on o's type."""
+        names = _oracle_flags.get(o.OPType)
+        if names is None:
+            names = []
+            probe = self.sandbox.create(o.OPType, 'oracle_flag_probe')
+            try:
+                for a in dir(probe):
+                    if a.startswith('_') or a in ORACLE_UI_FLAGS:
+                        continue
+                    try:
+                        v = getattr(probe, a)
+                    except Exception:
+                        v = None
+                    self._drop_pending_error()
+                    if not isinstance(v, bool):
+                        continue
+                    try:
+                        setattr(probe, a, v)
+                        names.append(a)
+                    except Exception:
+                        pass
+                    self._drop_pending_error()
+            finally:
+                probe.destroy()
+            _oracle_flags[o.OPType] = names
+        return names
 
     def _op_state(self, root, o):
         """What an author sets on one operator besides its parameters."""
@@ -84,7 +124,7 @@ class TestTDXNRoundtripFidelity(EmbodyTestCase):
                 return None
             return '.' if x == root else root.relativePath(x)
         state = {
-            'flags': {f: getattr(o, f) for f in ORACLE_FLAGS if hasattr(o, f)},
+            'flags': {f: getattr(o, f) for f in self._flags(o)},
             'inputs': [[(rel(c.owner), c.index) for c in conn.connections]
                        for conn in o.inputConnectors],
             'dock': rel(o.dock),
@@ -97,6 +137,8 @@ class TestTDXNRoundtripFidelity(EmbodyTestCase):
         }
         if o.OPType in ORACLE_TEXT_TYPES:
             state['text'] = o.text
+        if o.isCOMP:
+            state['pages'] = [pg.name for pg in o.customPages]
         return state
 
     def _live_state(self, root):
@@ -107,11 +149,10 @@ class TestTDXNRoundtripFidelity(EmbodyTestCase):
         for o in [root] + root.findChildren(includeUtility=True):
             pars = {}
             for p in o.pars():
-                if p.readOnly or p.name in ORACLE_EXCLUDED_PARS:
+                if p.name in ORACLE_EXCLUDED_PARS:
                     continue
-                st = self._par_state(p)
-                if st is not None:
-                    pars[p.name] = st
+                # read-only is authored too: a locked parameter is state
+                pars[p.name] = self._par_state(p) + (bool(p.readOnly),)
             if o == root:
                 state['.'] = (o.OPType, pars, {})
             else:
@@ -764,6 +805,53 @@ class TestTDXNRoundtripFidelity(EmbodyTestCase):
             doc.pop('exported_at', None)
         return docs
 
+    def test_an_async_export_that_cannot_read_an_operator_writes_no_file(self):
+        """The sync export fails whole when one operator cannot be read. The
+        async one logged it and wrote the file without that operator, which
+        the next rebuild then destroyed."""
+        import time
+        tdn = self.tdn
+        src = self.sandbox.create(baseCOMP, 'async_fail_src')
+        src.create(nullTOP, 'ok1')
+        src.create(nullTOP, 'bad1')
+        folder = self.embody.ext.Embody.buildAbsolutePath(
+            self.embody.ext.Embody._buildTDXNRelPath(
+                self.sandbox)).with_suffix('')
+        folder.mkdir(parents=True, exist_ok=True)
+        out = folder / 'async_fail.tdxn'
+        real = tdn._exportSingleOp
+
+        def failing(target, *args, **kwargs):
+            if target.name == 'bad1':
+                raise RuntimeError('forced (test)')
+            return real(target, *args, **kwargs)
+        tdn._exportSingleOp = failing
+        tdn._log = lambda *args, **kwargs: None
+        try:
+            refused = tdn.ExportNetworkAsync(
+                root_path=src.path, output_file=str(out),
+                show_progress=False)
+            self.assertIsNone(refused, refused)
+            state = tdn._export_state
+            for _ in range(1000):
+                if state['done']:
+                    break
+                tdn._onExportRefresh()
+            self.assertIn('bad1', state['error'] or '')
+            # the worker wakes on the error at once; give a write the time
+            # to land if it wrongly happens
+            deadline = time.monotonic() + 1
+            while not out.is_file() and time.monotonic() < deadline:
+                time.sleep(0.05)
+            self.assertFalse(out.is_file(), 'a file was written anyway')
+        finally:
+            del tdn._exportSingleOp
+            del tdn._log
+            if out.is_file():
+                out.unlink()
+            if folder.is_dir() and not any(folder.iterdir()):
+                folder.rmdir()
+
     def _async_parity_network(self):
         src = self.sandbox.create(baseCOMP, 'parity_src')
         src.create(geometryCOMP, 'emptied1').op('torus1').destroy()
@@ -1356,3 +1444,633 @@ class TestTDXNRoundtripFidelity(EmbodyTestCase):
             b.mode = self.modes.BIND
         dst = self._roundtrip(src)
         self._assert_same_network(src, dst)
+
+    # --- issue #209 round 3: Function Store's comparison of 6.3.13 ----------
+
+    def test_a_chop_keeps_its_export_flag_and_what_it_drives(self):
+        """Finding A: `export` was in no flag table, so a CHOP came back with
+        it off and every parameter it drove came back a constant."""
+        src = self.sandbox.create(baseCOMP, 'export_src')
+        src.create(geometryCOMP, 'geo1')
+        ch = src.create(constantCHOP, 'drive')
+        ch.par.exportmethod = 'autoname'
+        ch.par.name0 = 'geo1:tx'
+        ch.par.value0 = 2
+        ch.export = True
+        ch.cook(force=True)
+        self.assertEqual(src.op('geo1').par.tx.mode, self.modes.EXPORT,
+                         'test setup: the CHOP exports')
+        dst = self._roundtrip(src)
+        dst.op('drive').cook(force=True)
+        self.assertTrue(dst.op('drive').export)
+        self._assert_same_network(src, dst)
+
+    def test_every_flag_python_can_set_is_one_the_exporter_writes(self):
+        """The census: a flag TD adds, or one the table forgot, fails here
+        and not in a user's project. textFormat is content: the DAT entry's
+        dat_content_format carries it."""
+        table = set(self.embody.op('TDXNExt').module.DEFAULT_FLAGS)
+        unwritten = {}
+        for t in (constantCHOP, noiseTOP, boxSOP, gridPOP, textDAT, tableDAT,
+                  constantMAT, baseCOMP, geometryCOMP, containerCOMP):
+            o = self.sandbox.create(t, 'census')
+            extra = set(self._flags(o)) - table - {'textFormat'}
+            if extra:
+                unwritten[o.OPType] = sorted(extra)
+            o.destroy()
+        self.assertEqual(unwritten, {})
+
+    def test_the_flags_the_table_lacked_survive_in_both_states(self):
+        src = self.sandbox.create(baseCOMP, 'flags_src')
+        box = src.create(boxSOP, 'box1')
+        box.template = True
+        box.compare = True
+        src.create(geometryCOMP, 'geo1').pickable = False
+        src.create(baseCOMP, 'base1').pickable = True
+        src.create(noiseTOP, 'tscript1').python = False
+        src.create(tableDAT, 'table1').export = True
+        dst = self._roundtrip(src)
+        self._assert_same_network(src, dst)
+
+    def test_a_read_only_builtin_keeps_its_value_and_its_lock(self):
+        """A parameter its author locked is still authored. The palette
+        lister locks rows, cols and lockfirstrow; a locked Parent Shortcut
+        is how the palette names its components. All were left out."""
+        src = self.sandbox.create(baseCOMP, 'locked_src')
+        lst = src.create(listCOMP, 'list1')
+        lst.par.lockfirstrow.expr = 'me.par.display'
+        lst.par.lockfirstrow.mode = self.modes.EXPRESSION
+        lst.par.lockfirstrow.readOnly = True
+        lst.par.rows = 7
+        lst.par.rows.readOnly = True
+        base = src.create(baseCOMP, 'base1')
+        base.par.parentshortcut = 'Thing'
+        base.par.parentshortcut.readOnly = True
+        dst = self._roundtrip(src)
+        self.assertEqual(dst.op('base1').par.parentshortcut.eval(), 'Thing')
+        self._assert_same_network(src, dst)
+
+    def test_one_operators_lock_hides_nothing_on_its_siblings(self):
+        """Which names are written was decided once per type, from the first
+        operator of that type: one locked `rows` dropped every list's."""
+        src = self.sandbox.create(baseCOMP, 'poison_src')
+        src.create(listCOMP, 'a_locked').par.rows.readOnly = True
+        src.create(listCOMP, 'b_plain').par.rows = 9
+        dst = self._roundtrip(src)
+        self.assertEqual(dst.op('b_plain').par.rows.eval(), 9)
+        self._assert_same_network(src, dst)
+
+    def test_embodys_own_lock_on_a_tracked_comp_is_not_written(self):
+        """Embody locks `externaltox` on every COMP it tracks, TDXN ones
+        included; that lock is Embody's bookkeeping, not authored state.
+        A copy carries the lock before it has a row: both are covered."""
+        tdn = self.tdn
+        src = self.sandbox.create(baseCOMP, 'managed_src')
+        child = src.create(baseCOMP, 'tracked')
+        child.tags.add(tdn.tdxnTags()[0])
+        child.par.externaltox.readOnly = True
+        src.create(baseCOMP, 'authored').par.externaltox.readOnly = True
+
+        def entries():
+            doc = tdn.ExportNetwork(
+                root_path=src.path, output_file=None, interactive=False)
+            self.assertTrue(doc.get('success'), doc.get('error'))
+            return {o['name']: o for o in doc['tdn']['operators']}
+
+        found = entries()
+        self.assertNotIn('read_only', found['tracked'])
+        self.assertEqual(found['authored'].get('read_only'), ['externaltox'])
+        tdn._ownFiles = lambda: {child.path: ('tdn_ref', 'x/tracked.tdxn')}
+        try:
+            found = entries()
+        finally:
+            del tdn._ownFiles
+        self.assertEqual(found['tracked'].get('tdn_ref'), 'x/tracked.tdxn')
+        self.assertNotIn('read_only', found['tracked'])
+
+    def test_a_reinit_extensions_expression_survives(self):
+        """The one built-in pulse still skipped outright."""
+        src = self.sandbox.create(baseCOMP, 'reinit_src')
+        c = src.create(baseCOMP, 'c1')
+        c.par.reinitextensions.expr = "bool(me.fetch('go', 0))"
+        c.par.reinitextensions.mode = self.modes.EXPRESSION
+        dst = self._roundtrip(src)
+        self._assert_same_network(src, dst)
+
+    def test_a_custom_page_with_no_parameters_keeps_its_place(self):
+        """An empty page is a placeholder its author made; pages keep
+        their order around it."""
+        src = self.sandbox.create(baseCOMP, 'pages_src')
+        c = src.create(baseCOMP, 'c1')
+        c.appendCustomPage('First')
+        c.appendCustomPage('Filled').appendFloat('Amount')
+        c.appendCustomPage('Last')
+        src.appendCustomPage('Onroot')
+        dst = self._roundtrip(src)
+        self.assertEqual([p.name for p in dst.op('c1').customPages],
+                         ['First', 'Filled', 'Last'])
+        self.assertEqual([p.name for p in dst.customPages], ['Onroot'])
+        self._assert_same_network(src, dst)
+
+    def test_a_value_a_hair_from_the_default_is_still_written(self):
+        """A Bloom TOP's threshold default is the float32 nearest 0.01; an
+        author's 0.01 is a different number in the file's 10 decimals."""
+        src = self.sandbox.create(baseCOMP, 'hair_src')
+        bloom = src.create(bloomTOP, 'bloom1')
+        self.assertNotEqual(bloom.par.bloomthreshold.val, 0.01,
+                            'test setup: the default is a float32')
+        bloom.par.bloomthreshold = 0.01
+        dst = self._roundtrip(src)
+        self.assertEqual(dst.op('bloom1').par.bloomthreshold.val, 0.01)
+        self._assert_same_network(src, dst)
+
+    def test_an_export_of_what_it_just_built_changes_nothing(self):
+        """Export, import, export is a fixed point: the comparison that
+        decides what to write and the file's precision agree."""
+        src = self.sandbox.create(baseCOMP, 'fixed_src')
+        src.create(bloomTOP, 'untouched')
+        src.create(bloomTOP, 'set1').par.bloomthreshold = 0.01
+        dst = self._roundtrip(src)
+
+        def ops(root):
+            return self.tdn.ExportNetwork(
+                root_path=root.path, output_file=None,
+                interactive=False)['tdn']['operators']
+        self.assertEqual(ops(src), ops(dst))
+        self.assertNotIn('parameters', ops(src)[
+            [o['name'] for o in ops(src)].index('untouched')])
+
+    def test_a_sequence_block_at_zero_after_a_file_load_stays_zero(self):
+        """A block added to a GLSL TOP's vectors is created at 1 1 1 1, but
+        once loaded from a file its par.default reads the first block's
+        0.5 0 0 0: a zero was 'the default', left out, and rebuilt as 1."""
+        import os
+        import tempfile
+        holder = self.sandbox.create(baseCOMP, 'seq_holder')
+        g = holder.create(glslTOP, 'glsl1')
+        g.seq.vec.numBlocks = 2
+        g.par.vec1name = 'uB'
+        for comp in 'xyzw':
+            g.par['vec1value' + comp] = 0.5 if comp == 'x' else 0
+        path = os.path.join(tempfile.gettempdir(), 'embody_seq_default.tox')
+        holder.save(path)
+        try:
+            src = self.sandbox.loadTox(path)
+        finally:
+            os.remove(path)
+        self.assertEqual(src.op('glsl1').par.vec1valuey.default, 0,
+                         'test setup: a loaded block reads block 0 defaults')
+        dst = self._roundtrip(src)
+        self.assertEqual(
+            [dst.op('glsl1').par['vec1value' + c].val for c in 'xyzw'],
+            [0.5, 0, 0, 0])
+        self._assert_same_network(src, dst)
+
+    def test_a_companion_keeps_the_viewer_flag_its_author_set(self):
+        """TD makes a GLSL TOP's docked DATs with their viewer on, a text
+        DAT with it off: judged as a text DAT, 'off' was never written."""
+        src = self.sandbox.create(baseCOMP, 'viewer_src')
+        g = src.create(glslTOP, 'glsl1')
+        pixel = g.par.pixeldat.eval()
+        self.assertTrue(pixel.viewer, 'test setup: created with it on')
+        pixel.viewer = False
+        dst = self._roundtrip(src)
+        self.assertFalse(dst.op(pixel.name).viewer)
+        self._assert_same_network(src, dst)
+
+    def test_a_parameter_the_operator_lacks_is_reported_not_dropped(self):
+        """Finding C: a C++ TOP's parameters exist only once its plugin has
+        loaded. Applied before that, they vanished without a word."""
+        src = self.sandbox.create(baseCOMP, 'plugin_src')
+        src.create(cplusplusTOP, 'dlss')
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False)['tdn']
+        entry = doc['operators'][0]
+        entry['custom_pars'] = {'Custom': [
+            {'name': 'Quality', 'style': 'Float', 'value': '=absTime.frame'},
+            {'name': 'Preset', 'style': 'Str', 'value': 'high'}]}
+        entry.setdefault('parameters', {})['nosuchbuiltin'] = 3
+        dst = self.sandbox.create(baseCOMP, 'plugin_dst')
+        r, logged = self._logged(lambda: self.tdn.ImportNetwork(
+            target_path=dst.path, tdn=doc, clear_first=True))
+        self.assertTrue(r.get('success'), r.get('error'))
+        warned = [m for level, m in logged if level == 'WARNING'
+                  and dst.op('dlss').path in m]
+        self.assertEqual(len(warned), 1, logged)
+        for name in ('Quality', 'Preset', 'nosuchbuiltin'):
+            self.assertIn(name, warned[0])
+        self.assertEqual(r.get('unapplied_parameters'),
+                         {dst.op('dlss').path: [
+                             'nosuchbuiltin', 'Quality', 'Preset']})
+
+    def test_an_import_with_nothing_missing_reports_nothing(self):
+        src = self.sandbox.create(baseCOMP, 'quiet_src')
+        c = src.create(baseCOMP, 'c1')
+        c.appendCustomPage('Custom').appendFloat('Amount')
+        src.create(constantCHOP, 'const1').par.value0 = 2
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False)['tdn']
+        dst = self.sandbox.create(baseCOMP, 'quiet_dst')
+        r, logged = self._logged(lambda: self.tdn.ImportNetwork(
+            target_path=dst.path, tdn=doc, clear_first=True))
+        self.assertNotIn('unapplied_parameters', r)
+        self.assertEqual([m for level, m in logged if level == 'WARNING'], [])
+
+    def _extension_host(self, name):
+        """A COMP whose extension needs a storage key to initialise."""
+        src = self.sandbox.create(baseCOMP, name)
+        host = src.create(baseCOMP, 'host')
+        host.store('rows', 3)
+        host.create(textDAT, 'HostExt').text = (
+            'class HostExt:\n'
+            '\tdef __init__(self, ownerComp):\n'
+            '\t\tself.ownerComp = ownerComp\n'
+            "\t\tself.Rows = ownerComp.fetch('rows', search=False)\n")
+        host.par.ext0object = "op('./HostExt').module.HostExt(me)"
+        host.par.ext0promote = True
+        host.par.reinitextensions.pulse()
+        self.assertEqual(host.Rows, 3, 'test setup: the source initialises')
+        return src
+
+    def _import_touching_the_extension_early(self, doc, dst):
+        """Import doc while something reads host's extension before its
+        storage is back, as a bind or an expression inside it does."""
+        cls = type(self.tdn)
+        real = cls._restoreStorage
+
+        def early(tdn, parent, op_defs):
+            host = parent.op('host')
+            if host is not None:
+                host.extensions
+            return real(tdn, parent, op_defs)
+        cls._restoreStorage = early
+        try:
+            return self.tdn.ImportNetwork(
+                target_path=dst.path, tdn=doc, clear_first=True)
+        finally:
+            cls._restoreStorage = real
+
+    def test_an_extension_that_failed_half_built_is_initialised_again(self):
+        """Finding B: an extension read while the import was still building
+        its COMP fails, and TD never tries it again. The palette lister
+        inside Function Store's sequencers stayed dead until Re-Init."""
+        src = self._extension_host('ext_src')
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False)['tdn']
+        dst = self.sandbox.create(baseCOMP, 'ext_dst')
+        r = self._import_touching_the_extension_early(doc, dst)
+        self.assertTrue(r.get('success'), r.get('error'))
+        host = dst.op('host')
+        self.assertEqual([type(e).__name__ for e in host.extensions],
+                         ['HostExt'])
+        self.assertEqual(host.Rows, 3)
+        self.assertEqual(host.scriptErrors(), '',
+                         'the failed first attempt is not left on the COMP')
+        self.assertNotIn('extensions_failed', r)
+
+    def test_an_extension_that_still_fails_is_named_in_the_result(self):
+        src = self._extension_host('ext_bad_src')
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False,
+            include_storage=False)['tdn']
+        dst = self.sandbox.create(baseCOMP, 'ext_bad_dst')
+        r = self._import_touching_the_extension_early(doc, dst)
+        self.assertTrue(r.get('success'), r.get('error'))
+        self.assertEqual(r.get('extensions_failed'), [dst.op('host').path])
+
+    def test_a_pasted_network_with_cooking_off_initialises_nothing(self):
+        """An untrusted paste arrives with cooking off: its extensions are
+        code, and the import does not run them."""
+        src = self._extension_host('ext_off_src')
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False)['tdn']
+        dst = self.sandbox.create(baseCOMP, 'ext_off_dst')
+        dst.allowCooking = False
+        ran = []
+        cls = type(self.tdn)
+        real = cls.reinitFailedExtensions
+        cls.reinitFailedExtensions = lambda *a, **k: ran.append(a) or []
+        try:
+            r = self.tdn.ImportNetwork(
+                target_path=dst.path, tdn=doc, clear_first=True)
+        finally:
+            cls.reinitFailedExtensions = real
+        self.assertTrue(r.get('success'), r.get('error'))
+        self.assertEqual(ran, [])
+
+    def _stored_host(self, name):
+        """A COMP whose extension keeps two items the standard TD way."""
+        src = self.sandbox.create(baseCOMP, name)
+        host = src.create(baseCOMP, 'host')
+        host.create(textDAT, 'KeepExt').text = (
+            'from TDStoreTools import StorageManager\n'
+            'class KeepExt:\n'
+            '\tdef __init__(self, ownerComp):\n'
+            '\t\tself.ownerComp = ownerComp\n'
+            '\t\tself.stored = StorageManager(self, ownerComp, [\n'
+            "\t\t\t{'name': 'Count', 'default': 0},\n"
+            "\t\t\t{'name': 'Names', 'default': [], 'dependable': True}])\n")
+        host.par.ext0object = "op('./KeepExt').module.KeepExt(me)"
+        host.par.ext0promote = True
+        host.par.reinitextensions.pulse()
+        host.Count = 7
+        host.Names.append('a')
+        return src
+
+    def _assert_kept(self, host):
+        self.assertEqual(host.Count, 7)
+        self.assertEqual(list(host.Names), ['a'])
+        kept = host.storage['KeepExtStored']
+        self.assertEqual(type(kept).__name__, 'DependDict')
+        host.Count = 8
+        self.assertEqual(kept['Count'], 8,
+                         'the extension writes to the dict in storage')
+
+    def test_what_a_storage_manager_keeps_survives(self):
+        """A StorageManager keeps an extension's items in a TDStoreTools
+        DependDict in the COMP's storage. No file could carry one, so every
+        stored item came back at its default."""
+        src = self._stored_host('keep_src')
+        self._assert_kept(self._roundtrip(src).op('host'))
+
+    def test_a_storage_manager_already_running_gets_its_values(self):
+        """The extension holds the dict it found at init: one read before
+        storage is back must be refilled, not replaced behind its back."""
+        src = self._stored_host('keep_early_src')
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False)['tdn']
+        dst = self.sandbox.create(baseCOMP, 'keep_early_dst')
+        r = self._import_touching_the_extension_early(doc, dst)
+        self.assertTrue(r.get('success'), r.get('error'))
+        self._assert_kept(dst.op('host'))
+
+    def test_a_value_no_file_can_carry_is_left_out_and_named(self):
+        """An operator in storage cannot be written. It was dropped at
+        DEBUG; so was the junk key an older build leaves for the above."""
+        c = self.sandbox.create(baseCOMP, 'unwritable')
+        c.store('ref', c)
+        c.store('$depend', {'left': 'by an older build'})
+        c.store('plain', 1)
+        seen = ('ref', type(c).__name__)
+        self.tdn._storage_skip_warned.discard(seen)
+        self.assertEqual(self.tdn._exportStorage(c), {'plain': 1})
+        self.assertIn(seen, self.tdn._storage_skip_warned)
+
+    def test_a_palette_clone_keeps_a_custom_value_its_master_lacks(self):
+        """A black-boxed palette clone is refilled from its master. A custom
+        value equal to its own default was left out, and the master's value
+        (the lister ships Allow Undo on) took its place."""
+        master = op('/sys/TDTox/lister')
+        if master is None:
+            raise SkipTest('this TD build has no /sys/TDTox/lister')
+        src = self.sandbox.create(baseCOMP, 'palette_src')
+        lst = src.copy(master, name='lister')
+        self.assertTrue(lst.par.enablecloning.eval(), 'test setup')
+        self.assertTrue(master.par.Allowundo.eval(), 'test setup')
+        lst.par.Allowundo = False
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False)['tdn']
+        entry = [o for o in doc['operators'] if o['name'] == 'lister'][0]
+        if not entry.get('palette_clone'):
+            raise SkipTest('palette handling is not blackbox here')
+        dst = self._roundtrip(src)
+        self.assertFalse(dst.op('lister').par.Allowundo.eval())
+
+    def test_a_palette_clone_fills_under_its_own_shortcut(self):
+        """The pop dialog's contents read parent.Dialog. The shell was
+        refilled before it was named, so the import handed back a COMP whose
+        readers were all in error until their next cook."""
+        master = op('/sys/TDTox/popDialog')
+        if master is None:
+            raise SkipTest('this TD build has no /sys/TDTox/popDialog')
+        src = self.sandbox.create(baseCOMP, 'shortcut_src')
+        src.copy(master, name='popDialog')
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False)['tdn']
+        entry = [o for o in doc['operators'] if o['name'] == 'popDialog'][0]
+        if not entry.get('palette_clone'):
+            raise SkipTest('palette handling is not blackbox here')
+        dst = self._roundtrip(src)
+        self.assertEqual(dst.op('popDialog').par.parentshortcut.eval(),
+                         'Dialog')
+        self.assertEqual(dst.errors(recurse=True), '')
+
+    def test_a_sized_table_keeps_the_expressions_that_size_it(self):
+        """A Set Size table answers a write to its cells by dropping the
+        expressions on Rows and Cols to constants: writing its contents
+        back left the palette pop menu's grid fixed at the size it had."""
+        src = self.sandbox.create(baseCOMP, 'sized_src')
+        table = src.create(tableDAT, 'grid')
+        table.par.fill = 'setsize'
+        table[0, 0] = 'kept'
+        table.par.rows.expr = '2 + 1'
+        table.par.cols.expr = '1 + 1'
+        dst = self._roundtrip(src)
+        back = dst.op('grid')
+        self.assertEqual(
+            [(p.mode.name, p.expr) for p in (back.par.rows, back.par.cols)],
+            [('EXPRESSION', '2 + 1'), ('EXPRESSION', '1 + 1')])
+        self.assertEqual((back.numRows, back.numCols), (3, 2))
+        self.assertEqual(back[0, 0].val, 'kept')
+
+    def _tagged_copy_src(self, name, tag):
+        """A COMP holding a child that carries an externalization tag and has
+        no row: what a copy of a tracked COMP is until the next Update."""
+        src = self.sandbox.create(baseCOMP, name)
+        child = src.create(baseCOMP, 'copied')
+        child.create(noiseTOP, 'inner').par.period = 3.25
+        child.tags.add(tag)
+        return src, child
+
+    def test_a_tagged_copy_with_no_row_keeps_its_contents(self):
+        """Written as a boundary with no file to point at, the copy was in
+        no file at all and rebuilt empty (issue #209)."""
+        for tag in (self.embody.par.Tdxntag.val, self.embody.par.Toxtag.val):
+            src, _ = self._tagged_copy_src(f'copy_{tag}_src', tag)
+            dst = self._roundtrip(src, f'copy_{tag}_dst')
+            inner = dst.op('copied/inner')
+            self.assertIsNotNone(inner, f'{tag}: the copy came back empty')
+            self.assertEqual(inner.par.period.eval(), 3.25)
+            self.assertIn(tag, dst.op('copied').tags)
+
+    def test_a_tracked_child_is_still_a_reference(self):
+        """With a row, the child's contents are its own file's alone."""
+        tdn = self.tdn
+        src, child = self._tagged_copy_src(
+            'ref_src', self.embody.par.Tdxntag.val)
+        tdn._ownFiles = lambda: {
+            child.path: ('tdn_ref', 'somewhere/copied.tdxn')}
+        try:
+            doc = tdn.ExportNetwork(
+                root_path=src.path, output_file=None, interactive=False)['tdn']
+            paths = tdn._collectAllPaths(src)
+        finally:
+            del tdn._ownFiles
+        entry = [o for o in doc['operators'] if o['name'] == 'copied'][0]
+        self.assertEqual(entry.get('tdn_ref'), 'somewhere/copied.tdxn')
+        self.assertNotIn('children', entry)
+        self.assertEqual(paths, [child.path])
+
+    def _async_copied_entry(self, src, started=None):
+        """The `copied` entry of an async export of src; `started` runs
+        between the path walk and the first batch."""
+        import os
+        import tempfile
+        import time
+        tdn = self.tdn
+        fd, out = tempfile.mkstemp(suffix='.tdxn')
+        os.close(fd)
+        os.unlink(out)
+        try:
+            refused = tdn.ExportNetworkAsync(
+                root_path=src.path, output_file=out, show_progress=False)
+            self.assertIsNone(refused, refused)
+            state = tdn._export_state
+            if started:
+                started()
+            for _ in range(1000):
+                if state['done']:
+                    break
+                tdn._onExportRefresh()
+            self.assertIsNone(state['error'], state['error'])
+            deadline = time.monotonic() + 5
+            while not os.path.isfile(out) and time.monotonic() < deadline:
+                time.sleep(0.05)
+            with open(out, encoding='utf-8') as f:
+                doc = self.embody.op('TDXNExt').module.tdxn_load(f.read())
+        finally:
+            if os.path.isfile(out):
+                os.unlink(out)
+        return [o for o in doc['operators'] if o['name'] == 'copied'][0]
+
+    def test_an_async_export_keeps_a_tagged_copy_with_no_row(self):
+        src, _ = self._tagged_copy_src(
+            'async_copy_src', self.embody.par.Tdxntag.val)
+        entry = self._async_copied_entry(src)
+        self.assertEqual(
+            [c['name'] for c in entry.get('children', [])], ['inner'])
+
+    def test_an_async_export_holds_one_reading_of_the_table(self):
+        """Its batches run frames after its path walk. A row that arrives
+        or leaves in between must not split the two: a reference with the
+        children still listed, or contents with none collected."""
+        tdn = self.tdn
+        tag = self.embody.par.Tdxntag.val
+
+        def row(child):
+            tdn._ownFiles = lambda: {
+                child.path: ('tdn_ref', 'somewhere/copied.tdxn')}
+
+        def no_row():
+            tdn.__dict__.pop('_ownFiles', None)
+
+        try:
+            src, child = self._tagged_copy_src('async_gains_row', tag)
+            entry = self._async_copied_entry(src, lambda: row(child))
+            self.assertNotIn('tdn_ref', entry)
+            self.assertEqual(
+                [c['name'] for c in entry.get('children', [])], ['inner'])
+
+            src, child = self._tagged_copy_src('async_loses_row', tag)
+            row(child)
+            entry = self._async_copied_entry(src, no_row)
+            self.assertEqual(entry.get('tdn_ref'), 'somewhere/copied.tdxn')
+            self.assertNotIn('children', entry)
+        finally:
+            no_row()
+
+    def test_an_edit_inside_a_tagged_copy_with_no_row_dirties_its_parent(self):
+        """The dirty check stops where the exporter stops: at a row, not at
+        a tag. Stopping at the tag, an edit inside the copy never reached
+        the file that holds it."""
+        ext = self.embody.ext.Embody
+        src, child = self._tagged_copy_src(
+            'fp_copy_src', self.embody.par.Tdxntag.val)
+        tags = ext._extBoundaryTags()
+
+        def fingerprint():
+            return ext._computeTDXNFingerprint(src, set(), None, tags)
+
+        before = fingerprint()
+        child.op('inner').par.period = 9
+        self.assertNotEqual(fingerprint(), before)
+        tags.tracked = tags.tracked | {child.path}
+        before = fingerprint()
+        child.op('inner').par.period = 5
+        self.assertEqual(fingerprint(), before,
+                         'a child with a row is its own file')
+
+    def test_the_content_scans_look_inside_a_tagged_copy_with_no_row(self):
+        """What the file holds, the save-time scans must see."""
+        tdn = self.tdn
+        src, child = self._tagged_copy_src(
+            'scan_copy_src', self.embody.par.Tdxntag.val)
+        inner = child.op('inner')
+        self.assertFalse(tdn._isInsideNestedExternalization(inner, src))
+        tdn._ownFiles = lambda: {
+            child.path: ('tdn_ref', 'somewhere/copied.tdxn')}
+        try:
+            self.assertTrue(tdn._isInsideNestedExternalization(inner, src))
+        finally:
+            del tdn._ownFiles
+
+    def test_an_empty_sized_table_keeps_its_size(self):
+        """Emptying a Set Size table for its content zeroes Rows and Cols;
+        with no rows to append, nothing brought the columns back."""
+        src = self.sandbox.create(baseCOMP, 'sized_empty_src')
+        t = src.create(tableDAT, 'sized')
+        t.par.fill = 'setsize'
+        t.par.rows = 0
+        t.par.cols = 3
+        u = self._roundtrip(src, 'sized_empty_dst').op('sized')
+        self.assertEqual(
+            (u.par.rows.eval(), u.par.cols.eval(), u.numRows, u.numCols),
+            (0, 3, 0, 3))
+
+    def test_a_copy_keeps_the_dats_that_sync_the_originals_files(self):
+        """Function Store's flow (issue #209): the copy of a tracked COMP,
+        rebuilt from an in-memory export, came back without the DATs that
+        sync the original's files. They return linked, and the files are
+        not written."""
+        import hashlib
+        tdn = self.tdn
+        embody_ext = self.embody.ext.Embody
+        rel_dir = embody_ext._buildTDXNRelPath(self.sandbox).with_suffix('')
+        folder = embody_ext.buildAbsolutePath(rel_dir)
+        folder.mkdir(parents=True, exist_ok=True)
+        py = folder / 'IsoExt.py'
+        py.write_bytes(b'class IsoExt: pass')
+        rel = (rel_dir / 'IsoExt.py').as_posix()
+        before = hashlib.sha1(py.read_bytes()).hexdigest()
+        src = dst = None
+        try:
+            src, child = self._tagged_copy_src(
+                'flow_src', self.embody.par.Tdxntag.val)
+            dat = child.create(textDAT, 'IsoExt')
+            dat.par.file = rel
+            dat.par.syncfile = True
+            dat.tags.add('py')
+            doc = tdn.ExportNetwork(
+                root_path=src.path, output_file=None, interactive=False)
+            self.assertTrue(doc.get('success'), doc.get('error'))
+            dst = self.sandbox.create(baseCOMP, 'flow_dst')
+            r = tdn.ImportNetwork(
+                target_path=dst.path, tdn=doc['tdn'], clear_first=True,
+                restore_file_links=True, restore_tdxn_shells=True)
+            self.assertTrue(r.get('success'), r.get('error'))
+            back = dst.op('copied/IsoExt')
+            self.assertIsNotNone(back, 'the file-linked DAT is gone')
+            self.assertEqual(
+                (back.par.file.eval(), back.par.syncfile.eval()), (rel, True))
+            self.assertEqual(back.text, 'class IsoExt: pass')
+            self.assertEqual(
+                hashlib.sha1(py.read_bytes()).hexdigest(), before)
+        finally:
+            # the synced DATs go first: nothing may write the file back
+            for comp in (src, dst):
+                if comp is not None and comp.valid:
+                    comp.destroy()
+            if py.is_file():
+                py.unlink()
+            if folder.is_dir() and not any(folder.iterdir()):
+                folder.rmdir()

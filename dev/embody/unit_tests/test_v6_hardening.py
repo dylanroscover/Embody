@@ -233,7 +233,7 @@ class TestTDXNBoilerplateNegativeGuards(EmbodyTestCase):
         self.tdn = self.embody.ext.TDXN
         # TD's live default compute-shader template -- the exact text the
         # omission compares against.
-        self._default_text = self.tdn._defaultComputeShaderText()
+        self._default_text = self.tdn._defaultComputeShaderText('glslTOP')
 
     def _assert_not_omitted(self, dat):
         """_exportDATContent must return a dict carrying the DAT's text."""
@@ -287,6 +287,21 @@ class TestTDXNBoilerplateNegativeGuards(EmbodyTestCase):
         dat = self.sandbox.create(textDAT, 'custom_dat')
         dat.text = '// my custom shader\nvoid main() {}'
         self._assert_not_omitted(dat)
+
+    def test_the_default_is_the_hosts_own(self):
+        """A GLSL POP's compute template is not a GLSL TOP's: each host's
+        untouched companion is omitted, and one holding the other host's
+        template is authored text and kept."""
+        self.assertTrue(self._default_text, 'the GLSL TOP default was read')
+        self.sandbox.create(glslTOP, 'g_top')
+        self.sandbox.create(glslPOP, 'g_pop')
+        top_dat = self.sandbox.op('g_top_compute')
+        pop_dat = self.sandbox.op('g_pop_compute')
+        self.assertNotEqual(top_dat.text, pop_dat.text, 'test setup')
+        self.assertIsNone(self.tdn._exportDATContent(top_dat))
+        self.assertIsNone(self.tdn._exportDATContent(pop_dat))
+        pop_dat.text = self._default_text
+        self._assert_not_omitted(pop_dat)
 
 
 # =============================================================================

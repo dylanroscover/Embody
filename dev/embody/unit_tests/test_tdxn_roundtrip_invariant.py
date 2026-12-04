@@ -245,6 +245,37 @@ class TestTDXNRoundtripInvariant(EmbodyTestCase):
         finally:
             target.destroy()
 
+    def _export_against_par_defaults(self, target):
+        """Export target's sequences with the fresh-block baseline off, so a
+        block is written whenever it differs from par.default.
+
+        TD creates a linePOP with pt1 at 1 1 0. That equals the fresh block
+        and is rightly left out of a real export, which would hide whether
+        the exporter read the blocks at all.
+        """
+        ext = self.tdn
+        ext._freshBlockValues = lambda *a, **k: None
+        try:
+            return ext._exportBuiltinSequences(target) or {}
+        finally:
+            del ext._freshBlockValues
+
+    def test_a_fresh_pop_sequence_is_left_to_td(self):
+        """A sequence still exactly as TD created it is not written: the
+        rebuild's own fresh operator already holds it."""
+        target = self._create('linePOP')
+        if target is None:
+            self.skipTest('linePOP not available in this TD build')
+        try:
+            exported = self.tdn._exportBuiltinSequences(target) or {}
+            self.assertNotIn('pt', exported)
+            self.assertEqual(
+                [target.par.pt1posx.eval(), target.par.pt1posy.eval()],
+                [1, 1], 'TD no longer creates pt1 at 1 1: recheck the above')
+        finally:
+            self.tdn._cleanupScanWorkspace()
+            target.destroy()
+
     def test_exporter_finds_sequences_on_an_untouched_uncooked_pop(self):
         """REGRESSION (Moonshine v6.0.157): the exporter must find a
         populated sequence on a fresh POP that nothing has touched.
@@ -257,7 +288,7 @@ class TestTDXNRoundtripInvariant(EmbodyTestCase):
         if target is None:
             self.skipTest('linePOP not available in this TD build')
         try:
-            exported = self.tdn._exportBuiltinSequences(target) or {}
+            exported = self._export_against_par_defaults(target)
             self.assertIn(
                 'pt', exported,
                 'the exporter dropped a populated sequence from an '
@@ -295,7 +326,7 @@ class TestTDXNRoundtripInvariant(EmbodyTestCase):
             self.assertEqual(
                 2, live.get('pt'),
                 'precondition: the live POP really has a 2-block pt sequence')
-            exported = self.tdn._exportBuiltinSequences(target) or {}
+            exported = self._export_against_par_defaults(target)
             self.assertIn(
                 'pt', exported,
                 'the populated pt sequence must survive export; it is '

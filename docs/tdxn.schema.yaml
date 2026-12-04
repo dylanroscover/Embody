@@ -131,6 +131,8 @@ properties:
       $ref: '#/$defs/parameterValue'
     description: Target COMP's own non-default built-in parameter values. Same format as operator-level
       parameters.
+  read_only:
+    $ref: '#/$defs/readOnly'
   sequences:
     type: object
     description: Target COMP's own built-in/custom parameter sequences. Same format as operator-level
@@ -252,7 +254,17 @@ $defs:
     type: array
     items:
       type: string
-      pattern: ^-?(bypass|lock|display|render|viewer|expose|allowCooking|cloneImmune|componentCloneImmune|showCustomOnly|showDocked)$
+      pattern: ^-?(bypass|lock|display|render|viewer|expose|allowCooking|cloneImmune|componentCloneImmune|showCustomOnly|showDocked|export|template|compare|pickable|python)$
+  readOnly:
+    description: Built-in parameter locks that differ from the state TouchDesigner creates the operator
+      type in. true when every built-in parameter is locked; else an array of parameter names, a '-'
+      prefix meaning unlocked. Custom parameters carry theirs in their definition (readOnly).
+    oneOf:
+    - type: boolean
+      const: true
+    - type: array
+      items:
+        type: string
   storageValue:
     description: 'A storage value: primitive, array, object, or typed wrapper ($type/$value).'
     oneOf:
@@ -677,6 +689,8 @@ $defs:
           $ref: '#/$defs/parameterValue'
         description: Non-default built-in parameter values. Expressions use '=' prefix, binds use '~'
           prefix.
+      read_only:
+        $ref: '#/$defs/readOnly'
       custom_pars:
         oneOf:
         - $ref: '#/$defs/customParsPageGrouped'

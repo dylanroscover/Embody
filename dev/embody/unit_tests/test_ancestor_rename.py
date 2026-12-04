@@ -23,7 +23,10 @@ class TestAncestorRename(EmbodyTestCase):
         self.workspace = self.sandbox.create(baseCOMP, 'workspace')
         self._test_dir = Path(project.folder) / 'embody' / 'unit_tests' / '_test_ancestor'
         self._test_dir.mkdir(parents=True, exist_ok=True)
-        self._added_paths = []
+        # a rename rewrites the rows a test adds, so tearDown removes every
+        # row that was not here before, not the paths the test first wrote
+        self._rows_before = {
+            c.val for c in self.embody_ext.Externalizations.col('path')}
 
         # Snapshot top-level dirs under dev/embody/ so tearDown can remove
         # any test-created prefix dirs (retval/, tblupd/, cancel_test/, etc.)
@@ -53,16 +56,9 @@ class TestAncestorRename(EmbodyTestCase):
 
     def tearDown(self):
         self.embody_ext._messageBox = self._orig_messageBox
-        # Clean up table entries
         table = self.embody_ext.Externalizations
-        for path in self._added_paths:
-            for i in range(table.numRows - 1, 0, -1):
-                if table[i, 'path'].val == path:
-                    table.deleteRow(i)
-        # Also clean sandbox-generated entries
         for i in range(table.numRows - 1, 0, -1):
-            path = table[i, 'path'].val
-            if path.startswith(self.sandbox.path):
+            if table[i, 'path'].val not in self._rows_before:
                 table.deleteRow(i)
         # Clean up filesystem
         import shutil
@@ -93,7 +89,6 @@ class TestAncestorRename(EmbodyTestCase):
             path, op_type, strategy, rel_file_path,
             '2026-01-01 00:00:00 UTC', '', '', ''
         ])
-        self._added_paths.append(path)
 
     def _create_dir(self, rel_path):
         """Create a directory under project.folder."""

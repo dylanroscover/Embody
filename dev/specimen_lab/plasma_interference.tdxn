@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
-build: 2
-generator: Embody/6.3.11
+build: 3
+generator: Embody/6.3.13
 td_build: 099.2025.33230
 network_path: /specimen_lab/plasma_interference
 options:
@@ -127,6 +127,8 @@ operators:
     - name: uPalette
       valuex: =parent().par.Palette.eval()
       valuey: =parent().par.Contrast.eval()
+      valuez: 0
+      valuew: 0
   position: [400, 0]
   size: [130, 90]
 - name: glsl_plasma_info

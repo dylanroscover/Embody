@@ -88,7 +88,7 @@ Toggle bypass, lock, display, render, viewer, expose, and cook permissions — i
 
 | Tool | Description |
 |---|---|
-| `get_op_flags` | Read all flags: bypass, lock, display, render, viewer, current, expose, selected, allowCooking |
+| `get_op_flags` | Read all flags: bypass, lock, display, render, viewer, current, expose, selected, allowCooking, and the rest the operator carries (export, template, compare, pickable, python, ...) |
 | `set_op_flags` | Set one or more flags in a single call |
 
 ### Positioning & Layout

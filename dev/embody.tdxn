@@ -1,15 +1,12 @@
 format: tdxn
 version: '2.2'
 build: 1337
-generator: Embody/6.3.12
+generator: Embody/6.3.13
 td_build: 099.2025.33230
 network_path: /embody
 options:
   include_dat_content: false
   include_storage: true
-type_defaults:
-  baseCOMP:
-    size: [160, 130]
 type: containerCOMP
 parameters:
   w: 960
@@ -44,16 +41,11 @@ operators:
     - {}
     - {}
   position: [400, 102]
+  size: [160, 130]
   color: [0.3, 0.5, 0.9]
   tags:
   - tdxn
   tdn_ref: embody/unit_tests.tdxn
-- name: dslash_repro
-  type: baseCOMP
-  children:
-  - name: inside
-    type: textDAT
-    size: [130, 90]
 - name: execute_src_ctrl
   type: executeDAT
   parameters:

@@ -1712,9 +1712,11 @@ def get_op_flags(ext, op_path: str) -> dict:
         # Flags TDXN round-trips must be readable here too, or an agent
         # cannot see state the format persists (2026-09-04). cloneImmune /
         # showCustomOnly / showDocked live on OP_Class; componentCloneImmune
-        # is COMP-only, so probe rather than assume.
+        # is COMP-only, export is a CHOP's or DAT's, template and compare a
+        # SOP's or POP's, so probe rather than assume.
         for name in ('cloneImmune', 'showCustomOnly', 'showDocked',
-                     'componentCloneImmune'):
+                     'componentCloneImmune', 'export', 'template',
+                     'compare', 'pickable', 'python'):
             try:
                 if hasattr(target, name):
                     result[name] = bool(getattr(target, name))

@@ -172,7 +172,6 @@ def is_tdxn_network_file(path) -> bool:
 # authored toggles, and skipping them rebuilt every one at ON (issue #209).
 SKIP_PARAMS = {
 	'externaltox', 'reloadtox',
-	'reinitextensions',
 	'savecustom',
 	'pageindex',  # UI state (visible parameter page tab), not config
 }
@@ -265,6 +264,15 @@ DEFAULT_FLAGS = {
 	'componentCloneImmune': False,
 	'showCustomOnly': False,
 	'showDocked': True,
+	# Absent until issue #209 round 3: a CHOP's or DAT's export flag (every
+	# parameter it drove came back a constant), a SOP's or POP's template
+	# and compare, an object's pickable, and the expression language.
+	# test_tdxn_roundtrip_fidelity holds the census.
+	'export': False,
+	'template': False,
+	'compare': False,
+	'pickable': False,
+	'python': True,
 }
 
 # DEFAULT_FLAGS entries TD does not let every operator carry. allowCooking
@@ -307,6 +315,14 @@ VIZ_BOT_TEMPLATE_COMP = 'embot_template'
 SYSTEM_PATHS = ('/local', '/sys', '/perform', '/ui')
 
 # Storage keys to skip during TDXN export (runtime/transient state)
+# TDStoreTools containers (a StorageManager's DependDict) ride in ONE reserved
+# storage key, each wrapped {$type: DependDict, $value: {...}}. Never as their
+# own entries: a reader that predates this turns an unknown $type into a plain
+# dict under the StorageManager's key, and the extension adopts it. Inside
+# `storage` so the Collection scanner and safe import already cover it.
+_DEPEND_KEY = '$depend'
+_DEPEND_TYPES = ('DependDict', 'DependList', 'DependSet')
+
 SKIP_STORAGE_KEYS = {
 	'_tdn_stripped_paths', '_tdn_restore_extras', '_tdn_pane_restore',
 	'_git_root',
@@ -605,6 +621,20 @@ class TDXNExt:
 		# {op_type: {par_name: is_action}} -- see ACTION_STYLES.
 		self._exportable_cache: dict[str, dict[str, bool]] = {}
 		self._seq_default_blocks_cache: dict[tuple[str, str], int] = {}
+		# (op_type, seq_name, n) -> block par values of a new operator with
+		# that sequence at n blocks; op_type -> its built-in sequence names
+		# (_freshBlockValues). Creation constants, kept for the session.
+		self._seq_fresh_cache: dict[tuple[str, str, int], Optional[dict]] = {}
+		self._seq_builtin_names: dict[str, frozenset] = {}
+		# {op path: [(par name, value)]} an import could not apply because
+		# the operator has no such parameter; None outside an import
+		self._unapplied: Optional[dict] = None
+		# (storage key, type name) already warned as unwritable this session
+		self._storage_skip_warned: set = set()
+		# tagged COMPs with no row already named as written inline
+		self._untracked_warned: set = set()
+		# the table's own-file rows, while _frozenOwnFiles holds them
+		self._own_files: Optional[dict] = None
 		# (op_path, par_name) pairs already warned about bad tdn_omit
 		# tags; cleared per export so a standing typo warns once per run.
 		self._omit_warned: set = set()
@@ -647,9 +677,9 @@ class TDXNExt:
 		# Populated by CatalogManagerExt after palette scan completes.
 		# Used by _isPaletteClone() as the primary detection method.
 		self._palette_catalog: dict[str, dict] = {}
-		# TD's live default compute-shader text, captured lazily once for
-		# boilerplate omission (see _defaultComputeShaderText).
-		self._default_compute_text: Optional[str] = None
+		# {host type: default text of its docked compute DAT}, read lazily
+		# for boilerplate omission (see _defaultComputeShaderText).
+		self._default_compute_text: dict = {}
 		# Locked-content warning batching: None = inactive (each export
 		# shows its own dialog); a list = a batch sweep is collecting
 		# findings for ONE combined dialog (see beginLockedWarnBatch /
@@ -1181,7 +1211,7 @@ class TDXNExt:
 	# Root-document keys that are the externalized COMP's OWN content (the rest
 	# of the top level is metadata, container, or diffed separately).
 	_DIFF_ROOT_CONTENT_KEYS = (
-		'type', 'parameters', 'custom_pars', 'sequences',
+		'type', 'parameters', 'read_only', 'custom_pars', 'sequences',
 		'flags', 'color', 'tags', 'comment', 'storage',
 	)
 	# Operator keys NOT compared as own-fields (identity / diffed separately so
@@ -1662,7 +1692,8 @@ class TDXNExt:
 
 		try:
 			self._beginExport()
-			operators = self._exportChildren(root_op, options, depth=0)
+			with self._frozenOwnFiles():
+				operators = self._exportChildren(root_op, options, depth=0)
 
 			# Post-processing optimizations
 			type_defaults = TDXNExt._compute_type_defaults(operators)
@@ -1704,6 +1735,9 @@ class TDXNExt:
 			root_builtin_params = self._exportBuiltinParams(root_op)
 			if root_builtin_params:
 				tdn['parameters'] = root_builtin_params
+			root_read_only = self._exportReadOnly(root_op)
+			if root_read_only:
+				tdn['read_only'] = root_read_only
 			# Target COMP's own built-in/custom sequences (v1.3+)
 			root_sequences = self._exportBuiltinSequences(root_op)
 			if root_sequences:
@@ -1863,8 +1897,10 @@ class TDXNExt:
 
 		# Phase 1: Collect all operator paths (fast tree walk, single frame)
 		inline = set()
-		op_paths = self._collectAllPaths(
-			root_op, max_depth, embed_all=embed_all, inline=inline)
+		own_files = self._ownFiles()
+		with self._frozenOwnFiles(own_files):
+			op_paths = self._collectAllPaths(
+				root_op, max_depth, embed_all=embed_all, inline=inline)
 
 		# Resolve output path now (needs TD access)
 		resolved_path = None
@@ -1908,6 +1944,7 @@ class TDXNExt:
 
 		self._export_state = {
 			'paths': op_paths,
+			'own_files': own_files,
 			'adhoc': adhoc,
 			'index': 0,
 			'batch_size': max(10, int(batch_size)),
@@ -1991,6 +2028,8 @@ class TDXNExt:
 				tdn['custom_pars'] = root_meta['custom_pars']
 			if root_meta.get('parameters'):
 				tdn['parameters'] = root_meta['parameters']
+			if root_meta.get('read_only'):
+				tdn['read_only'] = root_meta['read_only']
 			if root_meta.get('sequences'):
 				tdn['sequences'] = root_meta['sequences']
 			if root_meta.get('flags'):
@@ -2235,8 +2274,10 @@ class TDXNExt:
 				try:
 					target_op = op(paths[i])
 					if target_op:
-						op_data = self._exportSingleOp(
-							target_op, state['options'], depth=0, recurse=False)
+						with self._frozenOwnFiles(state['own_files']):
+							op_data = self._exportSingleOp(
+								target_op, state['options'], depth=0,
+								recurse=False)
 						if op_data:
 							state['results'][paths[i]] = op_data
 							# only where the file holds the COMP's contents: a
@@ -2246,7 +2287,10 @@ class TDXNExt:
 								if anns:
 									state['annotation_results'][paths[i]] = anns
 				except Exception as e:
-					self._log(f'Error exporting {paths[i]}: {e}', 'WARNING')
+					# an operator left out of the file is destroyed by the
+					# next rebuild: fail whole, as the sync walk does
+					raise RuntimeError(
+						f'could not export {paths[i]}: {e}') from e
 
 			state['index'] = batch_end
 			self._updateExportProgress(state)
@@ -2266,6 +2310,9 @@ class TDXNExt:
 					root_builtin = self._exportBuiltinParams(root_op)
 					if root_builtin:
 						root_meta['parameters'] = root_builtin
+					root_read_only = self._exportReadOnly(root_op)
+					if root_read_only:
+						root_meta['read_only'] = root_read_only
 					root_sequences = self._exportBuiltinSequences(root_op)
 					if root_sequences:
 						root_meta['sequences'] = root_sequences
@@ -2644,6 +2691,10 @@ class TDXNExt:
 			(tdn.get('network_path') if isinstance(tdn, dict) else None), dest)
 		prev_spawned_docks = self._spawned_docks
 		self._spawned_docks = []
+		# one report for the whole import: a nested tdn_ref import adds to it
+		prev_unapplied = self._unapplied
+		if _tdxn_seen is None:
+			self._unapplied = {}
 		try:
 			# Capture external wires on dest's own connectors before clear
 			# so they can be re-wired after the rebuild. When dest has no
@@ -2715,6 +2766,8 @@ class TDXNExt:
 			target_custom = (
 				self._flattenCustomPars(tdn.get('custom_pars') or {})
 				if isinstance(tdn, dict) else [])
+			if isinstance(tdn, dict):
+				self._ensureCustomPages(dest, tdn.get('custom_pars'))
 			created_early = self._missingCustomParDefs(dest, target_custom)
 			if created_early:
 				self._createCustomParsOnOp(dest, created_early)
@@ -2753,6 +2806,10 @@ class TDXNExt:
 
 			# Phase 6a: Restore storage
 			self._restoreStorage(dest, op_defs)
+
+			# Phase 6b: built-in parameter locks, once every value and
+			# sequence block is in
+			self._setReadOnly(dest, op_defs)
 
 			# Phase 7: Set positions (last)
 			self._setPositions(dest, op_defs)
@@ -2873,6 +2930,9 @@ class TDXNExt:
 							f'Failed to set sequence {seq_name} on '
 							f'{dest.path}: {e}', 'WARNING')
 
+				if tdn.get('read_only'):
+					self._applyReadOnly(dest, tdn['read_only'])
+
 				# Flags (v1.1+)
 				tdxn_flags = tdn.get('flags', [])
 				if tdxn_flags:
@@ -2939,6 +2999,9 @@ class TDXNExt:
 					# deleted. Skipping on BOTH sides lets a stale key die.
 					if key in SKIP_STORAGE_KEYS:
 						continue
+					if key == _DEPEND_KEY:
+						self._restoreDependStorage(dest, value)
+						continue
 					try:
 						deserialized = self._deserializeStorageValue(value)
 						dest.store(key, deserialized)
@@ -2966,9 +3029,17 @@ class TDXNExt:
 			# Outermost import only: a nested tdn_ref import is mid-build.
 			# Not while dest's cooking is off (an untrusted paste).
 			still_erroring = []
-			if _tdxn_seen is None and dest.allowCooking:
-				still_erroring = self.recookStaleErrors(
-					created, restored_shells)
+			extensions_failed = []
+			unapplied = {}
+			if _tdxn_seen is None:
+				if dest.allowCooking:
+					# extensions first: an expression that reads one clears
+					# only when it recooks
+					extensions_failed = self.reinitFailedExtensions(
+						created, restored_shells)
+					still_erroring = self.recookStaleErrors(
+						created, restored_shells)
+				unapplied = self._settleUnapplied(retry=dest.allowCooking)
 
 			# Warn about locked non-DATs this import created, only now that
 			# every wire (external ones included) is back so sources trace;
@@ -3002,6 +3073,10 @@ class TDXNExt:
 				result['restored_tdn_shells'] = restored_shells
 			if still_erroring:
 				result['still_erroring'] = still_erroring
+			if extensions_failed:
+				result['extensions_failed'] = extensions_failed
+			if unapplied:
+				result['unapplied_parameters'] = unapplied
 			return result
 
 		except Exception as e:
@@ -3020,6 +3095,74 @@ class TDXNExt:
 		finally:
 			self._import_rebase = prev_import_rebase
 			self._spawned_docks = prev_spawned_docks
+			self._unapplied = prev_unapplied
+			# the creation probes an import asks for (_resetSpawnedFlags)
+			self._cleanupScanWorkspace()
+
+	def reinitFailedExtensions(self, created: list, shells: list = ()) -> list:
+		"""Initialise again the extensions an import left failed.
+
+		An extension read while its COMP was still being built (a bind, an
+		expression, another extension's __init__) raises on what is not
+		there yet. TD then holds the slot at None and never tries again, so
+		the COMP stays dead until Re-Init (issue #209, the palette lister
+		inside Function Store's sequencers; measured 2025.33230). Covers the
+		COMPs the import built and everything inside them (a black-boxed
+		clone's contents have no entry), each judged by _extensionFailed.
+		Two passes, as recookStaleErrors: one extension may need another.
+		Returns the paths still failing, each logged.
+		"""
+		still = []
+		try:
+			made = set(created)
+			comps = {}
+			for path in list(created) + list(shells):
+				root = op(path)
+				if (root is None or not root.isCOMP
+						or (path in made and root.parent().path in made)):
+					continue  # reached through the ancestor that was built
+				for c in [root] + root.findChildren(type=COMP):
+					comps[c.path] = c
+			still = [c for c in comps.values() if self._extensionFailed(c)]
+			for _ in range(2):
+				for c in still:
+					try:
+						c.initializeExtensions()
+					except Exception as e:
+						self._log(f'Could not initialise the extensions of '
+								  f'{c.path}: {e}', 'DEBUG')
+				left = [c for c in still
+						if c.valid and self._extensionFailed(c)]
+				if len(left) == len(still):
+					break
+				still = left
+		except Exception as e:
+			self._log(f'Post-import extension check failed: {e}', 'WARNING')
+		failed = [c.path for c in still if c.valid]
+		for path in failed:
+			self._log(
+				f'An extension of {path} did not initialise after the import; '
+				f'its error is on the COMP', 'WARNING')
+		return failed
+
+	@staticmethod
+	def _extensionFailed(comp) -> bool:
+		"""TD's state after an extension's __init__ raised: a script error
+		on the COMP and a slot that names a class but holds no instance.
+		The error is asked first: reading comp.extensions initialises a
+		COMP nothing has read yet, and that is TD's to do. Never a COMP
+		with cooking off: its extensions are code it must not run."""
+		try:
+			if not comp.allowCooking or not comp.scriptErrors(recurse=False):
+				return False
+			for i, ext in enumerate(comp.extensions):
+				par = comp.par[f'ext{i}object']
+				if ext is None and par is not None and (
+						par.mode != ParMode.CONSTANT or str(par.val).strip()):
+					return True
+		except Exception:
+			pass
+		return False
 
 	def recookStaleErrors(self, created: list, shells: list = ()) -> list:
 		"""Force-cook the operators an import built that report an error.
@@ -3279,6 +3422,10 @@ class TDXNExt:
 		if params:
 			data['parameters'] = params
 
+		read_only = self._exportReadOnly(target)
+		if read_only:
+			data['read_only'] = read_only
+
 		# Built-in parameter sequences (v1.3+)
 		sequences = self._exportBuiltinSequences(target)
 		if sequences:
@@ -3407,26 +3554,12 @@ class TDXNExt:
 				# Phase 8.7 pulses a re-sync anyway. Masters, immune clones
 				# and clones of non-sibling masters export in full.
 				pass
-			elif self._hasTDXNTag(target) and not options.get('embed_all'):
-				# Child's network managed by its own .tdn file.
-				# Write a tdn_ref pointer for cross-validation.
-				tdn_ref = self._resolveTDXNRef(target)
-				if tdn_ref:
-					data['tdn_ref'] = tdn_ref
-					self._dropChildOwnedPars(data, target, tdn_ref)
-			elif self._hasTOXTag(target) and not options.get('embed_all'):
-				# Child's network managed by its own .tox file.
-				# Write a tox_ref pointer for cross-validation.
-				# The .tox is opaque (binary); editing it directly in TD
-				# updates the file on save. The TDXN exporter must not
-				# recurse into the child or its internals would be
-				# duplicated into the parent .tdn, defeating the
-				# externalization. Use TDXN strategy for git-diffable
-				# nesting; use TOX for opaque encapsulation.
-				tox_ref = self._resolveTOXRef(target)
-				if tox_ref:
-					data['tox_ref'] = tox_ref
-					self._dropChildOwnedPars(data, target, tox_ref)
+			elif (own := self._ownFileRef(
+					target, options.get('embed_all')))[0]:
+				# The child's network is in its own .tdxn or .tox: write the
+				# pointer and stop, or its internals would be in two files.
+				data[own[0]] = own[1]
+				self._dropChildOwnedPars(data, target, own[1])
 			elif recurse:
 				max_depth = options.get('max_depth')
 				if max_depth is None or depth < max_depth:
@@ -3614,6 +3747,8 @@ class TDXNExt:
 		expression or bind mode (a Button COMP's clone, a CHOP's rate) or
 		named after the operator (a Timer CHOP's callbacks). An author's
 		constant on one is state even when it equals par.default.
+		'read_only': built-in pars TD creates locked (a USD COMP's parent
+		shortcut); any other lock is an author's.
 		'values': creation values of _PROBED_CREATION_PARS. 'color', 'size':
 		the node colour and size it is created with; 'spawns': TD creates
 		operators inside it, read straight after create() (of 41 COMP types
@@ -3631,7 +3766,8 @@ class TDXNExt:
 			return cached
 
 		state = {'flags': dict(DEFAULT_FLAGS), 'explicit': frozenset(),
-				 'values': {}, 'color': None, 'size': None, 'spawns': None}
+				 'values': {}, 'color': None, 'size': None, 'spawns': None,
+				 'read_only': frozenset()}
 		try:
 			import td as _td
 			cls = getattr(_td, op_type, None)
@@ -3656,15 +3792,20 @@ class TDXNExt:
 						if par is not None:
 							state['values'][name] = par.val
 					explicit = set()
+					read_only = set()
 					for p in temp.pars():
 						try:
-							if not p.isCustom and (
-									p.mode != ParMode.CONSTANT
+							if p.isCustom:
+								continue
+							if (p.mode != ParMode.CONSTANT
 									or temp.name in str(p.val)):
 								explicit.add(p.name)
+							if p.readOnly:
+								read_only.add(p.name)
 						except Exception:
 							pass  # one unreadable par must not cost the type
 					state['explicit'] = frozenset(explicit)
+					state['read_only'] = frozenset(read_only)
 					state['color'] = tuple(temp.color)
 					state['size'] = (temp.nodeWidth, temp.nodeHeight)
 					state['spawns'] = bool(temp.isCOMP and temp.children)
@@ -3815,8 +3956,10 @@ class TDXNExt:
 		"""Build per-OPType cache of exportable parameter names and defaults.
 
 		On the first operator of each OPType, we iterate all parameters and
-		record which are exportable (non-custom, non-readOnly except `file`, non-skip) and
-		their default values. Subsequent operators of the same type skip all
+		record which are exportable (non-custom, non-skip) and their default
+		values. readOnly is NOT a reason to skip: it is per operator, so one
+		locked `rows` dropped that parameter from every List COMP in the
+		export, and a lock is authored state besides (issue #209). Subsequent operators of the same type skip all
 		those per-parameter attribute checks (isCustom, readOnly, style) and
 		default lookups -- replacing ~4 Python-to-C++ bridge calls per parameter
 		with a single Python dict lookup.
@@ -3834,8 +3977,6 @@ class TDXNExt:
 			if p.isCustom:
 				continue
 			if p.sequence is not None:
-				continue
-			if p.readOnly and p.name != 'file':
 				continue
 			if p.name in SKIP_PARAMS:
 				continue
@@ -3894,6 +4035,37 @@ class TDXNExt:
 				self._log(f'Error reading param {name} on {target.path}: {e}', 'DEBUG')
 
 		return params
+
+	def _exportReadOnly(self, target):
+		"""Built-in parameters whose lock is not the one TD created them with.
+
+		True when every built-in is locked (the palette locks whole
+		operators), else a list: 'rows' locked by its author, '-parentshortcut'
+		unlocked from a creation lock (_creationState). None when nothing
+		differs. Custom parameters carry theirs in their definition. Embody
+		sets and clears the lock on `file` and `externaltox` of an operator
+		it tracks, so those two are never written for one.
+		"""
+		created = self._creationState(target)['read_only']
+		pars = target.pars()
+		locked = {p.name for p in pars if p.readOnly and not p.isCustom}
+		if locked == created:
+			return None
+		if len(locked) == len(pars) - len(target.customPars):
+			return True
+		managed = set()
+		try:
+			if 'file' in locked and target.tags & set(
+					self.ownerComp.ext.Embody.getTags('DAT')):
+				managed.add('file')
+			if 'externaltox' in locked and (
+					self._hasTOXTag(target) or self._hasTDXNTag(target)):
+				managed.add('externaltox')
+		except Exception as e:
+			self._log(f'Lock ownership check failed on {target.path}: {e}',
+					  'DEBUG')
+		return (sorted(locked - created - managed)
+				+ sorted('-' + n for n in created - locked)) or None
 
 	def _exportBuiltinSequences(self, target, scrub_transient=True):
 		"""Export built-in parameter sequences with non-default block data.
@@ -3955,6 +4127,10 @@ class TDXNExt:
 			if seq_data:
 				sequences[seq.name] = seq_data
 
+		if not scrub_transient:
+			# a live read ends no export: _freshBlockValues' probe workspace
+			# would stay inside Embody and reach its next save
+			self._cleanupScanWorkspace()
 		return sequences
 
 	def _exportSequenceBlocks(self, target, seq):
@@ -3982,6 +4158,7 @@ class TDXNExt:
 
 		blocks = []
 		has_any_nondefault = False
+		fresh = self._freshBlockValues(target, seq, seq.numBlocks) or {}
 
 		for block in seq.blocks:
 			block_data = {}
@@ -3992,9 +4169,11 @@ class TDXNExt:
 						 else self._getParValue(p))
 
 				if value is not None:
-					creation_default = self._getCreationDefault(
-						target.OPType, p.name, p)
-					default = self._serializeValue(creation_default)
+					if p.name in fresh:
+						default = fresh[p.name]
+					else:
+						default = self._serializeValue(
+							self._getCreationDefault(target.OPType, p.name, p))
 					if self._valuesDiffer(value, default):
 						block_data[base_name] = value
 						has_any_nondefault = True
@@ -4020,6 +4199,59 @@ class TDXNExt:
 			return None
 
 		return blocks
+
+	def _freshBlockValues(self, target, seq, n: int) -> Optional[dict]:
+		"""{par name: serialized value} of seq's block pars on a NEW operator
+		of target's type holding n blocks: what the importer's numBlocks = n
+		leaves before it sets anything.
+
+		par.default cannot stand in. A block is created at one set of values
+		(a GLSL TOP's vector at 1 1 1 1) and, once its operator has been
+		loaded from a file, reports block 0's defaults (0.5 0 0 0): an
+		authored 0 read as the default, was left out and came back 1 (issue
+		#209; measured 2025.33230). None for a sequence the type is not
+		created with (a custom one) or a probe that failed; the caller then
+		compares with par.default. One probe fills every sequence of the type
+		at its creation count; kept for the session.
+		"""
+		op_type = target.OPType
+		key = (op_type, seq.name, n)
+		if key in self._seq_fresh_cache:
+			return self._seq_fresh_cache[key]
+		builtin = self._seq_builtin_names.get(op_type)
+		if builtin is not None and seq.name not in builtin:
+			return None
+		probe = None
+		try:
+			probe = self._scanWorkspace().create(op_type, '_seqprobe')
+			# listing the sequences materializes their block pars first
+			# (see _exportBuiltinSequences)
+			seqs = [s for s in probe.seq if s is not None]
+			self._seq_builtin_names[op_type] = frozenset(
+				s.name for s in seqs)
+			for s in seqs:
+				if s.name == seq.name:
+					s.numBlocks = n
+			values = {}
+			for p in probe.pars():
+				if p.sequence is None or p.isSequence:
+					continue
+				values.setdefault(p.sequence.name, {})[p.name] = (
+					self._getParRef(p) if p.style in ACTION_STYLES
+					else self._getParValue(p))
+			for s in seqs:
+				self._seq_fresh_cache.setdefault(
+					(op_type, s.name, s.numBlocks), values.get(s.name, {}))
+		except Exception as e:
+			self._log(f'Sequence value probe failed for {op_type}: {e}',
+					  'DEBUG')
+		finally:
+			if probe is not None:
+				try:
+					probe.destroy()
+				except Exception:
+					pass
+		return self._seq_fresh_cache.setdefault(key, None)
 
 	@staticmethod
 	def _getSequenceBaseName(par, seq):
@@ -4181,8 +4413,9 @@ class TDXNExt:
 								par_def.pop('value', None)
 					page_pars.append(par_def)
 
-			if page_pars:
-				pages_dict[page.name] = page_pars
+			# an empty page too: a placeholder its author made, and the
+			# pages after it keep their place (issue #209)
+			pages_dict[page.name] = page_pars
 
 		# Filter Embody-managed About pages (metadata lives in
 		# externalizations.tsv): a page that is ONLY the per-comp metadata
@@ -4190,7 +4423,8 @@ class TDXNExt:
 		# including the Embody COMP's own About page -- keeps its
 		# definitions; churning stamp VALUES are omitted above, never by
 		# deleting definitions.
-		if all(self.isStampDef(d) for d in pages_dict.get('About', ())):
+		about = pages_dict.get('About')
+		if about and all(self.isStampDef(d) for d in about):
 			pages_dict.pop('About', None)
 
 		return pages_dict
@@ -4576,11 +4810,11 @@ class TDXNExt:
 				self._log(f'Error reading flag {flag_name} on {target.path}: {e}', 'DEBUG')
 		return flags
 
-	def _exportStorage(self, target):
-		"""Export serializable storage entries from an operator.
+	def _exportStorage(self, target) -> dict:
+		"""target's storage as the `storage` block, keys sorted.
 
-		Skips keys in SKIP_STORAGE_KEYS and values that cannot be
-		serialized to JSON. Returns dict or empty dict.
+		Left out: SKIP_STORAGE_KEYS, and a value no file can carry, named
+		once (_warnStorageSkip). TDStoreTools containers go under _DEPEND_KEY.
 		"""
 		try:
 			raw_storage = target.storage
@@ -4591,23 +4825,90 @@ class TDXNExt:
 			return {}
 
 		result = {}
+		depend = {}
 		# Sorted: dict order is insertion order, so a store/unstore cycle
 		# reordered the storage: block and produced a phantom diff (the
 		# same class the sorted-tags fix closed).
 		for key, value in sorted(raw_storage.items(), key=lambda kv: str(kv[0])):
-			if key in SKIP_STORAGE_KEYS:
+			# _DEPEND_KEY as a live key is what an older build left behind
+			if key in SKIP_STORAGE_KEYS or key == _DEPEND_KEY:
 				continue
 			try:
 				if not isinstance(key, str):
 					raise TypeError('non-string key')
-				result[str.__str__(key)] = self._serializeStorageValue(value)
+				name = str.__str__(key)
+				if (type(value).__name__ in _DEPEND_TYPES
+						and hasattr(value, 'getRaw')):
+					depend[name] = self._serializeDepend(target, name, value)
+				else:
+					result[name] = self._serializeStorageValue(value)
 			except Exception as e:
 				# Any failure costs this key only, never the COMP's export.
-				self._log(
-					f'Skipping non-serializable storage key '
-					f'"{key}" on {target.path}: {type(value).__name__} - {e}',
-					'DEBUG')
+				self._warnStorageSkip(target, key, value, e)
+		if depend:
+			result[_DEPEND_KEY] = depend
 		return result
+
+	def _serializeDepend(self, target, name: str, value) -> dict:
+		"""A TDStoreTools container as {$type: <class>, $value: <raw>}.
+
+		A DependDict goes item by item: one item no file can carry (an
+		operator, an object) costs that item, and the StorageManager gives
+		it its default again at the next init.
+		"""
+		kind = type(value).__name__
+		raw = value.getRaw()
+		if kind != 'DependDict':
+			return {'$type': kind, '$value': self._serializeStorageValue(raw)}
+		items = {}
+		for k, v in sorted(raw.items(), key=lambda kv: str(kv[0])):
+			try:
+				if not isinstance(k, str):
+					raise TypeError('non-string key')
+				items[str.__str__(k)] = self._serializeStorageValue(v)
+			except Exception as e:
+				self._warnStorageSkip(target, f'{name}.{k}', v, e)
+		return {'$type': kind, '$value': items}
+
+	def _warnStorageSkip(self, target, key, value, err) -> None:
+		"""Say once per session that a storage value is not in the file."""
+		seen = (str(key), type(value).__name__)
+		level = 'DEBUG' if seen in self._storage_skip_warned else 'WARNING'
+		self._storage_skip_warned.add(seen)
+		self._log(
+			f'Storage "{key}" on {target.path} holds a '
+			f'{type(value).__name__} a .tdxn cannot carry ({err}): it is '
+			f'not in the file and is gone after a rebuild', level)
+
+	def _restoreDependStorage(self, target, depend) -> None:
+		"""Put a _DEPEND_KEY block back as TDStoreTools containers.
+
+		A StorageManager adopts whatever sits under its key at init and
+		keeps that object, so a DependDict already there is refilled in
+		place, never replaced; keys the file lacks are left alone.
+		"""
+		if not isinstance(depend, dict):
+			return
+		import TDStoreTools
+		for key, wrapped in depend.items():
+			if key in SKIP_STORAGE_KEYS:
+				continue
+			try:
+				kind = wrapped['$type']
+				if kind not in _DEPEND_TYPES:
+					raise TypeError(f'unknown container {kind!r}')
+				value = self._deserializeStorageValue(wrapped['$value'])
+				existing = target.storage.get(key)
+				if (kind == 'DependDict'
+						and type(existing).__name__ == 'DependDict'):
+					for k, v in value.items():
+						existing[k] = v
+				else:
+					target.store(key, getattr(TDStoreTools, kind)(value))
+			except Exception as e:
+				self._log(
+					f'Failed to restore storage key "{key}" '
+					f'on {target.path}: {e}', 'WARNING')
 
 	def _serializeStorageValue(self, value):
 		"""Convert a storage value to a JSON-safe representation.
@@ -5241,53 +5542,34 @@ class TDXNExt:
 		except Exception:
 			return True
 
-	# TD's default compute-shader template, used as a FALLBACK only when live
-	# capture fails. Live capture (below) is authoritative -- TD's default could
-	# drift across builds. Note the literal tab before 'vec4 color;'.
-	_DEFAULT_COMPUTE_SHADER_FALLBACK = (
-		'// Example Compute Shader\n\n'
-		'// uniform float exampleUniform;\n\n'
-		'layout (local_size_x = 8, local_size_y = 8) in;\n'
-		'void main()\n'
-		'{\n'
-		'\tvec4 color;\n'
-		'\t//color = texelFetch(sTD2DInputs[0], ivec2(gl_GlobalInvocationID.xy), 0);\n'
-		'\tcolor = vec4(1.0);\n'
-		'\t// We need to use TDImageStoreOutput() so that 8-bit textures that are sRGB\n'
-		'\t// encoded can be written to correctly from incoming linear values.\n'
-		'\t// imageStore() does not do this automatically, while pixel shader outputs do.\n'
-		'\tTDImageStoreOutput(0, gl_GlobalInvocationID, color);\n'
-		'}\n'
-	)
+	def _defaultComputeShaderText(self, host_type: str) -> Optional[str]:
+		"""The text TD gives a new host_type's docked <name>_compute DAT.
 
-	def _defaultComputeShaderText(self):
-		"""Return TD's LIVE default compute-shader text, captured once and cached.
-
-		Creates a throwaway glslTOP, reads its docked <name>_compute DAT text,
-		destroys it, and caches the result on the instance. Falls back to a
-		hardcoded literal only if live capture fails (e.g. headless tests).
+		Read off a throwaway of that type, cached per type: the template
+		differs by host (glslTOP, glslPOP) and drifts across builds. None when
+		it cannot be read; nothing is omitted for that type then.
 		"""
-		cached = getattr(self, '_default_compute_text', None)
-		if cached is not None:
-			return cached
+		if host_type in self._default_compute_text:
+			return self._default_compute_text[host_type]
 		text = None
 		throwaway = None
 		try:
-			throwaway = self.ownerComp.create(glslTOP)
-			compute = throwaway.op(f'{throwaway.name}_compute')
+			throwaway = self.ownerComp.create(host_type)
+			# a TOP's own op() does not see its siblings: throwaway.op() read
+			# None, so no default was ever recognised (found 2026-12-03)
+			compute = self.ownerComp.op(f'{throwaway.name}_compute')
 			if compute is not None:
 				text = compute.text
 		except Exception as e:
-			self._log(f'Live compute-shader default capture failed: {e}', 'DEBUG')
+			self._log(
+				f'Default compute text of {host_type} not read: {e}', 'DEBUG')
 		finally:
 			try:
 				if throwaway is not None:
 					throwaway.destroy()
 			except Exception:
 				pass
-		if text is None:
-			text = self._DEFAULT_COMPUTE_SHADER_FALLBACK
-		self._default_compute_text = text
+		self._default_compute_text[host_type] = text
 		return text
 
 	def _exportDATContent(self, target):
@@ -5314,7 +5596,8 @@ class TDXNExt:
 				# strings (so every surviving shader stays a clean | block).
 				if (target.family == 'DAT' and target.dock is not None
 						and target.name == f'{target.dock.name}_compute'
-						and text == self._defaultComputeShaderText()):
+						and text == self._defaultComputeShaderText(
+							target.dock.OPType)):
 					return None  # omit; TD recreates this exact default on glsl create
 				if text:
 					# v2.0: store the plain string; YAML's literal block scalar (|)
@@ -5562,7 +5845,10 @@ class TDXNExt:
 		for host_path, dock_path, named_by, spoken in spawned:
 			try:
 				host, dock = op(host_path), op(dock_path)
-				if host is None or dock is None or dock_path in claimed:
+				if host is None or dock is None:
+					continue
+				if dock_path in claimed:
+					self._resetSpawnedFlags(dock)
 					continue
 				# a parameter that is no longer there proves nothing ("is":
 				# a Par equals None by its value)
@@ -5591,6 +5877,7 @@ class TDXNExt:
 				# rendering network depends on. Skip creation; Phase 3 sets
 				# values on the existing parameters directly.
 				if not op_def.get('palette_clone', False):
+					self._ensureCustomPages(target, custom_pars)
 					flat_defs = self._flattenCustomPars(custom_pars)
 					self._createCustomParsOnOp(target, flat_defs)
 
@@ -5598,6 +5885,16 @@ class TDXNExt:
 			children = op_def.get('children', [])
 			if children and target.isCOMP:
 				self._createCustomPars(target, children)
+
+	@staticmethod
+	def _ensureCustomPages(target, custom_pars) -> None:
+		"""Create every page the file names, in file order, before any
+		parameter: a page with no parameters is a placeholder its author
+		made, and nothing else would create it (issue #209)."""
+		if isinstance(custom_pars, dict):
+			for page_name, page_defs in custom_pars.items():
+				if isinstance(page_defs, list):
+					mod.embody_pardef.ensureCustomPage(target, page_name)
 
 	@staticmethod
 	def _flattenCustomPars(custom_pars):
@@ -6109,7 +6406,8 @@ class TDXNExt:
 			# Custom parameter values
 			flat_defs = TDXNExt._flattenCustomPars(
 				op_def.get('custom_pars', {}))
-			self._setCustomParValues(target, flat_defs)
+			self._setCustomParValues(
+				target, flat_defs, from_master=is_palette_clone)
 
 			# Recurse
 			children = op_def.get('children', [])
@@ -6158,6 +6456,11 @@ class TDXNExt:
 				return  # auto-set by create() and resolving -- keep it
 		except Exception:
 			pass  # broken auto-set value -- replace with the exported one
+		# the master's content reads parent.<Shortcut> / op.<Shortcut>: name
+		# the shell before it fills, or its first cook errors against nothing
+		for name in ('parentshortcut', 'opshortcut'):
+			if name in params:
+				self._setParValue(target, name, params[name])
 		enable_val = params.get('enablecloning')
 		if enable_val is not None:
 			self._setParValue(target, 'enablecloning', enable_val)
@@ -6167,11 +6470,13 @@ class TDXNExt:
 		except Exception:
 			pass
 
-	def _setCustomParValues(self, target, flat_defs):
+	def _setCustomParValues(self, target, flat_defs, from_master=False):
 		"""Set custom parameter values on a single operator from flat defs.
 
 		Handles single values, multi-component values (RGB, XYZ, etc.),
-		and expression/bind modes via _setParValue shorthand.
+		and expression/bind modes via _setParValue shorthand. `from_master`:
+		target's parameters came from a clone master, not from these defs,
+		so one the file leaves at its default holds the master's value.
 		"""
 		for par_def in flat_defs:
 			par_name = par_def.get('name', '')
@@ -6187,7 +6492,11 @@ class TDXNExt:
 			# 2025.33230), so seed .val from `default` on EVERY component.
 			# The single-component-only seed left every RGB/XYZ/size>1 tuplet
 			# at 0 (field: Ditherizer 'Light Colour' pasted black, 2026-09-13).
-			elif ('values' not in par_def and 'default' in par_def
+			# A black-boxed palette clone is seeded at a standard default
+			# too: the lister's master ships Allow Undo on, and a clone
+			# that had it off came back on (issue #209).
+			elif ('values' not in par_def
+					and ('default' in par_def or from_master)
 					and style not in ('Pulse', 'Momentary', 'Header',
 									  'Sequence')):
 				self._seedCustomParDefault(target, par_def, par_name, style)
@@ -6249,19 +6558,22 @@ class TDXNExt:
 		as expression/bind shorthand.
 		"""
 		names = self._customParComponentNames(par_def, par_name, style)
-		default = par_def['default']
+		# no `default` in the definition (a clone master's parameter at a
+		# standard default): the parameter's own
+		own = 'default' not in par_def
+		default = par_def.get('default')
 		if isinstance(default, (list, tuple)):
 			defaults = list(default)
 		else:
 			defaults = [default] * len(names)
 		for name, d in zip(names, defaults):
-			if d is None:
+			if d is None and not own:
 				continue
 			par = getattr(target.par, name, None)
 			if par is None or par.isPulse:
 				continue
 			try:
-				par.val = d
+				par.val = par.default if own else d
 			except Exception as e:
 				self._log(
 					f'Could not seed {name} from its default on '
@@ -6276,6 +6588,7 @@ class TDXNExt:
 		"""
 		par = getattr(target.par, par_name, None)
 		if par is None:
+			self._noteUnapplied(target, par_name, 'value', value)
 			return
 
 		try:
@@ -6317,6 +6630,113 @@ class TDXNExt:
 		except Exception as e:
 			self._log(
 				f'Failed to set {par_name} on {target.path}: {e}', 'WARNING')
+
+	def _setReadOnly(self, parent, op_defs) -> None:
+		"""Phase 6b: apply each entry's `read_only` (see _exportReadOnly)."""
+		for op_def in op_defs:
+			spec = op_def.get('read_only')
+			children = op_def.get('children')
+			if not spec and not children:
+				continue
+			target = self._resolveOp(parent, op_def)
+			if not target:
+				continue
+			if spec:
+				self._applyReadOnly(target, spec)
+			if children and target.isCOMP:
+				self._setReadOnly(target, children)
+
+	def _applyReadOnly(self, target, spec) -> None:
+		"""Lock target's built-in parameters as a `read_only` value says:
+		True for all of them, else names, '-name' to unlock."""
+		try:
+			if spec is True:
+				for p in target.pars():
+					if not p.isCustom:
+						p.readOnly = True
+				return
+			for entry in spec if isinstance(spec, list) else ():
+				name = str(entry).lstrip('-')
+				locked = not str(entry).startswith('-')
+				par = getattr(target.par, name, None)
+				if par is None:
+					self._noteUnapplied(target, name, 'lock', locked)
+				else:
+					par.readOnly = locked
+		except Exception as e:
+			self._log(f'Failed to set read_only on {target.path}: {e}',
+					  'WARNING')
+
+	def _noteUnapplied(self, target, par_name: str, kind: str, value) -> None:
+		"""Remember a parameter the file sets ('value') or locks ('lock')
+		and the operator lacks, for _settleUnapplied. Nothing outside an
+		import."""
+		if self._unapplied is not None:
+			self._unapplied.setdefault(target.path, {}).setdefault(
+				par_name, {})[kind] = value
+
+	# operators named one by one before the rest are counted
+	_UNAPPLIED_WARN_LIMIT = 10
+
+	def _settleUnapplied(self, retry: bool) -> dict:
+		"""Report the parameters this import set and an operator does not
+		have, which used to vanish without a word; {path: [names]}.
+
+		A C++ operator's parameters are its plugin's and exist only once it
+		has loaded, so with `retry` one is cooked and asked again first
+		(issue #209 finding C; not verified against a real plugin, there
+		was none on the build machine 2026-12-03). Anything else is a
+		parameter this TD build does not have.
+		"""
+		left = {}
+		for path, entries in (self._unapplied or {}).items():
+			target = op(path)
+			if target is None:
+				continue
+			plugin = target.OPType.startswith('cplusplus')
+			if retry and plugin:
+				try:
+					target.cook(force=True)
+				except Exception as e:
+					self._log(f'Could not cook {path}: {e}', 'DEBUG')
+			missing = []
+			for name, state in entries.items():
+				par = getattr(target.par, name, None)
+				if par is None:
+					missing.append(name)
+					continue
+				if 'value' in state:
+					self._setParValue(target, name, state['value'])
+				if 'lock' in state:
+					par.readOnly = state['lock']
+			if not missing:
+				continue
+			left[path] = missing
+			if len(left) <= self._UNAPPLIED_WARN_LIMIT:
+				self._log(
+					f'{path} has no parameter named {", ".join(missing)}: '
+					f'what the file sets there was not applied'
+					+ (' (a C++ operator gets its parameters from its '
+					   'plugin; import again once it has loaded)'
+					   if plugin else ''), 'WARNING')
+		if len(left) > self._UNAPPLIED_WARN_LIMIT:
+			self._log(
+				f'{len(left) - self._UNAPPLIED_WARN_LIMIT} more operators '
+				f'lack parameters the file sets; the import result lists '
+				f'them all (unapplied_parameters)', 'WARNING')
+		return left
+
+	def _resetSpawnedFlags(self, dock) -> None:
+		"""Give a companion TD spawned its type's creation flags: its entry
+		is written against those, and TD spawns it with others (a GLSL TOP's
+		DATs have their viewer on, a new text DAT has it off)."""
+		for name, value in self._creationState(dock)['flags'].items():
+			try:
+				if _flagApplies(dock, name) and getattr(dock, name) != value:
+					setattr(dock, name, value)
+			except Exception as e:
+				self._log(f'Could not reset {name} on {dock.path}: {e}',
+						  'DEBUG')
 
 	def _resyncSiblingClones(self, parent, op_defs):
 		"""Phase 8.7: pulse Enable Cloning on every imported COMP whose entry
@@ -6510,9 +6930,21 @@ class TDXNExt:
 					fmt = op_def.get('dat_content_format', 'text')
 					content = op_def['dat_content']
 					if fmt == 'table':
+						# a Set Size table answers a write to its cells by
+						# zeroing Rows/Cols and dropping their expressions to
+						# constant mode (measured 2025.33230): give both back.
+						# Only upward: the content is never cut to fit.
+						sized = [(p, p.mode, p.val) for p in (
+							getattr(target.par, n, None) for n in ('rows', 'cols'))
+							if p is not None]
 						target.clear()
 						for row in content:
 							target.appendRow(row)
+						for p, mode, val in sized:
+							if mode != ParMode.CONSTANT:
+								p.mode = mode
+							elif p.val < val:
+								p.val = val
 					else:
 						# v2.0 writes a plain string; v1.5 wrote a list of lines -- join for back-compat:
 						target.text = '\n'.join(content) if isinstance(content, list) else content
@@ -6550,6 +6982,9 @@ class TDXNExt:
 					# round-trip, or a single leaked value ratchets back
 					# into every subsequent export.
 					if key in SKIP_STORAGE_KEYS:
+						continue
+					if key == _DEPEND_KEY:
+						self._restoreDependStorage(target, value)
 						continue
 					try:
 						deserialized = self._deserializeStorageValue(value)
@@ -7044,8 +7479,7 @@ class TDXNExt:
 				continue
 			if self._isSiblingCloneBlackbox(child):
 				continue
-			if not embed_all and (self._hasTDXNTag(child)
-								  or self._hasTOXTag(child)):
+			if self._ownFileRef(child, embed_all)[0]:
 				continue
 			if max_depth is None or depth < max_depth:
 				if inline is not None:
@@ -7804,43 +8238,77 @@ class TDXNExt:
 		tox_tag = self.ownerComp.par.Toxtag.val
 		return tox_tag in target.tags
 
-	def _resolveTOXRef(self, target) -> 'Optional[str]':
-		"""Look up a TOX-tagged child COMP's relative file path.
+	def _ownFiles(self) -> dict:
+		"""{COMP path: ('tdn_ref' | 'tox_ref', rel path)} for every row of
+		the externalizations table that names a COMP's own .tdxn or .tox.
 
-		Returns the child's .tox file path (relative to the project
-		externalization folder) from the externalizations table, or
-		None if the child isn't tracked.
+		The one reading of "has its own file": _ownFileRef for the exporter
+		and the content scans, EmbodyExt._extBoundaryTags for the dirty
+		check.
 		"""
+		files = {}
+		keys = {'tdn': 'tdn_ref', 'tox': 'tox_ref'}
 		try:
 			table = self.ownerComp.ext.Embody.Externalizations
-			if not table or table.numRows < 2:
-				return None
-			for i in range(1, table.numRows):
-				if (table[i, 'path'].val == target.path
-						and table[i, 'strategy'].val == 'tox'):
-					return table[i, 'rel_file_path'].val
-		except Exception:
-			pass
-		return None
+			cols = [table.col(n) for n in ('path', 'strategy', 'rel_file_path')]
+			if not all(cols):
+				return files  # empty, or a legacy table with no strategy
+			for path, strategy, rel in list(zip(*cols))[1:]:
+				key = keys.get(normalized_strategy(strategy.val))
+				if key and rel.val:
+					files[path.val] = (key, rel.val)
+		except Exception as e:
+			# every tagged COMP then reads as untracked and is written into
+			# its parent: nothing is lost, and the next export puts it back
+			self._log(
+				f'Could not read the externalizations table: {e}', 'WARNING')
+		return files
 
-	def _resolveTDXNRef(self, target) -> 'Optional[str]':
-		"""Look up a TDXN-tagged child COMP's relative file path.
+	@contextlib.contextmanager
+	def _frozenOwnFiles(self, files: Optional[dict] = None) -> Iterator[None]:
+		"""One table read for a whole export or scan (re-entrant);
+		_ownFileRef otherwise reads the table for every tagged COMP.
 
-		Returns the child's .tdn file path (relative to the project
-		externalization folder) from the externalizations table, or
-		None if the child isn't tracked.
+		`files` is a reading taken earlier. An async export's batches run
+		frames after its path walk and reuse that walk's reading: a row
+		arriving in between wrote a COMP as a reference with its children
+		still listed, one leaving wrote it with none collected.
 		"""
+		outer = self._own_files
+		if files is not None:
+			self._own_files = files
+		elif outer is None:
+			self._own_files = self._ownFiles()
 		try:
-			table = self.ownerComp.ext.Embody.Externalizations
-			if not table or table.numRows < 2:
-				return None
-			for i in range(1, table.numRows):
-				if (table[i, 'path'].val == target.path
-						and normalized_strategy(table[i, 'strategy'].val) == 'tdn'):
-					return table[i, 'rel_file_path'].val
-		except Exception:
-			pass
-		return None
+			yield
+		finally:
+			self._own_files = outer
+
+	def _ownFileRef(self, comp, embed_all: bool = False) -> tuple:
+		"""(key, rel path) for a COMP whose contents its own tracked file
+		holds: ('tdn_ref' | 'tox_ref', path), else (None, None).
+
+		The tag alone is not a boundary. A copy carries its source's tag
+		until Update gives it a row; written as a boundary with no file,
+		its contents were in no file at all and it rebuilt empty (issue
+		#209, 2026-12-03). With no row it is ordinary content, named once.
+		"""
+		if embed_all or not (self._hasTDXNTag(comp) or self._hasTOXTag(comp)):
+			return None, None
+		files = self._own_files
+		if files is None:
+			files = self._ownFiles()
+		own = files.get(comp.path)
+		if own:
+			return own
+		if comp.path not in self._untracked_warned:
+			self._untracked_warned.add(comp.path)
+			self._log(
+				f'{comp.path} is tagged for its own file but has no row in '
+				f'the externalizations table yet (a copy, or a tag Update '
+				f'has not reached): its contents are written into the file '
+				f'of its parent until it has one', 'WARNING')
+		return None, None
 
 	def _validateTDXNRefs(self, op_defs: list, parent_path: str) -> list:
 		"""Cross-validate tdn_ref pointers against the externalizations table.
@@ -7970,7 +8438,10 @@ class TDXNExt:
 		if current == '' and default is None:
 			return False
 		if isinstance(current, float) and isinstance(default, (float, int)):
-			return abs(current - float(default)) > 1e-9
+			# in the file's own precision (_serializeValue): a 1e-9 tolerance
+			# called 0.01 equal to a Bloom TOP's float32 default, so it was
+			# left out and came back as the default (issue #209)
+			return round(current, 10) != round(float(default), 10)
 		return current != default
 
 	def _colorsDiffer(self, c1, c2):
@@ -8206,7 +8677,8 @@ class TDXNExt:
 				cp = op_data.get('custom_pars', {})
 				if isinstance(cp, dict):
 					for page_name, page_defs in cp.items():
-						if isinstance(page_defs, list):
+						# an empty page has nothing to share
+						if isinstance(page_defs, list) and page_defs:
 							pk = page_key(page_defs)
 							page_counts[pk] += 1
 				if 'children' in op_data:
@@ -8645,7 +9117,8 @@ class TDXNExt:
 			only: Restrict findings to these op paths (an import's own ops)
 			trace: False skips source tracing (nested shells still empty)
 		"""
-		locked = self._findLockedNonDATs(root_op, only=only)
+		with self._frozenOwnFiles():
+			locked = self._findLockedNonDATs(root_op, only=only)
 		if not locked:
 			return
 		n = len(locked)
@@ -9127,8 +9600,10 @@ class TDXNExt:
 
 	def _lockedCompKeepsData(self, comp: 'COMP') -> bool:
 		"""A COMP whose output survives this root's rebuild: its own .tox
-		(TOX tag), the owning app (exclude tag), its master or replicator."""
-		return bool(self._hasTOXTag(comp) or self._hasExcludeTag(comp)
+		(_ownFileRef), the owning app (exclude tag), its master or
+		replicator."""
+		return bool(self._ownFileRef(comp)[0] == 'tox_ref'
+					or self._hasExcludeTag(comp)
 					or getattr(comp, 'replicator', None) is not None
 					or self.ownerComp.ext.Embody.isClone(comp))
 
@@ -9393,9 +9868,9 @@ class TDXNExt:
 		"""True if child sits below a nested boundary this export skips.
 
 		Mirrors the exporter's recursion stops (_collectAllPaths /
-		_exportSingleOp): a tox/tdn-tagged COMP nested under root_op
-		owns its own export -- the exporter writes a tox_ref/tdn_ref
-		pointer instead of embedding its content. Locked data there is
+		_exportSingleOp): a tox/tdn-tagged COMP nested under root_op, with
+		a row (_ownFileRef), owns its own export -- the exporter writes a
+		tox_ref/tdn_ref pointer, not its content. Locked data there is
 		that boundary's concern: a TOX-strategy COMP preserves locked
 		TOP/CHOP/SOP data fine in its own .tox, and a nested TDXN-tagged
 		COMP raises this same warning when it exports itself. An
@@ -9404,8 +9879,7 @@ class TDXNExt:
 		"""
 		p = child.parent()
 		while p is not None and p is not root_op and p.path != '/':
-			if (self._hasTDXNTag(p) or self._hasTOXTag(p)
-					or self._hasExcludeTag(p)):
+			if self._ownFileRef(p)[0] or self._hasExcludeTag(p):
 				return True
 			p = p.parent()
 		return False
@@ -9443,7 +9917,8 @@ class TDXNExt:
 		if not isinstance(export, dict) or not export.get('success'):
 			return {'ok': False, 'reason': 'export_failed', 'detail': (export or {}).get('error')}
 		TDXNExt._dropFileLinksWithContent(export['tdn'].get('operators') or [])
-		locked = self._findLockedNonDATs(comp, embed_all=True)
+		with self._frozenOwnFiles():
+			locked = self._findLockedNonDATs(comp, embed_all=True)
 		if locked:
 			self._log(f'Clipboard copy of {comp.path} leaves out the frozen '
 					  f'data of {len(locked)} locked operator(s): '

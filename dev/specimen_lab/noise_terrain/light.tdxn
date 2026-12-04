@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
-build: 2
-generator: Embody/6.3.11
+build: 3
+generator: Embody/6.3.13
 td_build: 099.2025.33230
 network_path: /specimen_lab/noise_terrain/light
 options:
@@ -137,7 +137,9 @@ operators:
   sequences:
     pt:
     - posz: =-parent().par.attenuationstart
-    - posz: =-parent().par.attenuationend
+    - posx: 0
+      posy: 0
+      posz: =-parent().par.attenuationend
   custom_pars:
     Points:
       $t: points

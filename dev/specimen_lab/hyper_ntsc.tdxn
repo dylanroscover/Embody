@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
-build: 2
-generator: Embody/6.3.11
+build: 3
+generator: Embody/6.3.13
 td_build: 099.2025.33230
 network_path: /specimen_lab/hyper_ntsc
 options:
@@ -26,6 +26,7 @@ type_defaults:
     - glsl
 type: baseCOMP
 custom_pars:
+  Streams: []
   Output:
   - name: Resw
     style: Int
@@ -180,6 +181,9 @@ operators:
       valuew: =parent().par.Speed.eval()
     - name: uTime
       valuex: =absTime.seconds
+      valuey: 0
+      valuez: 0
+      valuew: 0
 - name: comp_bloom
   type: compositeTOP
   parameters:

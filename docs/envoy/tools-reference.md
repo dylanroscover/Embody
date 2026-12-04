@@ -69,8 +69,8 @@ The reduce-don't-dump contract for CHOP and DAT reads is adapted from the `view`
 
 | Tool | Parameters | Description |
 |------|-----------|-------------|
-| `get_op_flags` | `op_path` | Get all flags: bypass, lock, display, render, viewer, current, expose, selected, allowCooking |
-| `set_op_flags` | `op_path`, `bypass?`, `lock?`, `display?`, `render?`, `viewer?`, `current?`, `expose?`, `allowCooking?`, `selected?` | Set one or more flags on an operator |
+| `get_op_flags` | `op_path` | Get all flags: bypass, lock, display, render, viewer, current, expose, selected, allowCooking, and every other flag the operator carries that TDXN writes (cloneImmune, componentCloneImmune, showCustomOnly, showDocked, export, template, compare, pickable, python) |
+| `set_op_flags` | `op_path`, `bypass?`, `lock?`, `display?`, `render?`, `viewer?`, `current?`, `expose?`, `allowCooking?`, `selected?`, `cloneImmune?`, `componentCloneImmune?`, `showCustomOnly?`, `showDocked?`, `export?`, `template?`, `compare?`, `pickable?`, `python?` | Set one or more flags on an operator; a flag it cannot carry comes back in `unsupported_flags` |
 
 ## Positioning & Layout
 

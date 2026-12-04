@@ -52,7 +52,7 @@ Reduced reads, never a blind dump: a 4x600 CHOP is 2,400 raw floats; these retur
 | Tool | Parameters | Description |
 |------|-----------|-------------|
 | `get_op_flags` | `op_path` | All flags |
-| `set_op_flags` | `op_path`, `bypass?`, `lock?`, `display?`, `render?`, `viewer?`, `current?`, `expose?`, `allowCooking?`, `selected?`, `cloneImmune?`, `componentCloneImmune?`, `showCustomOnly?`, `showDocked?` | Set one or more flags; a flag the operator cannot carry comes back in `unsupported_flags` |
+| `set_op_flags` | `op_path`, `bypass?`, `lock?`, `display?`, `render?`, `viewer?`, `current?`, `expose?`, `allowCooking?`, `selected?`, `cloneImmune?`, `componentCloneImmune?`, `showCustomOnly?`, `showDocked?`, `export?`, `template?`, `compare?`, `pickable?`, `python?` | Set one or more flags; a flag the operator cannot carry comes back in `unsupported_flags` |
 | `get_op_position` | `op_path` | Position, size, color, comment |
 | `get_network_layout` | `comp_path`, `include_annotations?` | Compact layout for all children: path/type/nodeX/nodeY/nodeWidth/nodeHeight plus `bounding_box`; docked ops carry `dockedTo`. Use instead of repeated `get_op_position` calls |
 | `set_op_position` | `op_path`, `x?`, `y?`, `width?`, `height?`, `color?`, `comment?` | Set position, size, color (`[r,g,b]` 0-1) or comment. Moving a host re-hugs its docked companions (`docks_moved`); position the host before any explicitly-placed dock |

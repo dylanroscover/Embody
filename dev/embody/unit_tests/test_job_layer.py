@@ -408,24 +408,26 @@ class TestIdempotencyReconcile(EmbodyTestCase):
         self.assertEqual(holder['result']['passed'], 3)
         self.assertEqual(abandoned, [1])
 
-    def _syncPoll(self, owner, runner):
+    def _syncPoll(self, owner, runner, waiting=None, token=None):
         """One _pollTestCompletion with `owner` holding the run and a
-        caller waiting; returns what that caller was handed."""
+        caller waiting (`waiting`'s token, the poll run for `token`);
+        returns what that caller was handed."""
         import sys
         from threading import Event
         embody = op.Embody
         live = embody.fetch('_test_run_owner', None, search=False)
         pending = getattr(sys, '_envoy_pending_test', None)
         holder = {}
-        sys._envoy_pending_test = {'holder': holder, 'event': Event()}
+        sys._envoy_pending_test = {'holder': holder, 'event': Event(),
+                                   'token': waiting}
         self.envoy._testRunner = lambda: runner
         self.envoy._restoreStatusAfterTests = lambda: None
-        self.envoy._schedulePollTestCompletion = lambda: None
+        self.envoy._schedulePollTestCompletion = lambda token=None: None
         # the real one moves the log cursor of the run this test is in
         self.envoy._attachNotableLogs = lambda result: None
         embody.store('_test_run_owner', owner)
         try:
-            self.envoy._pollTestCompletion()
+            self.envoy._pollTestCompletion(token)
         finally:
             del self.envoy._testRunner
             del self.envoy._restoreStatusAfterTests
@@ -449,6 +451,56 @@ class TestIdempotencyReconcile(EmbodyTestCase):
             abandonRun=lambda: touched.append('abandon')))
         self.assertEqual(holder, {}, 'a handle there is a newer caller')
         self.assertEqual(touched, [], 'the run is the newer one\'s to read')
+
+    def test_a_sync_poll_answers_only_its_own_caller(self):
+        """A poll chain that outlived its caller found the next caller's
+        handle in the one slot and handed it the run it had been polling."""
+        done = SimpleNamespace(
+            _running=False,
+            _getSummary=lambda: {'total': 1, 'passed': 1, 'results': []})
+        self.assertEqual(
+            self._syncPoll('sync', done, waiting='next', token='gone'), {})
+        mine = self._syncPoll('sync', done, waiting='next', token='next')
+        self.assertEqual(mine['result']['passed'], 1)
+
+    def test_a_job_that_ended_in_its_poll_gap_is_filed_by_the_next_run(self):
+        """A run started in the 30 frames before a finished job's poll
+        took the stamp, and that poll closed its record as superseded: a
+        green run filed as an error, its counts gone."""
+        embody = op.Embody
+        runner = op.unit_tests.ext.TestRunnerExt
+        owner = embody.fetch('_test_run_owner', None, search=False)
+        job = _envoy_mod._new_job('run_tests', {})
+        _envoy_mod._write_job(job)
+        counts = {'passed': 3}
+        self.envoy._testRunner = lambda: SimpleNamespace(
+            _running=False,
+            _getSummary=lambda: {'total': 3, 'passed': counts['passed'],
+                                 'failed': 0, 'results': []})
+        runner.RunTestsDeferredPerTest = lambda **kwargs: None
+        embody.store('_test_run_owner', job['id'])
+        try:
+            self.envoy._startTestRun('job-next', 'test_job_layer', None)
+            filed = _envoy_mod._read_job(job['id'])
+            # its own poll, late: the record is closed, not superseded
+            self.envoy._pollTestCompletionJob(job['id'], 0)
+            polled = _envoy_mod._read_job(job['id'])
+            # a stamp left on a closed record files nothing twice
+            counts['passed'] = 0
+            embody.store('_test_run_owner', job['id'])
+            self.envoy._startTestRun('job-third', 'test_job_layer', None)
+            again = _envoy_mod._read_job(job['id'])
+        finally:
+            del runner.RunTestsDeferredPerTest
+            del self.envoy._testRunner
+            if owner is None:
+                embody.unstore('_test_run_owner')
+            else:
+                embody.store('_test_run_owner', owner)
+        self.assertEqual(filed['status'], 'done')
+        self.assertEqual(filed['result']['passed'], 3)
+        self.assertEqual(polled, filed)
+        self.assertEqual(again, filed)
 
     def test_a_waiting_sync_caller_keeps_its_handle(self):
         """The handle is one slot: a second run_tests call took it, and
@@ -846,7 +898,7 @@ class TestIdempotencyReconcile(EmbodyTestCase):
         started = []
         sys._envoy_pending_test = {'holder': {}, 'event': Event()}
         self.envoy._testRunner = lambda: SimpleNamespace(_running=False)
-        self.envoy._schedulePollTestCompletion = lambda: None
+        self.envoy._schedulePollTestCompletion = lambda token=None: None
         runner.RunTestsDeferredPerTest = lambda **kwargs: started.append(kwargs)
         try:
             self.assertIsNone(self.envoy._run_tests(suite_name='test_job_layer'))

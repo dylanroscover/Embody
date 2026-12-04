@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
-build: 5
-generator: Embody/6.3.11
+build: 6
+generator: Embody/6.3.13
 td_build: 099.2025.33230
 network_path: /specimen_lab/mandala
 options:
@@ -1144,74 +1144,34 @@ operators:
       valuex: =parent.Mandala.par.Grunge
     - name: uFade
       valuex: =parent.Mandala.par.Fade
-      valuey: 1
-      valuez: 1
-      valuew: 1
     - name: uPaper
       valuex: =parent.Mandala.par.Paperr
       valuey: =parent.Mandala.par.Paperg
       valuez: =parent.Mandala.par.Paperb
-      valuew: 1
     - name: uCoverage
       valuex: =parent.Mandala.par.Coverage
-      valuey: 1
-      valuez: 1
-      valuew: 1
     - name: uVignette
       valuex: =parent.Mandala.par.Vignette
-      valuey: 1
-      valuez: 1
-      valuew: 1
     - name: uGrain
       valuex: =parent.Mandala.par.Grain
-      valuey: 1
-      valuez: 1
-      valuew: 1
     - name: uTime
       valuex: =((parent.Mandala.par.Manualtime if parent.Mandala.par.Timemode.eval() == 'manual' else (absTime.seconds % 86400.0)) if parent.Mandala.par.Grain > 0 else 0)
-      valuey: 1
-      valuez: 1
-      valuew: 1
     - name: uSparkle
       valuex: =parent.Mandala.par.Sparkle
-      valuey: 1
-      valuez: 1
-      valuew: 1
     - name: uSparkleClump
       valuex: =parent.Mandala.par.Sparkleclump
-      valuey: 1
-      valuez: 1
-      valuew: 1
     - name: uSparkleRate
       valuex: =parent.Mandala.par.Sparklerate
-      valuey: 1
-      valuez: 1
-      valuew: 1
     - name: uLoop
       valuex: =parent.Mandala.par.Loop
-      valuey: 1
-      valuez: 1
-      valuew: 1
     - name: uLoopLen
       valuex: =parent.Mandala.par.Looplength / max(parent.Mandala.par.Speedmult, 1e-6)
-      valuey: 1
-      valuez: 1
-      valuew: 1
     - name: uSeed
       valuex: =parent.Mandala.par.Seed
-      valuey: 1
-      valuez: 1
-      valuew: 1
     - name: uGrungeBase
       valuex: =parent.Mandala.par.Grungebase
-      valuey: 1
-      valuez: 1
-      valuew: 1
     - name: uRes
       valuex: =parent.Mandala.par.Resolution
-      valuey: 1
-      valuez: 1
-      valuew: 1
   position: [3400, -1400]
   inputs:
   - hsv_age
@@ -1676,104 +1636,50 @@ operators:
       valuex: =(parent.Mandala.par.Manualtime if parent.Mandala.par.Timemode.eval() == 'manual' else (absTime.seconds % 86400.0))
     - name: uLoop
       valuex: =parent.Mandala.par.Loop
-      valuey: 1
-      valuez: 1
-      valuew: 1
     - name: uLoopLen
       valuex: =parent.Mandala.par.Looplength / max(parent.Mandala.par.Speedmult, 1e-6)
-      valuey: 1
-      valuez: 1
-      valuew: 1
     - name: uSeed
       valuex: =parent.Mandala.par.Seed
-      valuey: 1
-      valuez: 1
-      valuew: 1
     - name: uAmount
       valuex: =parent.Mandala.par.Scrollwork
-      valuey: 1
-      valuez: 1
-      valuew: 1
     - name: uScale
       valuex: =parent.Mandala.par.Scrollscale
-      valuey: 1
-      valuez: 1
-      valuew: 1
     - name: uWarp
       valuex: =parent.Mandala.par.Scrollwarp
-      valuey: 1
-      valuez: 1
-      valuew: 1
     - name: uDensity
       valuex: =parent.Mandala.par.Scrolldensity
-      valuey: 1
-      valuez: 1
-      valuew: 1
     - name: uLeaves
       valuex: =parent.Mandala.par.Scrollleaves
-      valuey: 1
-      valuez: 1
-      valuew: 1
     - name: uInner
       valuex: =parent.Mandala.par.Scrollinner
-      valuey: 1
-      valuez: 1
-      valuew: 1
     - name: uOuter
       valuex: =parent.Mandala.par.Scrollouter
-      valuey: 1
-      valuez: 1
-      valuew: 1
     - name: uFlow
       valuex: =parent.Mandala.par.Scrollflow
-      valuey: 1
-      valuez: 1
-      valuew: 1
     - name: uEvolve
       valuex: =parent.Mandala.par.Scrollevolve
-      valuey: 1
-      valuez: 1
-      valuew: 1
     - name: uSymmetry
       valuex: =parent.Mandala.par.Scrollsymmetry
-      valuey: 1
-      valuez: 1
-      valuew: 1
     - name: uLineColor
       valuex: =parent.Mandala.par['Col%dr' % int(parent.Mandala.par.Scrolllinecolor)]
       valuey: =parent.Mandala.par['Col%dg' % int(parent.Mandala.par.Scrolllinecolor)]
       valuez: =parent.Mandala.par['Col%db' % int(parent.Mandala.par.Scrolllinecolor)]
-      valuew: 1
     - name: uLeafColor
       valuex: =parent.Mandala.par['Col%dr' % int(parent.Mandala.par.Scrollleafcolor)]
       valuey: =parent.Mandala.par['Col%dg' % int(parent.Mandala.par.Scrollleafcolor)]
       valuez: =parent.Mandala.par['Col%db' % int(parent.Mandala.par.Scrollleafcolor)]
-      valuew: 1
     - name: uInkColor
       valuex: =parent.Mandala.par['Col%dr' % int(parent.Mandala.par.Inkcolor)]
       valuey: =parent.Mandala.par['Col%dg' % int(parent.Mandala.par.Inkcolor)]
       valuez: =parent.Mandala.par['Col%db' % int(parent.Mandala.par.Inkcolor)]
-      valuew: 1
     - name: uDetail
       valuex: =parent.Mandala.par.Scrolldetail
-      valuey: 1
-      valuez: 1
-      valuew: 1
     - name: uRes
       valuex: =parent.Mandala.par.Resolution
-      valuey: 1
-      valuez: 1
-      valuew: 1
     - name: uMorph
       valuex: =parent.Mandala.par.Scrollmorph.eval()
-      valuey: 1
-      valuez: 1
-      valuew: 1
     - name: uMorphRate
       valuex: =parent.Mandala.par.Scrollmorphrate.eval()
-      valuey: 1
-      valuez: 1
-      valuew: 1
   position: [2200, -2500]
 - name: lace_border
   type: baseCOMP
@@ -2762,8 +2668,6 @@ operators:
   - -showDocked
   position: [3250, -1520]
   dock: glsl_wear
-  dat_content: "// Example Compute Shader\n\n// uniform float exampleUniform;\n\nlayout (local_size_x = 8, local_size_y = 4) in;\nvoid main()\n{\n\t// This code is running 1:1 per pixel, so early-exit\n\t// if this thread overhangs the edge of the output\n\tif (any(greaterThanEqual(ivec2(gl_GlobalInvocationID.xy), ivec2(uTDOutputInfo.res.zw))))\n\t\treturn;\n\n\tvec4 color;\n\t//color = texelFetch(sTD2DInputs[0], ivec2(gl_GlobalInvocationID.xy), 0);\n\tcolor = vec4(1.0);\n\t// We need to use TDImageStoreOutput() so that 8-bit textures that are sRGB\n\t// encoded can be written to correctly from incoming linear values.\n\t// imageStore() does not do this automatically, while pixel shader outputs do.\n\tTDImageStoreOutput(0, gl_GlobalInvocationID, color);\n}\n"
-  dat_content_format: text
 - name: palace_gold_frame
   type: baseCOMP
   parameters:
@@ -2833,8 +2737,6 @@ operators:
   - -showDocked
   position: [2050, -2620]
   dock: glsl_scroll
-  dat_content: "// Example Compute Shader\n\n// uniform float exampleUniform;\n\nlayout (local_size_x = 8, local_size_y = 4) in;\nvoid main()\n{\n\t// This code is running 1:1 per pixel, so early-exit\n\t// if this thread overhangs the edge of the output\n\tif (any(greaterThanEqual(ivec2(gl_GlobalInvocationID.xy), ivec2(uTDOutputInfo.res.zw))))\n\t\treturn;\n\n\tvec4 color;\n\t//color = texelFetch(sTD2DInputs[0], ivec2(gl_GlobalInvocationID.xy), 0);\n\tcolor = vec4(1.0);\n\t// We need to use TDImageStoreOutput() so that 8-bit textures that are sRGB\n\t// encoded can be written to correctly from incoming linear values.\n\t// imageStore() does not do this automatically, while pixel shader outputs do.\n\tTDImageStoreOutput(0, gl_GlobalInvocationID, color);\n}\n"
-  dat_content_format: text
 - name: palace_shadow_squares
   type: baseCOMP
   parameters:

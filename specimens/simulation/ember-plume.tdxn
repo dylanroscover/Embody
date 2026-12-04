@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 1
-generator: Embody/6.3.12
+generator: Embody/6.3.14
 td_build: 099.2025.33230
 network_path: /specimen_lab/ember_plume
 options:
@@ -182,8 +182,7 @@ operators:
   type: mathmixPOP
   sequences:
     comb:
-    - summary: =me.curBlock.summary
-      oper: adivb
+    - oper: adivb
       scopea: PartAge
       scopeb: PartLifeSpan
       result: AgeNorm

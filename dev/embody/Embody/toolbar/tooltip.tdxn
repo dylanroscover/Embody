@@ -1,10 +1,8 @@
 format: tdxn
-version: '2.1'
-build: 46
-generator: Embody/6.2.29
-td_build: 099.2025.33070
-source_file: Embody-6.332.toe
-exported_at: '2026-09-07T09:16:56Z'
+version: '2.2'
+build: 47
+generator: Embody/6.3.13
+td_build: 099.2025.33230
 network_path: /embody/Embody/toolbar/tooltip
 options:
   include_dat_content: false
@@ -33,6 +31,7 @@ operators:
   type: textCOMP
   parameters:
     text: Open Embody parameters
+    callbacks: ''
     font: Open Sans
     fontsize: 10
     fontcolorr: 0.8

@@ -89,7 +89,7 @@ WHERE s.slug = 'murmuration' AND s.author_id IN (SELECT id FROM users_profile WH
    OR s.capability_json IS NOT '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
    OR s.thumbnail_key IS NOT 'thumbnails/94892459a2ac5c681bbff67068122bd49317f11c9dde6cdc711fd614a4551d59'
    OR s.video_key IS NOT 'videos/858e065bc368106e8f6a26899616c579391e2e38c965c97476bd797f53f34ac0'
-   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '69f2787a6467c3920d22467aba2be939faa13c3858ea65ef94539762e5ff3c19'
+   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '7d7ca297b8a75b8ac3c27267163b8b82704c90ab8c4b01d5ce3e245eb607f2dd'
    OR (SELECT COUNT(*) FROM specimen_tags AS st WHERE st.specimen_id = s.id) <> 6
    OR (SELECT COUNT(*) FROM specimen_tags AS st JOIN tags AS t ON t.id = st.tag_id WHERE st.specimen_id = s.id AND t.slug IN ('simulation', 'glsl', 'pop', 'flocking', 'particles', 'generative')) <> 6
    OR (SELECT COUNT(*) FROM specimen_categories AS sc WHERE sc.specimen_id = s.id) <> 1
@@ -114,7 +114,7 @@ WHERE s.slug = 'reaction-diffusion' AND s.author_id IN (SELECT id FROM users_pro
    OR s.capability_json IS NOT '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
    OR s.thumbnail_key IS NOT 'thumbnails/3850a364c8753fa5cbf8f9a9ec1c8b1dc9dfacfd04539a0b7a386c759185ec04'
    OR s.video_key IS NOT 'videos/5fa94f157f0d937215001d6d32fcac4416b2293242024ffd2e996ce7515d55d8'
-   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '28a7710f074c9809c037c829da95f52d93f597afe56fb2c1a64b20ca42c54a2d'
+   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT 'f324417831909bc526e8f0ba1bd97e44cb10881057bd40036481d3a27329546c'
    OR (SELECT COUNT(*) FROM specimen_tags AS st WHERE st.specimen_id = s.id) <> 5
    OR (SELECT COUNT(*) FROM specimen_tags AS st JOIN tags AS t ON t.id = st.tag_id WHERE st.specimen_id = s.id AND t.slug IN ('feedback', 'glsl', 'generative', 'simulation', 'texture')) <> 5
    OR (SELECT COUNT(*) FROM specimen_categories AS sc WHERE sc.specimen_id = s.id) <> 1
@@ -139,7 +139,7 @@ WHERE s.slug = 'kaleidoscope' AND s.author_id IN (SELECT id FROM users_profile W
    OR s.capability_json IS NOT '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
    OR s.thumbnail_key IS NOT 'thumbnails/b66ef37eb04a61f55c5ebb61f76ec0987f242f03dc85f449fe0d658c2f2b193d'
    OR s.video_key IS NOT 'videos/1c74ce6a0d308a5212e280b995e16bc7cec4f39508625fc95c0fa48c21c0b404'
-   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '19e92dbd765c3518c83a64a32ffa855a08d35d7b1938d81576a823d88239e1d8'
+   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '8d3ba0024773a3722f0e1df598d5beaf844a2b0e2f0f434c0a34e55b5dc34749'
    OR (SELECT COUNT(*) FROM specimen_tags AS st WHERE st.specimen_id = s.id) <> 5
    OR (SELECT COUNT(*) FROM specimen_tags AS st JOIN tags AS t ON t.id = st.tag_id WHERE st.specimen_id = s.id AND t.slug IN ('compositing', 'glsl', 'mirror', 'symmetry', 'effect')) <> 5
    OR (SELECT COUNT(*) FROM specimen_categories AS sc WHERE sc.specimen_id = s.id) <> 1
@@ -164,7 +164,7 @@ WHERE s.slug = 'noise-terrain' AND s.author_id IN (SELECT id FROM users_profile 
    OR s.capability_json IS NOT '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
    OR s.thumbnail_key IS NOT 'thumbnails/83d35b87e363c9d7ae5e8c2a6c5b42c7f7f89268cdfbcfa7e48756a8bd1d7e75'
    OR s.video_key IS NOT 'videos/9bbfdcfd0ba89f1b662c83726d7a6d0da561a841b9c9a8d1f084781d29856ead'
-   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '3c91268df4a270bf787995a1d0535cf0136edf5109aeff4af685814c9fe142c1'
+   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT 'f67c2945d50157219c4190a3858943097ef55d0e5c63c55be332808c4fba4885'
    OR (SELECT COUNT(*) FROM specimen_tags AS st WHERE st.specimen_id = s.id) <> 5
    OR (SELECT COUNT(*) FROM specimen_tags AS st JOIN tags AS t ON t.id = st.tag_id WHERE st.specimen_id = s.id AND t.slug IN ('3d', 'glsl', 'terrain', 'geometry', 'procedural')) <> 5
    OR (SELECT COUNT(*) FROM specimen_categories AS sc WHERE sc.specimen_id = s.id) <> 1
@@ -189,7 +189,7 @@ WHERE s.slug = 'plasma-interference' AND s.author_id IN (SELECT id FROM users_pr
    OR s.capability_json IS NOT '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
    OR s.thumbnail_key IS NOT 'thumbnails/fe6ba80ec1e9bdc80a1e97fc30e971e7da205ae678b5116802da015e9cd9716e'
    OR s.video_key IS NOT 'videos/d2ad04270343c5ad48f3ec01ce27959f084488b22f4ac48c7bdf314f0a2adceb'
-   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '8017cc1a9b57dd30686119dd1905c74b67e82a71ffab0ebf5340e0b577b234bb'
+   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT 'd6ee4424208110f6c6292c2b899e22021e499ab6c79c3d52b0d4998e3471e38a'
    OR (SELECT COUNT(*) FROM specimen_tags AS st WHERE st.specimen_id = s.id) <> 6
    OR (SELECT COUNT(*) FROM specimen_tags AS st JOIN tags AS t ON t.id = st.tag_id WHERE st.specimen_id = s.id AND t.slug IN ('generative', 'glsl', 'plasma', 'palette', 'vj', 'texture')) <> 6
    OR (SELECT COUNT(*) FROM specimen_categories AS sc WHERE sc.specimen_id = s.id) <> 1
@@ -214,7 +214,7 @@ WHERE s.slug = 'mandelbulb-march' AND s.author_id IN (SELECT id FROM users_profi
    OR s.capability_json IS NOT '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
    OR s.thumbnail_key IS NOT 'thumbnails/ea8c356215365ad392ed202c1cf816304f89e390bfc6c9ddf1f2823de51b68c4'
    OR s.video_key IS NOT 'videos/e2898677a2f80e2e7ec036598af01bd0b19565a85f55c6b898257bab95c521a2'
-   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '8e8f50f66561b5811b45da256eb828832f9c23bffa44410d4b129a129f734d66'
+   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT 'cc4fb46e629f71827c0904480c48132fc341b8e25cdcf0da43526d8a1d52c8a6'
    OR (SELECT COUNT(*) FROM specimen_tags AS st WHERE st.specimen_id = s.id) <> 6
    OR (SELECT COUNT(*) FROM specimen_tags AS st JOIN tags AS t ON t.id = st.tag_id WHERE st.specimen_id = s.id AND t.slug IN ('raymarching', 'sdf', 'glsl', 'fractal', '3d', 'mandelbulb')) <> 6
    OR (SELECT COUNT(*) FROM specimen_categories AS sc WHERE sc.specimen_id = s.id) <> 1
@@ -238,7 +238,7 @@ WHERE s.slug = 'prismatic-strata' AND s.author_id IN (SELECT id FROM users_profi
    OR s.scan_status IS NOT 'clean'
    OR s.capability_json IS NOT '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
    OR s.thumbnail_key IS NOT 'thumbnails/394150ea06ef4684c215cecaa389956bdac50cc3d6c36dac975a655e112d020a'
-   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT 'dbb37ecbd53793013c00d6afe50bb9131337b8f88918f8c97c7812a51c9d8e30'
+   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '4c5b64ace02cc7135c65aa64c78373b1773c6d05a0ca86dd44509f9fab2f9419'
    OR (SELECT COUNT(*) FROM specimen_tags AS st WHERE st.specimen_id = s.id) <> 8
    OR (SELECT COUNT(*) FROM specimen_tags AS st JOIN tags AS t ON t.id = st.tag_id WHERE st.specimen_id = s.id AND t.slug IN ('generative', 'glsl', 'strata', 'displace', 'chromatic', 'streaks', 'loop', 'vj')) <> 8
    OR (SELECT COUNT(*) FROM specimen_categories AS sc WHERE sc.specimen_id = s.id) <> 1
@@ -262,7 +262,7 @@ WHERE s.slug = 'mandala' AND s.author_id IN (SELECT id FROM users_profile WHERE 
    OR s.scan_status IS NOT 'clean'
    OR s.capability_json IS NOT '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
    OR s.thumbnail_key IS NOT 'thumbnails/b3e7e3629a617404002926c520dbc6f865b7a28f5a6fa327229755461adf5463'
-   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '87a81de16795e2300d40b4dd9cbcdd3bb4d43523b0640d613b90e7ab99dd1b52'
+   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT 'ca4c113a107750114a1d07551aa932f50acf4210f1f0139ad2f656e671f9695d'
    OR (SELECT COUNT(*) FROM specimen_tags AS st WHERE st.specimen_id = s.id) <> 8
    OR (SELECT COUNT(*) FROM specimen_tags AS st JOIN tags AS t ON t.id = st.tag_id WHERE st.specimen_id = s.id AND t.slug IN ('generative', 'pop', 'glsl', 'mandala', 'geometry', 'line', 'loop', 'vj')) <> 8
    OR (SELECT COUNT(*) FROM specimen_categories AS sc WHERE sc.specimen_id = s.id) <> 1
@@ -286,7 +286,7 @@ WHERE s.slug = 'thermite-and-freon' AND s.author_id IN (SELECT id FROM users_pro
    OR s.scan_status IS NOT 'clean'
    OR s.capability_json IS NOT '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
    OR s.thumbnail_key IS NOT 'thumbnails/bb9d241708e7cdd47f6271cdba51dcb3e7b56a156725147d03076bf0e80f4c99'
-   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT 'cd8e08c582d3aeafd9bae8cc42b9a207a6a29bbb1cce8c89a008c9a8eac35697'
+   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '1e37cad6c6d93331aa7b75e79238782e3a896bbfae256277a12bfc253b76f97f'
    OR (SELECT COUNT(*) FROM specimen_tags AS st WHERE st.specimen_id = s.id) <> 7
    OR (SELECT COUNT(*) FROM specimen_tags AS st JOIN tags AS t ON t.id = st.tag_id WHERE st.specimen_id = s.id AND t.slug IN ('simulation', 'glsl', 'feedback', 'pop', 'particles', 'streaks', 'generative')) <> 7
    OR (SELECT COUNT(*) FROM specimen_categories AS sc WHERE sc.specimen_id = s.id) <> 1
@@ -336,7 +336,7 @@ WHERE s.slug = 'ember-plume' AND s.author_id IN (SELECT id FROM users_profile WH
    OR s.capability_json IS NOT '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
    OR s.thumbnail_key IS NOT 'thumbnails/95afe3ce6380f2801106311d764f7d10970601d1eedb327b4804097791a1b5e0'
    OR s.video_key IS NOT 'videos/616e132f57dd092685f0c097e5b775b00844543ccec65ea642b569ae0ea8fff6'
-   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '64cd8c30b6a2e7e38db8c6361a19fabfb21fd296814b39b0ba9f3cae5e4b27e3'
+   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT 'c376df72d55738586cd51da575da8b5438a2296e3f9c33797022a8bc7a978670'
    OR (SELECT COUNT(*) FROM specimen_tags AS st WHERE st.specimen_id = s.id) <> 6
    OR (SELECT COUNT(*) FROM specimen_tags AS st JOIN tags AS t ON t.id = st.tag_id WHERE st.specimen_id = s.id AND t.slug IN ('simulation', 'pop', 'particles', 'forces', 'curl-noise', 'no-glsl')) <> 6
    OR (SELECT COUNT(*) FROM specimen_categories AS sc WHERE sc.specimen_id = s.id) <> 1
@@ -386,7 +386,7 @@ WHERE s.slug = 'flow-field' AND s.author_id IN (SELECT id FROM users_profile WHE
    OR s.capability_json IS NOT '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
    OR s.thumbnail_key IS NOT 'thumbnails/55cf97849732a1e73278379b797a2e62252b737f7545343694fad93a1a52f26e'
    OR s.video_key IS NOT 'videos/d6b55a6bba9189e0b01777afbfb1aaa4ff81acf6f4ad5f6163321c51fc870b6c'
-   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT 'cad2a3f4541570731739dab02d198f01782e2784fbbfc811ff3cdefee0106db8'
+   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '152aacc6a0ae77047a61f9a29959dd4afdb2cf66a71ef8b5127918026103ec9e'
    OR (SELECT COUNT(*) FROM specimen_tags AS st WHERE st.specimen_id = s.id) <> 7
    OR (SELECT COUNT(*) FROM specimen_tags AS st JOIN tags AS t ON t.id = st.tag_id WHERE st.specimen_id = s.id AND t.slug IN ('simulation', 'glsl', 'feedback', 'particles', 'flow-field', 'texture', 'trails')) <> 7
    OR (SELECT COUNT(*) FROM specimen_categories AS sc WHERE sc.specimen_id = s.id) <> 1
@@ -438,23 +438,23 @@ INSERT OR IGNORE INTO tags (id, name, slug) VALUES
   ('tag-flow-field', 'flow-field', 'flow-field'),
   ('tag-trails', 'trails', 'trails');
 
--- murmuration: specimens/simulation/murmuration.tdxn sha256=69f2787a6467c3920d22467aba2be939faa13c3858ea65ef94539762e5ff3c19 size=13370
+-- murmuration: specimens/simulation/murmuration.tdxn sha256=7d7ca297b8a75b8ac3c27267163b8b82704c90ab8c4b01d5ce3e245eb607f2dd size=13950
 -- Version row for the repo blob, unless this specimen already has one.
 INSERT INTO specimen_versions (id, specimen_id, version_num, tdn_r2_key, tdn_sha256, size_bytes, op_count, scan_id, signature_ref, changelog)
-SELECT 'ver-murmuration-69f2787a6467c392', s.id, (SELECT COALESCE(MAX(v.version_num), 0) + 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id), '69f2787a6467c3920d22467aba2be939faa13c3858ea65ef94539762e5ff3c19', '69f2787a6467c3920d22467aba2be939faa13c3858ea65ef94539762e5ff3c19', 13370, 18, 'scan-murmuration-69f2787a6467c392', NULL, 'First-party sync of specimens/simulation/murmuration.tdxn'
+SELECT 'ver-murmuration-7d7ca297b8a75b8a', s.id, (SELECT COALESCE(MAX(v.version_num), 0) + 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id), '7d7ca297b8a75b8ac3c27267163b8b82704c90ab8c4b01d5ce3e245eb607f2dd', '7d7ca297b8a75b8ac3c27267163b8b82704c90ab8c4b01d5ce3e245eb607f2dd', 13950, 18, 'scan-murmuration-7d7ca297b8a75b8a', NULL, 'First-party sync of specimens/simulation/murmuration.tdxn'
 FROM specimens AS s
 WHERE s.slug = 'murmuration' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')
-  AND NOT EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '69f2787a6467c3920d22467aba2be939faa13c3858ea65ef94539762e5ff3c19');
+  AND NOT EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '7d7ca297b8a75b8ac3c27267163b8b82704c90ab8c4b01d5ce3e245eb607f2dd');
 INSERT INTO scans (id, version_id, scanner_version, verdict, capability_json, findings_json)
-SELECT 'scan-murmuration-69f2787a6467c392', 'ver-murmuration-69f2787a6467c392', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]'
-WHERE EXISTS (SELECT 1 FROM specimen_versions WHERE id = 'ver-murmuration-69f2787a6467c392') AND NOT EXISTS (SELECT 1 FROM scans WHERE id = 'scan-murmuration-69f2787a6467c392');
+SELECT 'scan-murmuration-7d7ca297b8a75b8a', 'ver-murmuration-7d7ca297b8a75b8a', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]'
+WHERE EXISTS (SELECT 1 FROM specimen_versions WHERE id = 'ver-murmuration-7d7ca297b8a75b8a') AND NOT EXISTS (SELECT 1 FROM scans WHERE id = 'scan-murmuration-7d7ca297b8a75b8a');
 -- Metadata, cover (+ video when the repo has one) + current version. Engagement, visibility, tier untouched.
 UPDATE specimens AS s
 SET title = 'Murmuration', description = 'A dense GPU particle swarm that flocks like a starling murmuration at dusk - cohering, separating, aligning, and flowing around a slow invisible attractor with curl-noise wander. True per-neighbor Reynolds flocking computed on the GPU (a Neighbor POP index list iterated in a GLSL POP), rendered as luminous additive point sprites.', category = 'simulation', level = 'advanced', requires = '[]', op_count = 18, family_summary = 'POP,MAT', license = 'CC-BY-4.0', scan_status = 'clean', capability_json = '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', thumbnail_key = 'thumbnails/94892459a2ac5c681bbff67068122bd49317f11c9dde6cdc711fd614a4551d59', video_key = 'videos/858e065bc368106e8f6a26899616c579391e2e38c965c97476bd797f53f34ac0',
-    current_version_id = (SELECT v.id FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '69f2787a6467c3920d22467aba2be939faa13c3858ea65ef94539762e5ff3c19' ORDER BY v.version_num DESC LIMIT 1),
+    current_version_id = (SELECT v.id FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '7d7ca297b8a75b8ac3c27267163b8b82704c90ab8c4b01d5ce3e245eb607f2dd' ORDER BY v.version_num DESC LIMIT 1),
     updated_at = datetime('now')
 WHERE s.slug = 'murmuration' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')
-  AND EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '69f2787a6467c3920d22467aba2be939faa13c3858ea65ef94539762e5ff3c19')
+  AND EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '7d7ca297b8a75b8ac3c27267163b8b82704c90ab8c4b01d5ce3e245eb607f2dd')
   AND (
       s.title IS NOT 'Murmuration'
    OR s.description IS NOT 'A dense GPU particle swarm that flocks like a starling murmuration at dusk - cohering, separating, aligning, and flowing around a slow invisible attractor with curl-noise wander. True per-neighbor Reynolds flocking computed on the GPU (a Neighbor POP index list iterated in a GLSL POP), rendered as luminous additive point sprites.'
@@ -468,7 +468,7 @@ WHERE s.slug = 'murmuration' AND s.author_id IN (SELECT id FROM users_profile WH
    OR s.capability_json IS NOT '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
    OR s.thumbnail_key IS NOT 'thumbnails/94892459a2ac5c681bbff67068122bd49317f11c9dde6cdc711fd614a4551d59'
    OR s.video_key IS NOT 'videos/858e065bc368106e8f6a26899616c579391e2e38c965c97476bd797f53f34ac0'
-   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '69f2787a6467c3920d22467aba2be939faa13c3858ea65ef94539762e5ff3c19'
+   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '7d7ca297b8a75b8ac3c27267163b8b82704c90ab8c4b01d5ce3e245eb607f2dd'
    OR (SELECT COUNT(*) FROM specimen_tags AS st WHERE st.specimen_id = s.id) <> 6
    OR (SELECT COUNT(*) FROM specimen_tags AS st JOIN tags AS t ON t.id = st.tag_id WHERE st.specimen_id = s.id AND t.slug IN ('simulation', 'glsl', 'pop', 'flocking', 'particles', 'generative')) <> 6
    OR (SELECT COUNT(*) FROM specimen_categories AS sc WHERE sc.specimen_id = s.id) <> 1
@@ -480,23 +480,23 @@ INSERT OR IGNORE INTO specimen_tags (specimen_id, tag_id) SELECT s.id, t.id FROM
 DELETE FROM specimen_categories WHERE specimen_id IN (SELECT s.id FROM specimens AS s WHERE s.slug = 'murmuration' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')) AND category NOT IN ('simulation');
 INSERT OR IGNORE INTO specimen_categories (specimen_id, category) SELECT s.id, 'simulation' FROM specimens AS s WHERE s.slug = 'murmuration' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy');
 
--- reaction-diffusion: specimens/generative/reaction-diffusion.tdxn sha256=28a7710f074c9809c037c829da95f52d93f597afe56fb2c1a64b20ca42c54a2d size=6691
+-- reaction-diffusion: specimens/generative/reaction-diffusion.tdxn sha256=f324417831909bc526e8f0ba1bd97e44cb10881057bd40036481d3a27329546c size=8431
 -- Version row for the repo blob, unless this specimen already has one.
 INSERT INTO specimen_versions (id, specimen_id, version_num, tdn_r2_key, tdn_sha256, size_bytes, op_count, scan_id, signature_ref, changelog)
-SELECT 'ver-reaction-diffusion-28a7710f074c9809', s.id, (SELECT COALESCE(MAX(v.version_num), 0) + 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id), '28a7710f074c9809c037c829da95f52d93f597afe56fb2c1a64b20ca42c54a2d', '28a7710f074c9809c037c829da95f52d93f597afe56fb2c1a64b20ca42c54a2d', 6691, 14, 'scan-reaction-diffusion-28a7710f074c9809', NULL, 'First-party sync of specimens/generative/reaction-diffusion.tdxn'
+SELECT 'ver-reaction-diffusion-f324417831909bc5', s.id, (SELECT COALESCE(MAX(v.version_num), 0) + 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id), 'f324417831909bc526e8f0ba1bd97e44cb10881057bd40036481d3a27329546c', 'f324417831909bc526e8f0ba1bd97e44cb10881057bd40036481d3a27329546c', 8431, 14, 'scan-reaction-diffusion-f324417831909bc5', NULL, 'First-party sync of specimens/generative/reaction-diffusion.tdxn'
 FROM specimens AS s
 WHERE s.slug = 'reaction-diffusion' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')
-  AND NOT EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '28a7710f074c9809c037c829da95f52d93f597afe56fb2c1a64b20ca42c54a2d');
+  AND NOT EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'f324417831909bc526e8f0ba1bd97e44cb10881057bd40036481d3a27329546c');
 INSERT INTO scans (id, version_id, scanner_version, verdict, capability_json, findings_json)
-SELECT 'scan-reaction-diffusion-28a7710f074c9809', 'ver-reaction-diffusion-28a7710f074c9809', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]'
-WHERE EXISTS (SELECT 1 FROM specimen_versions WHERE id = 'ver-reaction-diffusion-28a7710f074c9809') AND NOT EXISTS (SELECT 1 FROM scans WHERE id = 'scan-reaction-diffusion-28a7710f074c9809');
+SELECT 'scan-reaction-diffusion-f324417831909bc5', 'ver-reaction-diffusion-f324417831909bc5', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]'
+WHERE EXISTS (SELECT 1 FROM specimen_versions WHERE id = 'ver-reaction-diffusion-f324417831909bc5') AND NOT EXISTS (SELECT 1 FROM scans WHERE id = 'scan-reaction-diffusion-f324417831909bc5');
 -- Metadata, cover (+ video when the repo has one) + current version. Engagement, visibility, tier untouched.
 UPDATE specimens AS s
 SET title = 'Reaction-Diffusion (Gray-Scott)', description = 'A living Gray-Scott reaction-diffusion field. Two chemicals diffuse and react in a GPU feedback loop, growing organic maze and coral patterns that evolve continuously. Usable as a texture, displacement, or mask source.', category = 'generative', level = 'intermediate', requires = '[]', op_count = 14, family_summary = 'TOP', license = 'CC-BY-4.0', scan_status = 'clean', capability_json = '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', thumbnail_key = 'thumbnails/3850a364c8753fa5cbf8f9a9ec1c8b1dc9dfacfd04539a0b7a386c759185ec04', video_key = 'videos/5fa94f157f0d937215001d6d32fcac4416b2293242024ffd2e996ce7515d55d8',
-    current_version_id = (SELECT v.id FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '28a7710f074c9809c037c829da95f52d93f597afe56fb2c1a64b20ca42c54a2d' ORDER BY v.version_num DESC LIMIT 1),
+    current_version_id = (SELECT v.id FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'f324417831909bc526e8f0ba1bd97e44cb10881057bd40036481d3a27329546c' ORDER BY v.version_num DESC LIMIT 1),
     updated_at = datetime('now')
 WHERE s.slug = 'reaction-diffusion' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')
-  AND EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '28a7710f074c9809c037c829da95f52d93f597afe56fb2c1a64b20ca42c54a2d')
+  AND EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'f324417831909bc526e8f0ba1bd97e44cb10881057bd40036481d3a27329546c')
   AND (
       s.title IS NOT 'Reaction-Diffusion (Gray-Scott)'
    OR s.description IS NOT 'A living Gray-Scott reaction-diffusion field. Two chemicals diffuse and react in a GPU feedback loop, growing organic maze and coral patterns that evolve continuously. Usable as a texture, displacement, or mask source.'
@@ -510,7 +510,7 @@ WHERE s.slug = 'reaction-diffusion' AND s.author_id IN (SELECT id FROM users_pro
    OR s.capability_json IS NOT '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
    OR s.thumbnail_key IS NOT 'thumbnails/3850a364c8753fa5cbf8f9a9ec1c8b1dc9dfacfd04539a0b7a386c759185ec04'
    OR s.video_key IS NOT 'videos/5fa94f157f0d937215001d6d32fcac4416b2293242024ffd2e996ce7515d55d8'
-   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '28a7710f074c9809c037c829da95f52d93f597afe56fb2c1a64b20ca42c54a2d'
+   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT 'f324417831909bc526e8f0ba1bd97e44cb10881057bd40036481d3a27329546c'
    OR (SELECT COUNT(*) FROM specimen_tags AS st WHERE st.specimen_id = s.id) <> 5
    OR (SELECT COUNT(*) FROM specimen_tags AS st JOIN tags AS t ON t.id = st.tag_id WHERE st.specimen_id = s.id AND t.slug IN ('feedback', 'glsl', 'generative', 'simulation', 'texture')) <> 5
    OR (SELECT COUNT(*) FROM specimen_categories AS sc WHERE sc.specimen_id = s.id) <> 1
@@ -522,23 +522,23 @@ INSERT OR IGNORE INTO specimen_tags (specimen_id, tag_id) SELECT s.id, t.id FROM
 DELETE FROM specimen_categories WHERE specimen_id IN (SELECT s.id FROM specimens AS s WHERE s.slug = 'reaction-diffusion' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')) AND category NOT IN ('generative');
 INSERT OR IGNORE INTO specimen_categories (specimen_id, category) SELECT s.id, 'generative' FROM specimens AS s WHERE s.slug = 'reaction-diffusion' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy');
 
--- kaleidoscope: specimens/compositing/kaleidoscope.tdxn sha256=19e92dbd765c3518c83a64a32ffa855a08d35d7b1938d81576a823d88239e1d8 size=7829
+-- kaleidoscope: specimens/compositing/kaleidoscope.tdxn sha256=8d3ba0024773a3722f0e1df598d5beaf844a2b0e2f0f434c0a34e55b5dc34749 size=8219
 -- Version row for the repo blob, unless this specimen already has one.
 INSERT INTO specimen_versions (id, specimen_id, version_num, tdn_r2_key, tdn_sha256, size_bytes, op_count, scan_id, signature_ref, changelog)
-SELECT 'ver-kaleidoscope-19e92dbd765c3518', s.id, (SELECT COALESCE(MAX(v.version_num), 0) + 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id), '19e92dbd765c3518c83a64a32ffa855a08d35d7b1938d81576a823d88239e1d8', '19e92dbd765c3518c83a64a32ffa855a08d35d7b1938d81576a823d88239e1d8', 7829, 11, 'scan-kaleidoscope-19e92dbd765c3518', NULL, 'First-party sync of specimens/compositing/kaleidoscope.tdxn'
+SELECT 'ver-kaleidoscope-8d3ba0024773a372', s.id, (SELECT COALESCE(MAX(v.version_num), 0) + 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id), '8d3ba0024773a3722f0e1df598d5beaf844a2b0e2f0f434c0a34e55b5dc34749', '8d3ba0024773a3722f0e1df598d5beaf844a2b0e2f0f434c0a34e55b5dc34749', 8219, 11, 'scan-kaleidoscope-8d3ba0024773a372', NULL, 'First-party sync of specimens/compositing/kaleidoscope.tdxn'
 FROM specimens AS s
 WHERE s.slug = 'kaleidoscope' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')
-  AND NOT EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '19e92dbd765c3518c83a64a32ffa855a08d35d7b1938d81576a823d88239e1d8');
+  AND NOT EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '8d3ba0024773a3722f0e1df598d5beaf844a2b0e2f0f434c0a34e55b5dc34749');
 INSERT INTO scans (id, version_id, scanner_version, verdict, capability_json, findings_json)
-SELECT 'scan-kaleidoscope-19e92dbd765c3518', 'ver-kaleidoscope-19e92dbd765c3518', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]'
-WHERE EXISTS (SELECT 1 FROM specimen_versions WHERE id = 'ver-kaleidoscope-19e92dbd765c3518') AND NOT EXISTS (SELECT 1 FROM scans WHERE id = 'scan-kaleidoscope-19e92dbd765c3518');
+SELECT 'scan-kaleidoscope-8d3ba0024773a372', 'ver-kaleidoscope-8d3ba0024773a372', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]'
+WHERE EXISTS (SELECT 1 FROM specimen_versions WHERE id = 'ver-kaleidoscope-8d3ba0024773a372') AND NOT EXISTS (SELECT 1 FROM scans WHERE id = 'scan-kaleidoscope-8d3ba0024773a372');
 -- Metadata, cover (+ video when the repo has one) + current version. Engagement, visibility, tier untouched.
 UPDATE specimens AS s
 SET title = 'Kaleidoscope', description = 'A reusable kaleidoscope compositor. Folds any TOP (or its built-in animated source) into an N-fold mirrored mandala that rotates, twists, breathes, and tumbles. Drop it onto any visual via the External source mode.', category = 'compositing', level = 'intermediate', requires = '[]', op_count = 11, family_summary = 'TOP', license = 'CC-BY-4.0', scan_status = 'clean', capability_json = '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', thumbnail_key = 'thumbnails/b66ef37eb04a61f55c5ebb61f76ec0987f242f03dc85f449fe0d658c2f2b193d', video_key = 'videos/1c74ce6a0d308a5212e280b995e16bc7cec4f39508625fc95c0fa48c21c0b404',
-    current_version_id = (SELECT v.id FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '19e92dbd765c3518c83a64a32ffa855a08d35d7b1938d81576a823d88239e1d8' ORDER BY v.version_num DESC LIMIT 1),
+    current_version_id = (SELECT v.id FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '8d3ba0024773a3722f0e1df598d5beaf844a2b0e2f0f434c0a34e55b5dc34749' ORDER BY v.version_num DESC LIMIT 1),
     updated_at = datetime('now')
 WHERE s.slug = 'kaleidoscope' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')
-  AND EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '19e92dbd765c3518c83a64a32ffa855a08d35d7b1938d81576a823d88239e1d8')
+  AND EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '8d3ba0024773a3722f0e1df598d5beaf844a2b0e2f0f434c0a34e55b5dc34749')
   AND (
       s.title IS NOT 'Kaleidoscope'
    OR s.description IS NOT 'A reusable kaleidoscope compositor. Folds any TOP (or its built-in animated source) into an N-fold mirrored mandala that rotates, twists, breathes, and tumbles. Drop it onto any visual via the External source mode.'
@@ -552,7 +552,7 @@ WHERE s.slug = 'kaleidoscope' AND s.author_id IN (SELECT id FROM users_profile W
    OR s.capability_json IS NOT '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
    OR s.thumbnail_key IS NOT 'thumbnails/b66ef37eb04a61f55c5ebb61f76ec0987f242f03dc85f449fe0d658c2f2b193d'
    OR s.video_key IS NOT 'videos/1c74ce6a0d308a5212e280b995e16bc7cec4f39508625fc95c0fa48c21c0b404'
-   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '19e92dbd765c3518c83a64a32ffa855a08d35d7b1938d81576a823d88239e1d8'
+   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '8d3ba0024773a3722f0e1df598d5beaf844a2b0e2f0f434c0a34e55b5dc34749'
    OR (SELECT COUNT(*) FROM specimen_tags AS st WHERE st.specimen_id = s.id) <> 5
    OR (SELECT COUNT(*) FROM specimen_tags AS st JOIN tags AS t ON t.id = st.tag_id WHERE st.specimen_id = s.id AND t.slug IN ('compositing', 'glsl', 'mirror', 'symmetry', 'effect')) <> 5
    OR (SELECT COUNT(*) FROM specimen_categories AS sc WHERE sc.specimen_id = s.id) <> 1
@@ -564,23 +564,23 @@ INSERT OR IGNORE INTO specimen_tags (specimen_id, tag_id) SELECT s.id, t.id FROM
 DELETE FROM specimen_categories WHERE specimen_id IN (SELECT s.id FROM specimens AS s WHERE s.slug = 'kaleidoscope' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')) AND category NOT IN ('compositing');
 INSERT OR IGNORE INTO specimen_categories (specimen_id, category) SELECT s.id, 'compositing' FROM specimens AS s WHERE s.slug = 'kaleidoscope' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy');
 
--- noise-terrain: specimens/3d/noise-terrain.tdxn sha256=3c91268df4a270bf787995a1d0535cf0136edf5109aeff4af685814c9fe142c1 size=23160
+-- noise-terrain: specimens/3d/noise-terrain.tdxn sha256=f67c2945d50157219c4190a3858943097ef55d0e5c63c55be332808c4fba4885 size=23732
 -- Version row for the repo blob, unless this specimen already has one.
 INSERT INTO specimen_versions (id, specimen_id, version_num, tdn_r2_key, tdn_sha256, size_bytes, op_count, scan_id, signature_ref, changelog)
-SELECT 'ver-noise-terrain-3c91268df4a270bf', s.id, (SELECT COALESCE(MAX(v.version_num), 0) + 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id), '3c91268df4a270bf787995a1d0535cf0136edf5109aeff4af685814c9fe142c1', '3c91268df4a270bf787995a1d0535cf0136edf5109aeff4af685814c9fe142c1', 23160, 20, 'scan-noise-terrain-3c91268df4a270bf', NULL, 'First-party sync of specimens/3d/noise-terrain.tdxn'
+SELECT 'ver-noise-terrain-f67c2945d5015721', s.id, (SELECT COALESCE(MAX(v.version_num), 0) + 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id), 'f67c2945d50157219c4190a3858943097ef55d0e5c63c55be332808c4fba4885', 'f67c2945d50157219c4190a3858943097ef55d0e5c63c55be332808c4fba4885', 23732, 20, 'scan-noise-terrain-f67c2945d5015721', NULL, 'First-party sync of specimens/3d/noise-terrain.tdxn'
 FROM specimens AS s
 WHERE s.slug = 'noise-terrain' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')
-  AND NOT EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '3c91268df4a270bf787995a1d0535cf0136edf5109aeff4af685814c9fe142c1');
+  AND NOT EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'f67c2945d50157219c4190a3858943097ef55d0e5c63c55be332808c4fba4885');
 INSERT INTO scans (id, version_id, scanner_version, verdict, capability_json, findings_json)
-SELECT 'scan-noise-terrain-3c91268df4a270bf', 'ver-noise-terrain-3c91268df4a270bf', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]'
-WHERE EXISTS (SELECT 1 FROM specimen_versions WHERE id = 'ver-noise-terrain-3c91268df4a270bf') AND NOT EXISTS (SELECT 1 FROM scans WHERE id = 'scan-noise-terrain-3c91268df4a270bf');
+SELECT 'scan-noise-terrain-f67c2945d5015721', 'ver-noise-terrain-f67c2945d5015721', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]'
+WHERE EXISTS (SELECT 1 FROM specimen_versions WHERE id = 'ver-noise-terrain-f67c2945d5015721') AND NOT EXISTS (SELECT 1 FROM scans WHERE id = 'scan-noise-terrain-f67c2945d5015721');
 -- Metadata, cover (+ video when the repo has one) + current version. Engagement, visibility, tier untouched.
 UPDATE specimens AS s
 SET title = 'Ridged Mountain Terrain', description = 'A procedural snow-mountain scene. A GLSL POP compute shader displaces a grid into ridged-multifractal peaks that morph in place, shaded by a snow/rock GLSL MAT with elevation-based snow, sun/sky lighting, and atmospheric haze, composited under a procedural sky.', category = '3d', level = 'advanced', requires = '[]', op_count = 20, family_summary = 'POP,MAT,TOP', license = 'CC-BY-4.0', scan_status = 'clean', capability_json = '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', thumbnail_key = 'thumbnails/83d35b87e363c9d7ae5e8c2a6c5b42c7f7f89268cdfbcfa7e48756a8bd1d7e75', video_key = 'videos/9bbfdcfd0ba89f1b662c83726d7a6d0da561a841b9c9a8d1f084781d29856ead',
-    current_version_id = (SELECT v.id FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '3c91268df4a270bf787995a1d0535cf0136edf5109aeff4af685814c9fe142c1' ORDER BY v.version_num DESC LIMIT 1),
+    current_version_id = (SELECT v.id FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'f67c2945d50157219c4190a3858943097ef55d0e5c63c55be332808c4fba4885' ORDER BY v.version_num DESC LIMIT 1),
     updated_at = datetime('now')
 WHERE s.slug = 'noise-terrain' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')
-  AND EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '3c91268df4a270bf787995a1d0535cf0136edf5109aeff4af685814c9fe142c1')
+  AND EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'f67c2945d50157219c4190a3858943097ef55d0e5c63c55be332808c4fba4885')
   AND (
       s.title IS NOT 'Ridged Mountain Terrain'
    OR s.description IS NOT 'A procedural snow-mountain scene. A GLSL POP compute shader displaces a grid into ridged-multifractal peaks that morph in place, shaded by a snow/rock GLSL MAT with elevation-based snow, sun/sky lighting, and atmospheric haze, composited under a procedural sky.'
@@ -594,7 +594,7 @@ WHERE s.slug = 'noise-terrain' AND s.author_id IN (SELECT id FROM users_profile 
    OR s.capability_json IS NOT '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
    OR s.thumbnail_key IS NOT 'thumbnails/83d35b87e363c9d7ae5e8c2a6c5b42c7f7f89268cdfbcfa7e48756a8bd1d7e75'
    OR s.video_key IS NOT 'videos/9bbfdcfd0ba89f1b662c83726d7a6d0da561a841b9c9a8d1f084781d29856ead'
-   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '3c91268df4a270bf787995a1d0535cf0136edf5109aeff4af685814c9fe142c1'
+   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT 'f67c2945d50157219c4190a3858943097ef55d0e5c63c55be332808c4fba4885'
    OR (SELECT COUNT(*) FROM specimen_tags AS st WHERE st.specimen_id = s.id) <> 5
    OR (SELECT COUNT(*) FROM specimen_tags AS st JOIN tags AS t ON t.id = st.tag_id WHERE st.specimen_id = s.id AND t.slug IN ('3d', 'glsl', 'terrain', 'geometry', 'procedural')) <> 5
    OR (SELECT COUNT(*) FROM specimen_categories AS sc WHERE sc.specimen_id = s.id) <> 1
@@ -606,23 +606,23 @@ INSERT OR IGNORE INTO specimen_tags (specimen_id, tag_id) SELECT s.id, t.id FROM
 DELETE FROM specimen_categories WHERE specimen_id IN (SELECT s.id FROM specimens AS s WHERE s.slug = 'noise-terrain' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')) AND category NOT IN ('3d');
 INSERT OR IGNORE INTO specimen_categories (specimen_id, category) SELECT s.id, '3d' FROM specimens AS s WHERE s.slug = 'noise-terrain' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy');
 
--- plasma-interference: specimens/generative/plasma-interference.tdxn sha256=8017cc1a9b57dd30686119dd1905c74b67e82a71ffab0ebf5340e0b577b234bb size=6847
+-- plasma-interference: specimens/generative/plasma-interference.tdxn sha256=d6ee4424208110f6c6292c2b899e22021e499ab6c79c3d52b0d4998e3471e38a size=7459
 -- Version row for the repo blob, unless this specimen already has one.
 INSERT INTO specimen_versions (id, specimen_id, version_num, tdn_r2_key, tdn_sha256, size_bytes, op_count, scan_id, signature_ref, changelog)
-SELECT 'ver-plasma-interference-8017cc1a9b57dd30', s.id, (SELECT COALESCE(MAX(v.version_num), 0) + 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id), '8017cc1a9b57dd30686119dd1905c74b67e82a71ffab0ebf5340e0b577b234bb', '8017cc1a9b57dd30686119dd1905c74b67e82a71ffab0ebf5340e0b577b234bb', 6847, 5, 'scan-plasma-interference-8017cc1a9b57dd30', NULL, 'First-party sync of specimens/generative/plasma-interference.tdxn'
+SELECT 'ver-plasma-interference-d6ee4424208110f6', s.id, (SELECT COALESCE(MAX(v.version_num), 0) + 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id), 'd6ee4424208110f6c6292c2b899e22021e499ab6c79c3d52b0d4998e3471e38a', 'd6ee4424208110f6c6292c2b899e22021e499ab6c79c3d52b0d4998e3471e38a', 7459, 5, 'scan-plasma-interference-d6ee4424208110f6', NULL, 'First-party sync of specimens/generative/plasma-interference.tdxn'
 FROM specimens AS s
 WHERE s.slug = 'plasma-interference' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')
-  AND NOT EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '8017cc1a9b57dd30686119dd1905c74b67e82a71ffab0ebf5340e0b577b234bb');
+  AND NOT EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'd6ee4424208110f6c6292c2b899e22021e499ab6c79c3d52b0d4998e3471e38a');
 INSERT INTO scans (id, version_id, scanner_version, verdict, capability_json, findings_json)
-SELECT 'scan-plasma-interference-8017cc1a9b57dd30', 'ver-plasma-interference-8017cc1a9b57dd30', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]'
-WHERE EXISTS (SELECT 1 FROM specimen_versions WHERE id = 'ver-plasma-interference-8017cc1a9b57dd30') AND NOT EXISTS (SELECT 1 FROM scans WHERE id = 'scan-plasma-interference-8017cc1a9b57dd30');
+SELECT 'scan-plasma-interference-d6ee4424208110f6', 'ver-plasma-interference-d6ee4424208110f6', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]'
+WHERE EXISTS (SELECT 1 FROM specimen_versions WHERE id = 'ver-plasma-interference-d6ee4424208110f6') AND NOT EXISTS (SELECT 1 FROM scans WHERE id = 'scan-plasma-interference-d6ee4424208110f6');
 -- Metadata, cover (+ video when the repo has one) + current version. Engagement, visibility, tier untouched.
 UPDATE specimens AS s
 SET title = 'Plasma (Sine Interference)', description = 'A flowing GPU plasma. Two sine-wave fields at slightly detuned scales beat against each other into shimmering moire fringes, a slow rotating domain warp bends the coordinates into liquid motion, and the result is mapped through a cyclic cosine palette. Self-contained and stateless - one GLSL TOP, no input, no feedback - so it drops in anywhere as a VJ loop, texture, or displacement source.', category = 'generative', level = 'intermediate', requires = '[]', op_count = 5, family_summary = 'TOP', license = 'CC-BY-4.0', scan_status = 'clean', capability_json = '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', thumbnail_key = 'thumbnails/fe6ba80ec1e9bdc80a1e97fc30e971e7da205ae678b5116802da015e9cd9716e', video_key = 'videos/d2ad04270343c5ad48f3ec01ce27959f084488b22f4ac48c7bdf314f0a2adceb',
-    current_version_id = (SELECT v.id FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '8017cc1a9b57dd30686119dd1905c74b67e82a71ffab0ebf5340e0b577b234bb' ORDER BY v.version_num DESC LIMIT 1),
+    current_version_id = (SELECT v.id FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'd6ee4424208110f6c6292c2b899e22021e499ab6c79c3d52b0d4998e3471e38a' ORDER BY v.version_num DESC LIMIT 1),
     updated_at = datetime('now')
 WHERE s.slug = 'plasma-interference' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')
-  AND EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '8017cc1a9b57dd30686119dd1905c74b67e82a71ffab0ebf5340e0b577b234bb')
+  AND EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'd6ee4424208110f6c6292c2b899e22021e499ab6c79c3d52b0d4998e3471e38a')
   AND (
       s.title IS NOT 'Plasma (Sine Interference)'
    OR s.description IS NOT 'A flowing GPU plasma. Two sine-wave fields at slightly detuned scales beat against each other into shimmering moire fringes, a slow rotating domain warp bends the coordinates into liquid motion, and the result is mapped through a cyclic cosine palette. Self-contained and stateless - one GLSL TOP, no input, no feedback - so it drops in anywhere as a VJ loop, texture, or displacement source.'
@@ -636,7 +636,7 @@ WHERE s.slug = 'plasma-interference' AND s.author_id IN (SELECT id FROM users_pr
    OR s.capability_json IS NOT '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
    OR s.thumbnail_key IS NOT 'thumbnails/fe6ba80ec1e9bdc80a1e97fc30e971e7da205ae678b5116802da015e9cd9716e'
    OR s.video_key IS NOT 'videos/d2ad04270343c5ad48f3ec01ce27959f084488b22f4ac48c7bdf314f0a2adceb'
-   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '8017cc1a9b57dd30686119dd1905c74b67e82a71ffab0ebf5340e0b577b234bb'
+   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT 'd6ee4424208110f6c6292c2b899e22021e499ab6c79c3d52b0d4998e3471e38a'
    OR (SELECT COUNT(*) FROM specimen_tags AS st WHERE st.specimen_id = s.id) <> 6
    OR (SELECT COUNT(*) FROM specimen_tags AS st JOIN tags AS t ON t.id = st.tag_id WHERE st.specimen_id = s.id AND t.slug IN ('generative', 'glsl', 'plasma', 'palette', 'vj', 'texture')) <> 6
    OR (SELECT COUNT(*) FROM specimen_categories AS sc WHERE sc.specimen_id = s.id) <> 1
@@ -648,23 +648,23 @@ INSERT OR IGNORE INTO specimen_tags (specimen_id, tag_id) SELECT s.id, t.id FROM
 DELETE FROM specimen_categories WHERE specimen_id IN (SELECT s.id FROM specimens AS s WHERE s.slug = 'plasma-interference' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')) AND category NOT IN ('generative');
 INSERT OR IGNORE INTO specimen_categories (specimen_id, category) SELECT s.id, 'generative' FROM specimens AS s WHERE s.slug = 'plasma-interference' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy');
 
--- mandelbulb-march: specimens/raymarching-sdf/mandelbulb-march.tdxn sha256=8e8f50f66561b5811b45da256eb828832f9c23bffa44410d4b129a129f734d66 size=10124
+-- mandelbulb-march: specimens/raymarching-sdf/mandelbulb-march.tdxn sha256=cc4fb46e629f71827c0904480c48132fc341b8e25cdcf0da43526d8a1d52c8a6 size=10704
 -- Version row for the repo blob, unless this specimen already has one.
 INSERT INTO specimen_versions (id, specimen_id, version_num, tdn_r2_key, tdn_sha256, size_bytes, op_count, scan_id, signature_ref, changelog)
-SELECT 'ver-mandelbulb-march-8e8f50f66561b581', s.id, (SELECT COALESCE(MAX(v.version_num), 0) + 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id), '8e8f50f66561b5811b45da256eb828832f9c23bffa44410d4b129a129f734d66', '8e8f50f66561b5811b45da256eb828832f9c23bffa44410d4b129a129f734d66', 10124, 5, 'scan-mandelbulb-march-8e8f50f66561b581', NULL, 'First-party sync of specimens/raymarching-sdf/mandelbulb-march.tdxn'
+SELECT 'ver-mandelbulb-march-cc4fb46e629f7182', s.id, (SELECT COALESCE(MAX(v.version_num), 0) + 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id), 'cc4fb46e629f71827c0904480c48132fc341b8e25cdcf0da43526d8a1d52c8a6', 'cc4fb46e629f71827c0904480c48132fc341b8e25cdcf0da43526d8a1d52c8a6', 10704, 5, 'scan-mandelbulb-march-cc4fb46e629f7182', NULL, 'First-party sync of specimens/raymarching-sdf/mandelbulb-march.tdxn'
 FROM specimens AS s
 WHERE s.slug = 'mandelbulb-march' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')
-  AND NOT EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '8e8f50f66561b5811b45da256eb828832f9c23bffa44410d4b129a129f734d66');
+  AND NOT EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'cc4fb46e629f71827c0904480c48132fc341b8e25cdcf0da43526d8a1d52c8a6');
 INSERT INTO scans (id, version_id, scanner_version, verdict, capability_json, findings_json)
-SELECT 'scan-mandelbulb-march-8e8f50f66561b581', 'ver-mandelbulb-march-8e8f50f66561b581', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]'
-WHERE EXISTS (SELECT 1 FROM specimen_versions WHERE id = 'ver-mandelbulb-march-8e8f50f66561b581') AND NOT EXISTS (SELECT 1 FROM scans WHERE id = 'scan-mandelbulb-march-8e8f50f66561b581');
+SELECT 'scan-mandelbulb-march-cc4fb46e629f7182', 'ver-mandelbulb-march-cc4fb46e629f7182', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]'
+WHERE EXISTS (SELECT 1 FROM specimen_versions WHERE id = 'ver-mandelbulb-march-cc4fb46e629f7182') AND NOT EXISTS (SELECT 1 FROM scans WHERE id = 'scan-mandelbulb-march-cc4fb46e629f7182');
 -- Metadata, cover (+ video when the repo has one) + current version. Engagement, visibility, tier untouched.
 UPDATE specimens AS s
 SET title = 'Mandelbulb March', description = 'A raymarched 3D Mandelbulb fractal rendered entirely in one GLSL TOP. The classic distance estimator is marched per pixel against a slowly orbiting camera; orbit-trap values captured during iteration tint the surface, and soft shadows, a fresnel rim, and a proximity glow give it depth. No input, no feedback - a drop-in hero render, a looping VJ source, or a reference for distance-estimated raymarching.', category = 'raymarching-sdf', level = 'advanced', requires = '[]', op_count = 5, family_summary = 'TOP', license = 'CC-BY-4.0', scan_status = 'clean', capability_json = '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', thumbnail_key = 'thumbnails/ea8c356215365ad392ed202c1cf816304f89e390bfc6c9ddf1f2823de51b68c4', video_key = 'videos/e2898677a2f80e2e7ec036598af01bd0b19565a85f55c6b898257bab95c521a2',
-    current_version_id = (SELECT v.id FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '8e8f50f66561b5811b45da256eb828832f9c23bffa44410d4b129a129f734d66' ORDER BY v.version_num DESC LIMIT 1),
+    current_version_id = (SELECT v.id FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'cc4fb46e629f71827c0904480c48132fc341b8e25cdcf0da43526d8a1d52c8a6' ORDER BY v.version_num DESC LIMIT 1),
     updated_at = datetime('now')
 WHERE s.slug = 'mandelbulb-march' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')
-  AND EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '8e8f50f66561b5811b45da256eb828832f9c23bffa44410d4b129a129f734d66')
+  AND EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'cc4fb46e629f71827c0904480c48132fc341b8e25cdcf0da43526d8a1d52c8a6')
   AND (
       s.title IS NOT 'Mandelbulb March'
    OR s.description IS NOT 'A raymarched 3D Mandelbulb fractal rendered entirely in one GLSL TOP. The classic distance estimator is marched per pixel against a slowly orbiting camera; orbit-trap values captured during iteration tint the surface, and soft shadows, a fresnel rim, and a proximity glow give it depth. No input, no feedback - a drop-in hero render, a looping VJ source, or a reference for distance-estimated raymarching.'
@@ -678,7 +678,7 @@ WHERE s.slug = 'mandelbulb-march' AND s.author_id IN (SELECT id FROM users_profi
    OR s.capability_json IS NOT '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
    OR s.thumbnail_key IS NOT 'thumbnails/ea8c356215365ad392ed202c1cf816304f89e390bfc6c9ddf1f2823de51b68c4'
    OR s.video_key IS NOT 'videos/e2898677a2f80e2e7ec036598af01bd0b19565a85f55c6b898257bab95c521a2'
-   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '8e8f50f66561b5811b45da256eb828832f9c23bffa44410d4b129a129f734d66'
+   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT 'cc4fb46e629f71827c0904480c48132fc341b8e25cdcf0da43526d8a1d52c8a6'
    OR (SELECT COUNT(*) FROM specimen_tags AS st WHERE st.specimen_id = s.id) <> 6
    OR (SELECT COUNT(*) FROM specimen_tags AS st JOIN tags AS t ON t.id = st.tag_id WHERE st.specimen_id = s.id AND t.slug IN ('raymarching', 'sdf', 'glsl', 'fractal', '3d', 'mandelbulb')) <> 6
    OR (SELECT COUNT(*) FROM specimen_categories AS sc WHERE sc.specimen_id = s.id) <> 1
@@ -690,23 +690,23 @@ INSERT OR IGNORE INTO specimen_tags (specimen_id, tag_id) SELECT s.id, t.id FROM
 DELETE FROM specimen_categories WHERE specimen_id IN (SELECT s.id FROM specimens AS s WHERE s.slug = 'mandelbulb-march' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')) AND category NOT IN ('raymarching-sdf');
 INSERT OR IGNORE INTO specimen_categories (specimen_id, category) SELECT s.id, 'raymarching-sdf' FROM specimens AS s WHERE s.slug = 'mandelbulb-march' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy');
 
--- prismatic-strata: specimens/generative/prismatic-strata.tdxn sha256=dbb37ecbd53793013c00d6afe50bb9131337b8f88918f8c97c7812a51c9d8e30 size=34011
+-- prismatic-strata: specimens/generative/prismatic-strata.tdxn sha256=4c5b64ace02cc7135c65aa64c78373b1773c6d05a0ca86dd44509f9fab2f9419 size=31700
 -- Version row for the repo blob, unless this specimen already has one.
 INSERT INTO specimen_versions (id, specimen_id, version_num, tdn_r2_key, tdn_sha256, size_bytes, op_count, scan_id, signature_ref, changelog)
-SELECT 'ver-prismatic-strata-dbb37ecbd5379301', s.id, (SELECT COALESCE(MAX(v.version_num), 0) + 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id), 'dbb37ecbd53793013c00d6afe50bb9131337b8f88918f8c97c7812a51c9d8e30', 'dbb37ecbd53793013c00d6afe50bb9131337b8f88918f8c97c7812a51c9d8e30', 34011, 18, 'scan-prismatic-strata-dbb37ecbd5379301', NULL, 'First-party sync of specimens/generative/prismatic-strata.tdxn'
+SELECT 'ver-prismatic-strata-4c5b64ace02cc713', s.id, (SELECT COALESCE(MAX(v.version_num), 0) + 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id), '4c5b64ace02cc7135c65aa64c78373b1773c6d05a0ca86dd44509f9fab2f9419', '4c5b64ace02cc7135c65aa64c78373b1773c6d05a0ca86dd44509f9fab2f9419', 31700, 18, 'scan-prismatic-strata-4c5b64ace02cc713', NULL, 'First-party sync of specimens/generative/prismatic-strata.tdxn'
 FROM specimens AS s
 WHERE s.slug = 'prismatic-strata' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')
-  AND NOT EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'dbb37ecbd53793013c00d6afe50bb9131337b8f88918f8c97c7812a51c9d8e30');
+  AND NOT EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '4c5b64ace02cc7135c65aa64c78373b1773c6d05a0ca86dd44509f9fab2f9419');
 INSERT INTO scans (id, version_id, scanner_version, verdict, capability_json, findings_json)
-SELECT 'scan-prismatic-strata-dbb37ecbd5379301', 'ver-prismatic-strata-dbb37ecbd5379301', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]'
-WHERE EXISTS (SELECT 1 FROM specimen_versions WHERE id = 'ver-prismatic-strata-dbb37ecbd5379301') AND NOT EXISTS (SELECT 1 FROM scans WHERE id = 'scan-prismatic-strata-dbb37ecbd5379301');
+SELECT 'scan-prismatic-strata-4c5b64ace02cc713', 'ver-prismatic-strata-4c5b64ace02cc713', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]'
+WHERE EXISTS (SELECT 1 FROM specimen_versions WHERE id = 'ver-prismatic-strata-4c5b64ace02cc713') AND NOT EXISTS (SELECT 1 FROM scans WHERE id = 'scan-prismatic-strata-4c5b64ace02cc713');
 -- Metadata, cover (+ video when the repo has one) + current version. Engagement, visibility, tier untouched.
 UPDATE specimens AS s
 SET title = 'Prismatic Strata', description = 'Stacked jagged strata lit from above and wrapped in iridescent fog, a soft pulse of light rolling down through them once per loop, split into orange and azure fringes by a per-channel displacement, with light streaks that rise along the curved layers and bloom. The classic animated-ramp-displaced-by-animated-noise look rebuilt on the GPU: a Ramp TOP, three GLSL TOPs (one writing three color buffers), two Render Select TOPs and a Bloom TOP, looping seamlessly.', category = 'generative', level = 'advanced', requires = '[]', op_count = 18, family_summary = 'TOP', license = 'CC-BY-4.0', scan_status = 'clean', capability_json = '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', thumbnail_key = 'thumbnails/394150ea06ef4684c215cecaa389956bdac50cc3d6c36dac975a655e112d020a',
-    current_version_id = (SELECT v.id FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'dbb37ecbd53793013c00d6afe50bb9131337b8f88918f8c97c7812a51c9d8e30' ORDER BY v.version_num DESC LIMIT 1),
+    current_version_id = (SELECT v.id FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '4c5b64ace02cc7135c65aa64c78373b1773c6d05a0ca86dd44509f9fab2f9419' ORDER BY v.version_num DESC LIMIT 1),
     updated_at = datetime('now')
 WHERE s.slug = 'prismatic-strata' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')
-  AND EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'dbb37ecbd53793013c00d6afe50bb9131337b8f88918f8c97c7812a51c9d8e30')
+  AND EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '4c5b64ace02cc7135c65aa64c78373b1773c6d05a0ca86dd44509f9fab2f9419')
   AND (
       s.title IS NOT 'Prismatic Strata'
    OR s.description IS NOT 'Stacked jagged strata lit from above and wrapped in iridescent fog, a soft pulse of light rolling down through them once per loop, split into orange and azure fringes by a per-channel displacement, with light streaks that rise along the curved layers and bloom. The classic animated-ramp-displaced-by-animated-noise look rebuilt on the GPU: a Ramp TOP, three GLSL TOPs (one writing three color buffers), two Render Select TOPs and a Bloom TOP, looping seamlessly.'
@@ -719,7 +719,7 @@ WHERE s.slug = 'prismatic-strata' AND s.author_id IN (SELECT id FROM users_profi
    OR s.scan_status IS NOT 'clean'
    OR s.capability_json IS NOT '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
    OR s.thumbnail_key IS NOT 'thumbnails/394150ea06ef4684c215cecaa389956bdac50cc3d6c36dac975a655e112d020a'
-   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT 'dbb37ecbd53793013c00d6afe50bb9131337b8f88918f8c97c7812a51c9d8e30'
+   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '4c5b64ace02cc7135c65aa64c78373b1773c6d05a0ca86dd44509f9fab2f9419'
    OR (SELECT COUNT(*) FROM specimen_tags AS st WHERE st.specimen_id = s.id) <> 8
    OR (SELECT COUNT(*) FROM specimen_tags AS st JOIN tags AS t ON t.id = st.tag_id WHERE st.specimen_id = s.id AND t.slug IN ('generative', 'glsl', 'strata', 'displace', 'chromatic', 'streaks', 'loop', 'vj')) <> 8
    OR (SELECT COUNT(*) FROM specimen_categories AS sc WHERE sc.specimen_id = s.id) <> 1
@@ -731,23 +731,23 @@ INSERT OR IGNORE INTO specimen_tags (specimen_id, tag_id) SELECT s.id, t.id FROM
 DELETE FROM specimen_categories WHERE specimen_id IN (SELECT s.id FROM specimens AS s WHERE s.slug = 'prismatic-strata' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')) AND category NOT IN ('generative');
 INSERT OR IGNORE INTO specimen_categories (specimen_id, category) SELECT s.id, 'generative' FROM specimens AS s WHERE s.slug = 'prismatic-strata' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy');
 
--- mandala: specimens/generative/mandala.tdxn sha256=87a81de16795e2300d40b4dd9cbcdd3bb4d43523b0640d613b90e7ab99dd1b52 size=88747
+-- mandala: specimens/generative/mandala.tdxn sha256=ca4c113a107750114a1d07551aa932f50acf4210f1f0139ad2f656e671f9695d size=85649
 -- Version row for the repo blob, unless this specimen already has one.
 INSERT INTO specimen_versions (id, specimen_id, version_num, tdn_r2_key, tdn_sha256, size_bytes, op_count, scan_id, signature_ref, changelog)
-SELECT 'ver-mandala-87a81de16795e230', s.id, (SELECT COALESCE(MAX(v.version_num), 0) + 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id), '87a81de16795e2300d40b4dd9cbcdd3bb4d43523b0640d613b90e7ab99dd1b52', '87a81de16795e2300d40b4dd9cbcdd3bb4d43523b0640d613b90e7ab99dd1b52', 88747, 461, 'scan-mandala-87a81de16795e230', NULL, 'First-party sync of specimens/generative/mandala.tdxn'
+SELECT 'ver-mandala-ca4c113a10775011', s.id, (SELECT COALESCE(MAX(v.version_num), 0) + 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id), 'ca4c113a107750114a1d07551aa932f50acf4210f1f0139ad2f656e671f9695d', 'ca4c113a107750114a1d07551aa932f50acf4210f1f0139ad2f656e671f9695d', 85649, 461, 'scan-mandala-ca4c113a10775011', NULL, 'First-party sync of specimens/generative/mandala.tdxn'
 FROM specimens AS s
 WHERE s.slug = 'mandala' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')
-  AND NOT EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '87a81de16795e2300d40b4dd9cbcdd3bb4d43523b0640d613b90e7ab99dd1b52');
+  AND NOT EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'ca4c113a107750114a1d07551aa932f50acf4210f1f0139ad2f656e671f9695d');
 INSERT INTO scans (id, version_id, scanner_version, verdict, capability_json, findings_json)
-SELECT 'scan-mandala-87a81de16795e230', 'ver-mandala-87a81de16795e230', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]'
-WHERE EXISTS (SELECT 1 FROM specimen_versions WHERE id = 'ver-mandala-87a81de16795e230') AND NOT EXISTS (SELECT 1 FROM scans WHERE id = 'scan-mandala-87a81de16795e230');
+SELECT 'scan-mandala-ca4c113a10775011', 'ver-mandala-ca4c113a10775011', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]'
+WHERE EXISTS (SELECT 1 FROM specimen_versions WHERE id = 'ver-mandala-ca4c113a10775011') AND NOT EXISTS (SELECT 1 FROM scans WHERE id = 'scan-mandala-ca4c113a10775011');
 -- Metadata, cover (+ video when the repo has one) + current version. Engagement, visibility, tier untouched.
 UPDATE specimens AS s
 SET title = 'Serenity and Beauty', description = 'A Tibetan-thangka mandala. Thirty-two parameterised layers of POP geometry merge into three streams that three GLSL POPs draw in one pass each, reading every layer''s settings from a CHOP texture buffer, so the whole image costs about a millisecond a frame. A GLSL scrollwork texture grows outward beneath the elements on a quad inside the render, and a final GLSL pass ages it with patchy wear and shimmering specks; Loop mode snaps every rate so renders repeat exactly.', category = 'generative', level = 'advanced', requires = '[]', op_count = 461, family_summary = 'POP,CHOP,MAT,TOP', license = 'CC-BY-4.0', scan_status = 'clean', capability_json = '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', thumbnail_key = 'thumbnails/b3e7e3629a617404002926c520dbc6f865b7a28f5a6fa327229755461adf5463',
-    current_version_id = (SELECT v.id FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '87a81de16795e2300d40b4dd9cbcdd3bb4d43523b0640d613b90e7ab99dd1b52' ORDER BY v.version_num DESC LIMIT 1),
+    current_version_id = (SELECT v.id FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'ca4c113a107750114a1d07551aa932f50acf4210f1f0139ad2f656e671f9695d' ORDER BY v.version_num DESC LIMIT 1),
     updated_at = datetime('now')
 WHERE s.slug = 'mandala' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')
-  AND EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '87a81de16795e2300d40b4dd9cbcdd3bb4d43523b0640d613b90e7ab99dd1b52')
+  AND EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'ca4c113a107750114a1d07551aa932f50acf4210f1f0139ad2f656e671f9695d')
   AND (
       s.title IS NOT 'Serenity and Beauty'
    OR s.description IS NOT 'A Tibetan-thangka mandala. Thirty-two parameterised layers of POP geometry merge into three streams that three GLSL POPs draw in one pass each, reading every layer''s settings from a CHOP texture buffer, so the whole image costs about a millisecond a frame. A GLSL scrollwork texture grows outward beneath the elements on a quad inside the render, and a final GLSL pass ages it with patchy wear and shimmering specks; Loop mode snaps every rate so renders repeat exactly.'
@@ -760,7 +760,7 @@ WHERE s.slug = 'mandala' AND s.author_id IN (SELECT id FROM users_profile WHERE 
    OR s.scan_status IS NOT 'clean'
    OR s.capability_json IS NOT '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
    OR s.thumbnail_key IS NOT 'thumbnails/b3e7e3629a617404002926c520dbc6f865b7a28f5a6fa327229755461adf5463'
-   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '87a81de16795e2300d40b4dd9cbcdd3bb4d43523b0640d613b90e7ab99dd1b52'
+   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT 'ca4c113a107750114a1d07551aa932f50acf4210f1f0139ad2f656e671f9695d'
    OR (SELECT COUNT(*) FROM specimen_tags AS st WHERE st.specimen_id = s.id) <> 8
    OR (SELECT COUNT(*) FROM specimen_tags AS st JOIN tags AS t ON t.id = st.tag_id WHERE st.specimen_id = s.id AND t.slug IN ('generative', 'pop', 'glsl', 'mandala', 'geometry', 'line', 'loop', 'vj')) <> 8
    OR (SELECT COUNT(*) FROM specimen_categories AS sc WHERE sc.specimen_id = s.id) <> 1
@@ -772,23 +772,23 @@ INSERT OR IGNORE INTO specimen_tags (specimen_id, tag_id) SELECT s.id, t.id FROM
 DELETE FROM specimen_categories WHERE specimen_id IN (SELECT s.id FROM specimens AS s WHERE s.slug = 'mandala' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')) AND category NOT IN ('generative');
 INSERT OR IGNORE INTO specimen_categories (specimen_id, category) SELECT s.id, 'generative' FROM specimens AS s WHERE s.slug = 'mandala' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy');
 
--- thermite-and-freon: specimens/simulation/thermite-and-freon.tdxn sha256=cd8e08c582d3aeafd9bae8cc42b9a207a6a29bbb1cce8c89a008c9a8eac35697 size=130433
+-- thermite-and-freon: specimens/simulation/thermite-and-freon.tdxn sha256=1e37cad6c6d93331aa7b75e79238782e3a896bbfae256277a12bfc253b76f97f size=129617
 -- Version row for the repo blob, unless this specimen already has one.
 INSERT INTO specimen_versions (id, specimen_id, version_num, tdn_r2_key, tdn_sha256, size_bytes, op_count, scan_id, signature_ref, changelog)
-SELECT 'ver-thermite-and-freon-cd8e08c582d3aeaf', s.id, (SELECT COALESCE(MAX(v.version_num), 0) + 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id), 'cd8e08c582d3aeafd9bae8cc42b9a207a6a29bbb1cce8c89a008c9a8eac35697', 'cd8e08c582d3aeafd9bae8cc42b9a207a6a29bbb1cce8c89a008c9a8eac35697', 130433, 111, 'scan-thermite-and-freon-cd8e08c582d3aeaf', NULL, 'First-party sync of specimens/simulation/thermite-and-freon.tdxn'
+SELECT 'ver-thermite-and-freon-1e37cad6c6d93331', s.id, (SELECT COALESCE(MAX(v.version_num), 0) + 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id), '1e37cad6c6d93331aa7b75e79238782e3a896bbfae256277a12bfc253b76f97f', '1e37cad6c6d93331aa7b75e79238782e3a896bbfae256277a12bfc253b76f97f', 129617, 111, 'scan-thermite-and-freon-1e37cad6c6d93331', NULL, 'First-party sync of specimens/simulation/thermite-and-freon.tdxn'
 FROM specimens AS s
 WHERE s.slug = 'thermite-and-freon' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')
-  AND NOT EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'cd8e08c582d3aeafd9bae8cc42b9a207a6a29bbb1cce8c89a008c9a8eac35697');
+  AND NOT EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '1e37cad6c6d93331aa7b75e79238782e3a896bbfae256277a12bfc253b76f97f');
 INSERT INTO scans (id, version_id, scanner_version, verdict, capability_json, findings_json)
-SELECT 'scan-thermite-and-freon-cd8e08c582d3aeaf', 'ver-thermite-and-freon-cd8e08c582d3aeaf', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]'
-WHERE EXISTS (SELECT 1 FROM specimen_versions WHERE id = 'ver-thermite-and-freon-cd8e08c582d3aeaf') AND NOT EXISTS (SELECT 1 FROM scans WHERE id = 'scan-thermite-and-freon-cd8e08c582d3aeaf');
+SELECT 'scan-thermite-and-freon-1e37cad6c6d93331', 'ver-thermite-and-freon-1e37cad6c6d93331', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]'
+WHERE EXISTS (SELECT 1 FROM specimen_versions WHERE id = 'ver-thermite-and-freon-1e37cad6c6d93331') AND NOT EXISTS (SELECT 1 FROM scans WHERE id = 'scan-thermite-and-freon-1e37cad6c6d93331');
 -- Metadata, cover (+ video when the repo has one) + current version. Engagement, visibility, tier untouched.
 UPDATE specimens AS s
 SET title = 'Thermite and Freon', description = 'Two suns dance like magnets in deep space, colliding in slow-motion golden explosions while globs of zero-g water cling to the large one, wobble, get flung off and drift back. A two-body simulation in a tiny GLSL feedback texture drives everything: reaction-diffusion flares erupting from the limbs, an incompressible fluid, metaball water that refracts the fire behind it, grid-housed spray and GLSL POP sparks, all printed through a film pass. Native 4:5, aspect-correct at any frame shape.', category = 'simulation', level = 'advanced', requires = '[]', op_count = 111, family_summary = 'TOP,POP,CHOP', license = 'CC-BY-4.0', scan_status = 'clean', capability_json = '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', thumbnail_key = 'thumbnails/bb9d241708e7cdd47f6271cdba51dcb3e7b56a156725147d03076bf0e80f4c99',
-    current_version_id = (SELECT v.id FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'cd8e08c582d3aeafd9bae8cc42b9a207a6a29bbb1cce8c89a008c9a8eac35697' ORDER BY v.version_num DESC LIMIT 1),
+    current_version_id = (SELECT v.id FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '1e37cad6c6d93331aa7b75e79238782e3a896bbfae256277a12bfc253b76f97f' ORDER BY v.version_num DESC LIMIT 1),
     updated_at = datetime('now')
 WHERE s.slug = 'thermite-and-freon' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')
-  AND EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'cd8e08c582d3aeafd9bae8cc42b9a207a6a29bbb1cce8c89a008c9a8eac35697')
+  AND EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '1e37cad6c6d93331aa7b75e79238782e3a896bbfae256277a12bfc253b76f97f')
   AND (
       s.title IS NOT 'Thermite and Freon'
    OR s.description IS NOT 'Two suns dance like magnets in deep space, colliding in slow-motion golden explosions while globs of zero-g water cling to the large one, wobble, get flung off and drift back. A two-body simulation in a tiny GLSL feedback texture drives everything: reaction-diffusion flares erupting from the limbs, an incompressible fluid, metaball water that refracts the fire behind it, grid-housed spray and GLSL POP sparks, all printed through a film pass. Native 4:5, aspect-correct at any frame shape.'
@@ -801,7 +801,7 @@ WHERE s.slug = 'thermite-and-freon' AND s.author_id IN (SELECT id FROM users_pro
    OR s.scan_status IS NOT 'clean'
    OR s.capability_json IS NOT '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
    OR s.thumbnail_key IS NOT 'thumbnails/bb9d241708e7cdd47f6271cdba51dcb3e7b56a156725147d03076bf0e80f4c99'
-   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT 'cd8e08c582d3aeafd9bae8cc42b9a207a6a29bbb1cce8c89a008c9a8eac35697'
+   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '1e37cad6c6d93331aa7b75e79238782e3a896bbfae256277a12bfc253b76f97f'
    OR (SELECT COUNT(*) FROM specimen_tags AS st WHERE st.specimen_id = s.id) <> 7
    OR (SELECT COUNT(*) FROM specimen_tags AS st JOIN tags AS t ON t.id = st.tag_id WHERE st.specimen_id = s.id AND t.slug IN ('simulation', 'glsl', 'feedback', 'pop', 'particles', 'streaks', 'generative')) <> 7
    OR (SELECT COUNT(*) FROM specimen_categories AS sc WHERE sc.specimen_id = s.id) <> 1
@@ -855,23 +855,23 @@ INSERT OR IGNORE INTO specimen_tags (specimen_id, tag_id) SELECT s.id, t.id FROM
 DELETE FROM specimen_categories WHERE specimen_id IN (SELECT s.id FROM specimens AS s WHERE s.slug = 'tile-zoom-type' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')) AND category NOT IN ('compositing');
 INSERT OR IGNORE INTO specimen_categories (specimen_id, category) SELECT s.id, 'compositing' FROM specimens AS s WHERE s.slug = 'tile-zoom-type' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy');
 
--- ember-plume: specimens/simulation/ember-plume.tdxn sha256=64cd8c30b6a2e7e38db8c6361a19fabfb21fd296814b39b0ba9f3cae5e4b27e3 size=7843
+-- ember-plume: specimens/simulation/ember-plume.tdxn sha256=c376df72d55738586cd51da575da8b5438a2296e3f9c33797022a8bc7a978670 size=7807
 -- Version row for the repo blob, unless this specimen already has one.
 INSERT INTO specimen_versions (id, specimen_id, version_num, tdn_r2_key, tdn_sha256, size_bytes, op_count, scan_id, signature_ref, changelog)
-SELECT 'ver-ember-plume-64cd8c30b6a2e7e3', s.id, (SELECT COALESCE(MAX(v.version_num), 0) + 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id), '64cd8c30b6a2e7e38db8c6361a19fabfb21fd296814b39b0ba9f3cae5e4b27e3', '64cd8c30b6a2e7e38db8c6361a19fabfb21fd296814b39b0ba9f3cae5e4b27e3', 7843, 16, 'scan-ember-plume-64cd8c30b6a2e7e3', NULL, 'First-party sync of specimens/simulation/ember-plume.tdxn'
+SELECT 'ver-ember-plume-c376df72d5573858', s.id, (SELECT COALESCE(MAX(v.version_num), 0) + 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id), 'c376df72d55738586cd51da575da8b5438a2296e3f9c33797022a8bc7a978670', 'c376df72d55738586cd51da575da8b5438a2296e3f9c33797022a8bc7a978670', 7807, 16, 'scan-ember-plume-c376df72d5573858', NULL, 'First-party sync of specimens/simulation/ember-plume.tdxn'
 FROM specimens AS s
 WHERE s.slug = 'ember-plume' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')
-  AND NOT EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '64cd8c30b6a2e7e38db8c6361a19fabfb21fd296814b39b0ba9f3cae5e4b27e3');
+  AND NOT EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'c376df72d55738586cd51da575da8b5438a2296e3f9c33797022a8bc7a978670');
 INSERT INTO scans (id, version_id, scanner_version, verdict, capability_json, findings_json)
-SELECT 'scan-ember-plume-64cd8c30b6a2e7e3', 'ver-ember-plume-64cd8c30b6a2e7e3', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]'
-WHERE EXISTS (SELECT 1 FROM specimen_versions WHERE id = 'ver-ember-plume-64cd8c30b6a2e7e3') AND NOT EXISTS (SELECT 1 FROM scans WHERE id = 'scan-ember-plume-64cd8c30b6a2e7e3');
+SELECT 'scan-ember-plume-c376df72d5573858', 'ver-ember-plume-c376df72d5573858', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]'
+WHERE EXISTS (SELECT 1 FROM specimen_versions WHERE id = 'ver-ember-plume-c376df72d5573858') AND NOT EXISTS (SELECT 1 FROM scans WHERE id = 'scan-ember-plume-c376df72d5573858');
 -- Metadata, cover (+ video when the repo has one) + current version. Engagement, visibility, tier untouched.
 UPDATE specimens AS s
 SET title = 'Ember Plume', description = 'A column of sparks rises off a small emitter, leans with the wind, twists and breaks into drifting embers as it cools from white through amber to deep red. The plain built-in way to make a particle system: a Particle POP in its feedback loop, lift and wind from a Force Radial POP, curl turbulence from a Noise POP, drag, and colour by age through a Math Mix POP and a ramp lookup. Sixteen operators, no GLSL.', category = 'simulation', level = 'starter', requires = '[]', op_count = 16, family_summary = 'POP,MAT', license = 'CC-BY-4.0', scan_status = 'clean', capability_json = '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', thumbnail_key = 'thumbnails/95afe3ce6380f2801106311d764f7d10970601d1eedb327b4804097791a1b5e0', video_key = 'videos/616e132f57dd092685f0c097e5b775b00844543ccec65ea642b569ae0ea8fff6',
-    current_version_id = (SELECT v.id FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '64cd8c30b6a2e7e38db8c6361a19fabfb21fd296814b39b0ba9f3cae5e4b27e3' ORDER BY v.version_num DESC LIMIT 1),
+    current_version_id = (SELECT v.id FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'c376df72d55738586cd51da575da8b5438a2296e3f9c33797022a8bc7a978670' ORDER BY v.version_num DESC LIMIT 1),
     updated_at = datetime('now')
 WHERE s.slug = 'ember-plume' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')
-  AND EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '64cd8c30b6a2e7e38db8c6361a19fabfb21fd296814b39b0ba9f3cae5e4b27e3')
+  AND EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'c376df72d55738586cd51da575da8b5438a2296e3f9c33797022a8bc7a978670')
   AND (
       s.title IS NOT 'Ember Plume'
    OR s.description IS NOT 'A column of sparks rises off a small emitter, leans with the wind, twists and breaks into drifting embers as it cools from white through amber to deep red. The plain built-in way to make a particle system: a Particle POP in its feedback loop, lift and wind from a Force Radial POP, curl turbulence from a Noise POP, drag, and colour by age through a Math Mix POP and a ramp lookup. Sixteen operators, no GLSL.'
@@ -885,7 +885,7 @@ WHERE s.slug = 'ember-plume' AND s.author_id IN (SELECT id FROM users_profile WH
    OR s.capability_json IS NOT '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
    OR s.thumbnail_key IS NOT 'thumbnails/95afe3ce6380f2801106311d764f7d10970601d1eedb327b4804097791a1b5e0'
    OR s.video_key IS NOT 'videos/616e132f57dd092685f0c097e5b775b00844543ccec65ea642b569ae0ea8fff6'
-   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '64cd8c30b6a2e7e38db8c6361a19fabfb21fd296814b39b0ba9f3cae5e4b27e3'
+   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT 'c376df72d55738586cd51da575da8b5438a2296e3f9c33797022a8bc7a978670'
    OR (SELECT COUNT(*) FROM specimen_tags AS st WHERE st.specimen_id = s.id) <> 6
    OR (SELECT COUNT(*) FROM specimen_tags AS st JOIN tags AS t ON t.id = st.tag_id WHERE st.specimen_id = s.id AND t.slug IN ('simulation', 'pop', 'particles', 'forces', 'curl-noise', 'no-glsl')) <> 6
    OR (SELECT COUNT(*) FROM specimen_categories AS sc WHERE sc.specimen_id = s.id) <> 1
@@ -939,23 +939,23 @@ INSERT OR IGNORE INTO specimen_tags (specimen_id, tag_id) SELECT s.id, t.id FROM
 DELETE FROM specimen_categories WHERE specimen_id IN (SELECT s.id FROM specimens AS s WHERE s.slug = 'strange-attractor' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')) AND category NOT IN ('simulation');
 INSERT OR IGNORE INTO specimen_categories (specimen_id, category) SELECT s.id, 'simulation' FROM specimens AS s WHERE s.slug = 'strange-attractor' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy');
 
--- flow-field: specimens/simulation/flow-field.tdxn sha256=cad2a3f4541570731739dab02d198f01782e2784fbbfc811ff3cdefee0106db8 size=14142
+-- flow-field: specimens/simulation/flow-field.tdxn sha256=152aacc6a0ae77047a61f9a29959dd4afdb2cf66a71ef8b5127918026103ec9e size=12548
 -- Version row for the repo blob, unless this specimen already has one.
 INSERT INTO specimen_versions (id, specimen_id, version_num, tdn_r2_key, tdn_sha256, size_bytes, op_count, scan_id, signature_ref, changelog)
-SELECT 'ver-flow-field-cad2a3f454157073', s.id, (SELECT COALESCE(MAX(v.version_num), 0) + 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id), 'cad2a3f4541570731739dab02d198f01782e2784fbbfc811ff3cdefee0106db8', 'cad2a3f4541570731739dab02d198f01782e2784fbbfc811ff3cdefee0106db8', 14142, 25, 'scan-flow-field-cad2a3f454157073', NULL, 'First-party sync of specimens/simulation/flow-field.tdxn'
+SELECT 'ver-flow-field-152aacc6a0ae7704', s.id, (SELECT COALESCE(MAX(v.version_num), 0) + 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id), '152aacc6a0ae77047a61f9a29959dd4afdb2cf66a71ef8b5127918026103ec9e', '152aacc6a0ae77047a61f9a29959dd4afdb2cf66a71ef8b5127918026103ec9e', 12548, 25, 'scan-flow-field-152aacc6a0ae7704', NULL, 'First-party sync of specimens/simulation/flow-field.tdxn'
 FROM specimens AS s
 WHERE s.slug = 'flow-field' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')
-  AND NOT EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'cad2a3f4541570731739dab02d198f01782e2784fbbfc811ff3cdefee0106db8');
+  AND NOT EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '152aacc6a0ae77047a61f9a29959dd4afdb2cf66a71ef8b5127918026103ec9e');
 INSERT INTO scans (id, version_id, scanner_version, verdict, capability_json, findings_json)
-SELECT 'scan-flow-field-cad2a3f454157073', 'ver-flow-field-cad2a3f454157073', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]'
-WHERE EXISTS (SELECT 1 FROM specimen_versions WHERE id = 'ver-flow-field-cad2a3f454157073') AND NOT EXISTS (SELECT 1 FROM scans WHERE id = 'scan-flow-field-cad2a3f454157073');
+SELECT 'scan-flow-field-152aacc6a0ae7704', 'ver-flow-field-152aacc6a0ae7704', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]'
+WHERE EXISTS (SELECT 1 FROM specimen_versions WHERE id = 'ver-flow-field-152aacc6a0ae7704') AND NOT EXISTS (SELECT 1 FROM scans WHERE id = 'scan-flow-field-152aacc6a0ae7704');
 -- Metadata, cover (+ video when the repo has one) + current version. Engagement, visibility, tier untouched.
 UPDATE specimens AS s
 SET title = 'Flow Field', description = 'A quarter of a million particles walk through a morphing noise field and leave their paths behind: fans of fine fibres gather into bright rivers of teal, cream and magenta. Every particle is a pixel in a float texture, moved by a GLSL TOP in a Feedback TOP loop, read back as points with a TOP to POP, and drawn into a second feedback loop that piles up the trails. The texture-state approach to GPU particles.', category = 'simulation', level = 'intermediate', requires = '[]', op_count = 25, family_summary = 'TOP,POP,MAT', license = 'CC-BY-4.0', scan_status = 'clean', capability_json = '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', thumbnail_key = 'thumbnails/55cf97849732a1e73278379b797a2e62252b737f7545343694fad93a1a52f26e', video_key = 'videos/d6b55a6bba9189e0b01777afbfb1aaa4ff81acf6f4ad5f6163321c51fc870b6c',
-    current_version_id = (SELECT v.id FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'cad2a3f4541570731739dab02d198f01782e2784fbbfc811ff3cdefee0106db8' ORDER BY v.version_num DESC LIMIT 1),
+    current_version_id = (SELECT v.id FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '152aacc6a0ae77047a61f9a29959dd4afdb2cf66a71ef8b5127918026103ec9e' ORDER BY v.version_num DESC LIMIT 1),
     updated_at = datetime('now')
 WHERE s.slug = 'flow-field' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')
-  AND EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'cad2a3f4541570731739dab02d198f01782e2784fbbfc811ff3cdefee0106db8')
+  AND EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '152aacc6a0ae77047a61f9a29959dd4afdb2cf66a71ef8b5127918026103ec9e')
   AND (
       s.title IS NOT 'Flow Field'
    OR s.description IS NOT 'A quarter of a million particles walk through a morphing noise field and leave their paths behind: fans of fine fibres gather into bright rivers of teal, cream and magenta. Every particle is a pixel in a float texture, moved by a GLSL TOP in a Feedback TOP loop, read back as points with a TOP to POP, and drawn into a second feedback loop that piles up the trails. The texture-state approach to GPU particles.'
@@ -969,7 +969,7 @@ WHERE s.slug = 'flow-field' AND s.author_id IN (SELECT id FROM users_profile WHE
    OR s.capability_json IS NOT '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
    OR s.thumbnail_key IS NOT 'thumbnails/55cf97849732a1e73278379b797a2e62252b737f7545343694fad93a1a52f26e'
    OR s.video_key IS NOT 'videos/d6b55a6bba9189e0b01777afbfb1aaa4ff81acf6f4ad5f6163321c51fc870b6c'
-   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT 'cad2a3f4541570731739dab02d198f01782e2784fbbfc811ff3cdefee0106db8'
+   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '152aacc6a0ae77047a61f9a29959dd4afdb2cf66a71ef8b5127918026103ec9e'
    OR (SELECT COUNT(*) FROM specimen_tags AS st WHERE st.specimen_id = s.id) <> 7
    OR (SELECT COUNT(*) FROM specimen_tags AS st JOIN tags AS t ON t.id = st.tag_id WHERE st.specimen_id = s.id AND t.slug IN ('simulation', 'glsl', 'feedback', 'particles', 'flow-field', 'texture', 'trails')) <> 7
    OR (SELECT COUNT(*) FROM specimen_categories AS sc WHERE sc.specimen_id = s.id) <> 1

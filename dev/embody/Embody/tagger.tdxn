@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
-build: 36
-generator: Embody/6.3.12
+build: 37
+generator: Embody/6.3.13
 td_build: 099.2025.33230
 network_path: /embody/Embody/tagger
 options:
@@ -186,6 +186,8 @@ operators:
       borderag: =[c/.5 for c in [.23, .4, .3, .6]][parent().panel.state + 2*parent().panel.rollover] * parent().par.colorg + .2
       borderab: =[c/.5 for c in [.23, .4, .3, .6]][parent().panel.state + 2*parent().panel.rollover] * parent().par.colorb + .2
       reloadbuiltin: false
+    read_only:
+    - externaltox
     position: [74, 26]
     size: [113, 64]
   - name: parexec1
@@ -237,6 +239,8 @@ operators:
       borderag: =[c/.5 for c in [.23, .4, .3, .6]][parent().panel.state + 2*parent().panel.rollover] * parent().par.colorg + .2
       borderab: =[c/.5 for c in [.23, .4, .3, .6]][parent().panel.state + 2*parent().panel.rollover] * parent().par.colorb + .2
       reloadbuiltin: false
+    read_only:
+    - externaltox
     position: [74, 26]
     size: [113, 64]
   - name: parexec1
@@ -288,6 +292,8 @@ operators:
       borderag: =[c/.5 for c in [.23, .4, .3, .6]][parent().panel.state + 2*parent().panel.rollover] * parent().par.colorg + .2
       borderab: =[c/.5 for c in [.23, .4, .3, .6]][parent().panel.state + 2*parent().panel.rollover] * parent().par.colorb + .2
       reloadbuiltin: false
+    read_only:
+    - externaltox
     position: [74, 26]
     size: [113, 64]
   - name: parexec1
