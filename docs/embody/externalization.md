@@ -148,6 +148,8 @@ Both strategies externalize a COMP to its own file on disk. The difference is **
 
 **Both receive the same ownership treatment in parent `.tdxn` files.** When the parent of an externalized child is exported as TDXN, the parent emits a reference (`tdn_ref` or `tox_ref`) and **does not embed the child's internals**. The child's own file is the source of truth. This applies symmetrically — externalizing as TOX does not mean "embed me in the parent."
 
+The reference needs the child's row in the externalizations table. A COMP that carries a tag and has no row yet (a copy of a tracked COMP, until the next Update gives it its own file) is written into the parent's file like any other content, and the export logs a **WARNING** naming it.
+
 If you want a parent `.tdxn` that's fully self-contained (snapshot mode), pass `embed_all=True` on export. Otherwise, externalized children stay encapsulated and the parent stays small.
 
 !!! info "If a COMP carries both tags"

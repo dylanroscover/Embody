@@ -288,10 +288,23 @@ class TestTDXNStabilityHardening(EmbodyTestCase):
     def test_D03_recovery_pointer_not_serialized(self):
         comp = self._tagged_comp_with_child('pointer_skip')
         comp.store('_tdn_rel_path', 'embody/fake.tdn')
-        result = self.tdn.ExportNetwork(root_path=self.sandbox.path)
-        entry = next(o for o in result['tdn']['operators']
-                     if o['name'] == 'pointer_skip')
-        self.assertNotIn('_tdn_rel_path', entry.get('storage', {}),
+        comp.store('kept', 7)
+
+        def entry():
+            result = self.tdn.ExportNetwork(
+                root_path=self.sandbox.path, include_storage=True)
+            return next(o for o in result['tdn']['operators']
+                        if o['name'] == 'pointer_skip')
+
+        # with no row (a copy) and with one: the pointer is in neither
+        self.assertEqual(entry().get('storage'), {'kept': 7})
+        self.tdn._ownFiles = lambda: {comp.path: ('tdn_ref', 'x/p.tdxn')}
+        try:
+            found = entry()
+        finally:
+            del self.tdn._ownFiles
+        self.assertEqual(found.get('tdn_ref'), 'x/p.tdxn')
+        self.assertNotIn('_tdn_rel_path', found.get('storage', {}),
                          '_tdn_rel_path leaked into the .tdn document')
 
     # =================================================================

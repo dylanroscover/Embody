@@ -8,6 +8,8 @@ plus the locked-content warning: source classification, dialog text,
 Switch to TOX and MCP log-only exports (issue #108).
 """
 
+import contextlib
+
 runner_mod = op.unit_tests.op('TestRunnerExt').module
 EmbodyTestCase = runner_mod.EmbodyTestCase
 
@@ -345,22 +347,39 @@ class TestTDXNHelpers(EmbodyTestCase):
         d.lock = True
         self.assertEqual(self.tdn._findLockedNonDATs(root), [])
 
+    @contextlib.contextmanager
+    def _row(self, comp, key='tdn_ref'):
+        """comp has a row for the block: the tag alone is no boundary
+        (TDXNExt._ownFileRef)."""
+        tdn = self.tdn
+        tdn._ownFiles = lambda: {comp.path: (key, 'tracked/file')}
+        try:
+            yield
+        finally:
+            del tdn._ownFiles
+
     def test_findLocked_under_tox_tagged_child_skipped(self):
         # A nested TOX-strategy COMP preserves locked content in its own
         # .tox -- the parent's TDXN export must not warn about it.
         root = self.sandbox.create(baseCOMP, 'lk_root_tox')
         sub = root.create(baseCOMP, 'sub_tox')
         sub.tags.add(self.embody.par.Toxtag.val)
-        self._lockedTop(sub, 'locked_nested')
-        self.assertEqual(self.tdn._findLockedNonDATs(root), [])
+        t = self._lockedTop(sub, 'locked_nested')
+        self.assertIn(t, self.tdn._findLockedNonDATs(root),
+                      'a tag with no row is content of this export')
+        with self._row(sub, 'tox_ref'):
+            self.assertEqual(self.tdn._findLockedNonDATs(root), [])
 
     def test_findLocked_under_tdxn_tagged_child_skipped(self):
         # A nested TDXN boundary raises its own warning when IT exports.
         root = self.sandbox.create(baseCOMP, 'lk_root_tdn')
         sub = root.create(baseCOMP, 'sub_tdn')
         sub.tags.add(self.embody.par.Tdxntag.val)
-        self._lockedTop(sub, 'locked_nested')
-        self.assertEqual(self.tdn._findLockedNonDATs(root), [])
+        t = self._lockedTop(sub, 'locked_nested')
+        self.assertIn(t, self.tdn._findLockedNonDATs(root),
+                      'a tag with no row is content of this export')
+        with self._row(sub):
+            self.assertEqual(self.tdn._findLockedNonDATs(root), [])
 
     def test_findLocked_under_exclude_tagged_child_skipped(self):
         # An exclude-tagged subtree is invisible to TDXN entirely.
@@ -669,7 +688,10 @@ class TestTDXNHelpers(EmbodyTestCase):
         n = root.create(nullSOP, 'null1')
         self._wire(sub, n)
         n.lock = True
-        self.assertEqual(self.tdn._lockedSourceState(n, root), 'recooks')
+        self.assertEqual(self.tdn._lockedSourceState(n, root), 'none',
+                         'no row, no .tox: its out1 is rebuilt with the rest')
+        with self._row(sub, 'tox_ref'):
+            self.assertEqual(self.tdn._lockedSourceState(n, root), 'recooks')
 
     def test_lockedSource_nested_tdxn_locked_op_is_dead_end(self):
         root = self.sandbox.create(baseCOMP, 'ls_nested')

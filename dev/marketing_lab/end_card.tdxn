@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 1
-generator: Embody/6.3.11
+generator: Embody/6.3.13
 td_build: 099.2025.33230
 network_path: /marketing_lab/end_card
 options:
@@ -69,7 +69,6 @@ operators:
       valuex: =960 - len(op('text_url').par.text.eval()) * op('text_url').evalTextSize('M')[0] / 2
       valuey: =op('text_url').evalTextSize('M')[0]
       valuez: =len(op('text_url').par.text.eval())
-      valuew: 1
     array:
     - name: uCells
       type: vec4

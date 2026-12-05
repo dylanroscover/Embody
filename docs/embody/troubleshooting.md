@@ -36,10 +36,16 @@ If externalized files aren't updating on save:
 If something inside a TDXN-managed COMP comes back empty after a save or a reopen:
 
 1. **A DAT is empty**: unexternalized, editable DAT content is always written into the `.tdxn`. A DAT that comes back empty is either generated (TouchDesigner regenerates its content on cook, so it is written as `dat_read_only`) or tagged `tdxn_exclude:dat_content`. Check the log for a **WARNING** naming it, such as a skipped duplicate companion.
-2. **Storage is missing**: turn on **Embed Storage** (`Embedstorageintdxns`), or the COMP's **Embed storage in tdxn** toggle in the tagging menu. In Roundtrip mode the save logs a **WARNING** when it will lose storage.
+2. **Storage is missing**: turn on **Embed Storage** (`Embedstorageintdxns`), or the COMP's **Embed storage in tdxn** toggle in the tagging menu. In Roundtrip mode the save logs a **WARNING** when it will lose storage. A value no file can hold (an operator, a NumPy array, an object of your own class) is left out and named once per session: **"Storage "..." on ... holds a ... a .tdxn cannot carry"**. Keep such a value somewhere it can be rebuilt from, or store what it was built from. What a `StorageManager` keeps (TDStoreTools) is written and comes back.
 3. **Check the Content Safety parameter**: when set to *Never Warn* (`ignore`), a save logs nothing about content the `.tdxn` cannot hold. Use *Warn Each Save* (`ask`) to see it.
 
 See [Content Safety](externalization.md#content-safety-save-time-check) for details on how the safety check works.
+
+### "Is Tagged for Its Own File but Has No Row"
+
+**"... is tagged for its own file but has no row in the externalizations table"** (a **WARNING** on export): the COMP carries the TDXN or TOX tag, and Embody tracks no file for it. This is what a copy of a tracked COMP looks like until Embody gives it a file of its own. Nothing is lost: its contents are written into the parent's `.tdxn` until then. Run **Update** (++ctrl+shift+u++) to give it its own file, or remove the tag if it should stay part of the parent. Embody 6.3.13 and earlier wrote such a COMP with no contents at all, so it came back empty after a rebuild.
+
+If the same export also logs **"Could not read the externalizations table"**, every tagged COMP was read as having no row and was written into its parent. Nothing is lost, and the next export puts each one back in its own file; report the log line if it repeats.
 
 ### A Save Logged "Was Not Answered" or "Content Check Failed"
 

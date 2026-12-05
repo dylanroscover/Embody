@@ -504,7 +504,12 @@ def set_op_flags(ext, op_path: str, bypass: Optional[bool] = None, lock: Optiona
                  selected: Optional[bool] = None, cloneImmune: Optional[bool] = None,
                  componentCloneImmune: Optional[bool] = None,
                  showCustomOnly: Optional[bool] = None,
-                 showDocked: Optional[bool] = None) -> dict:
+                 showDocked: Optional[bool] = None,
+                 export: Optional[bool] = None,
+                 template: Optional[bool] = None,
+                 compare: Optional[bool] = None,
+                 pickable: Optional[bool] = None,
+                 python: Optional[bool] = None) -> dict:
     """Set flags on an operator"""
     target = ext._resolve_op(op_path)
     if not target:
@@ -529,14 +534,18 @@ def set_op_flags(ext, op_path: str, bypass: Optional[bool] = None, lock: Optiona
             target.selected = selected
         if allowCooking is not None and target.isCOMP:
             target.allowCooking = allowCooking
-        # Authored flags TDXN round-trips. componentCloneImmune is COMP-only;
-        # the rest are OP_Class. Probe rather than assume, and say so when a
-        # flag cannot be set instead of dropping it silently (2026-09-04).
+        # Authored flags TDXN round-trips. componentCloneImmune and pickable
+        # are a COMP's, export a CHOP's or DAT's, template and compare a
+        # SOP's or POP's. Probe rather than assume, and say so when a flag
+        # cannot be set instead of dropping it silently (2026-09-04).
         unsupported = []
         for name, value in (('cloneImmune', cloneImmune),
                             ('componentCloneImmune', componentCloneImmune),
                             ('showCustomOnly', showCustomOnly),
-                            ('showDocked', showDocked)):
+                            ('showDocked', showDocked),
+                            ('export', export), ('template', template),
+                            ('compare', compare), ('pickable', pickable),
+                            ('python', python)):
             if value is None:
                 continue
             if not hasattr(target, name):

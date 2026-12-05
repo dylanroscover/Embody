@@ -400,7 +400,8 @@ class TestTDXNYaml(EmbodyTestCase):
         dat_content (TD recreates it); a CUSTOM compute text IS exported; and
         re-import yields the default present."""
         glsl = self.sandbox.create(glslTOP, 'glsl_omit')
-        compute = glsl.op(f'{glsl.name}_compute')
+        # a TOP's own op() does not see its siblings; ask the parent
+        compute = self.sandbox.op(f'{glsl.name}_compute')
         if compute is None:
             self.skipTest('glslTOP does not dock a <name>_compute DAT here')
         if compute.dock is None or compute.dock.path != glsl.path:

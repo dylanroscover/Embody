@@ -1,6 +1,6 @@
 format: tdxn
 version: '2.2'
-build: 416
+build: 420
 generator: Embody/6.3.13
 td_build: 099.2025.33230
 network_path: /embody/unit_tests
@@ -36,7 +36,7 @@ operators:
   parameters:
     file: embody/unit_tests/results.tsv
     syncfile: true
-    rows: 2739
+    rows: 164
     cols: 5
   flags:
   - viewer

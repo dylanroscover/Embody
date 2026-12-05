@@ -2,9 +2,9 @@
   {
     "slug": "murmuration",
     "kind": "tdxn",
-    "key": "69f2787a6467c3920d22467aba2be939faa13c3858ea65ef94539762e5ff3c19",
-    "sha256": "69f2787a6467c3920d22467aba2be939faa13c3858ea65ef94539762e5ff3c19",
-    "size": 13370,
+    "key": "7d7ca297b8a75b8ac3c27267163b8b82704c90ab8c4b01d5ce3e245eb607f2dd",
+    "sha256": "7d7ca297b8a75b8ac3c27267163b8b82704c90ab8c4b01d5ce3e245eb607f2dd",
+    "size": 13950,
     "content_type": "application/json",
     "path": "specimens/simulation/murmuration.tdxn"
   },
@@ -29,9 +29,9 @@
   {
     "slug": "reaction-diffusion",
     "kind": "tdxn",
-    "key": "28a7710f074c9809c037c829da95f52d93f597afe56fb2c1a64b20ca42c54a2d",
-    "sha256": "28a7710f074c9809c037c829da95f52d93f597afe56fb2c1a64b20ca42c54a2d",
-    "size": 6691,
+    "key": "f324417831909bc526e8f0ba1bd97e44cb10881057bd40036481d3a27329546c",
+    "sha256": "f324417831909bc526e8f0ba1bd97e44cb10881057bd40036481d3a27329546c",
+    "size": 8431,
     "content_type": "application/json",
     "path": "specimens/generative/reaction-diffusion.tdxn"
   },
@@ -56,9 +56,9 @@
   {
     "slug": "kaleidoscope",
     "kind": "tdxn",
-    "key": "19e92dbd765c3518c83a64a32ffa855a08d35d7b1938d81576a823d88239e1d8",
-    "sha256": "19e92dbd765c3518c83a64a32ffa855a08d35d7b1938d81576a823d88239e1d8",
-    "size": 7829,
+    "key": "8d3ba0024773a3722f0e1df598d5beaf844a2b0e2f0f434c0a34e55b5dc34749",
+    "sha256": "8d3ba0024773a3722f0e1df598d5beaf844a2b0e2f0f434c0a34e55b5dc34749",
+    "size": 8219,
     "content_type": "application/json",
     "path": "specimens/compositing/kaleidoscope.tdxn"
   },
@@ -83,9 +83,9 @@
   {
     "slug": "noise-terrain",
     "kind": "tdxn",
-    "key": "3c91268df4a270bf787995a1d0535cf0136edf5109aeff4af685814c9fe142c1",
-    "sha256": "3c91268df4a270bf787995a1d0535cf0136edf5109aeff4af685814c9fe142c1",
-    "size": 23160,
+    "key": "f67c2945d50157219c4190a3858943097ef55d0e5c63c55be332808c4fba4885",
+    "sha256": "f67c2945d50157219c4190a3858943097ef55d0e5c63c55be332808c4fba4885",
+    "size": 23732,
     "content_type": "application/json",
     "path": "specimens/3d/noise-terrain.tdxn"
   },
@@ -110,9 +110,9 @@
   {
     "slug": "plasma-interference",
     "kind": "tdxn",
-    "key": "8017cc1a9b57dd30686119dd1905c74b67e82a71ffab0ebf5340e0b577b234bb",
-    "sha256": "8017cc1a9b57dd30686119dd1905c74b67e82a71ffab0ebf5340e0b577b234bb",
-    "size": 6847,
+    "key": "d6ee4424208110f6c6292c2b899e22021e499ab6c79c3d52b0d4998e3471e38a",
+    "sha256": "d6ee4424208110f6c6292c2b899e22021e499ab6c79c3d52b0d4998e3471e38a",
+    "size": 7459,
     "content_type": "application/json",
     "path": "specimens/generative/plasma-interference.tdxn"
   },
@@ -137,9 +137,9 @@
   {
     "slug": "mandelbulb-march",
     "kind": "tdxn",
-    "key": "8e8f50f66561b5811b45da256eb828832f9c23bffa44410d4b129a129f734d66",
-    "sha256": "8e8f50f66561b5811b45da256eb828832f9c23bffa44410d4b129a129f734d66",
-    "size": 10124,
+    "key": "cc4fb46e629f71827c0904480c48132fc341b8e25cdcf0da43526d8a1d52c8a6",
+    "sha256": "cc4fb46e629f71827c0904480c48132fc341b8e25cdcf0da43526d8a1d52c8a6",
+    "size": 10704,
     "content_type": "application/json",
     "path": "specimens/raymarching-sdf/mandelbulb-march.tdxn"
   },
@@ -164,9 +164,9 @@
   {
     "slug": "prismatic-strata",
     "kind": "tdxn",
-    "key": "dbb37ecbd53793013c00d6afe50bb9131337b8f88918f8c97c7812a51c9d8e30",
-    "sha256": "dbb37ecbd53793013c00d6afe50bb9131337b8f88918f8c97c7812a51c9d8e30",
-    "size": 34011,
+    "key": "4c5b64ace02cc7135c65aa64c78373b1773c6d05a0ca86dd44509f9fab2f9419",
+    "sha256": "4c5b64ace02cc7135c65aa64c78373b1773c6d05a0ca86dd44509f9fab2f9419",
+    "size": 31700,
     "content_type": "application/json",
     "path": "specimens/generative/prismatic-strata.tdxn"
   },
@@ -182,9 +182,9 @@
   {
     "slug": "mandala",
     "kind": "tdxn",
-    "key": "87a81de16795e2300d40b4dd9cbcdd3bb4d43523b0640d613b90e7ab99dd1b52",
-    "sha256": "87a81de16795e2300d40b4dd9cbcdd3bb4d43523b0640d613b90e7ab99dd1b52",
-    "size": 88747,
+    "key": "ca4c113a107750114a1d07551aa932f50acf4210f1f0139ad2f656e671f9695d",
+    "sha256": "ca4c113a107750114a1d07551aa932f50acf4210f1f0139ad2f656e671f9695d",
+    "size": 85649,
     "content_type": "application/json",
     "path": "specimens/generative/mandala.tdxn"
   },
@@ -200,9 +200,9 @@
   {
     "slug": "thermite-and-freon",
     "kind": "tdxn",
-    "key": "cd8e08c582d3aeafd9bae8cc42b9a207a6a29bbb1cce8c89a008c9a8eac35697",
-    "sha256": "cd8e08c582d3aeafd9bae8cc42b9a207a6a29bbb1cce8c89a008c9a8eac35697",
-    "size": 130433,
+    "key": "1e37cad6c6d93331aa7b75e79238782e3a896bbfae256277a12bfc253b76f97f",
+    "sha256": "1e37cad6c6d93331aa7b75e79238782e3a896bbfae256277a12bfc253b76f97f",
+    "size": 129617,
     "content_type": "application/json",
     "path": "specimens/simulation/thermite-and-freon.tdxn"
   },
@@ -245,9 +245,9 @@
   {
     "slug": "ember-plume",
     "kind": "tdxn",
-    "key": "64cd8c30b6a2e7e38db8c6361a19fabfb21fd296814b39b0ba9f3cae5e4b27e3",
-    "sha256": "64cd8c30b6a2e7e38db8c6361a19fabfb21fd296814b39b0ba9f3cae5e4b27e3",
-    "size": 7843,
+    "key": "c376df72d55738586cd51da575da8b5438a2296e3f9c33797022a8bc7a978670",
+    "sha256": "c376df72d55738586cd51da575da8b5438a2296e3f9c33797022a8bc7a978670",
+    "size": 7807,
     "content_type": "application/json",
     "path": "specimens/simulation/ember-plume.tdxn"
   },
@@ -299,9 +299,9 @@
   {
     "slug": "flow-field",
     "kind": "tdxn",
-    "key": "cad2a3f4541570731739dab02d198f01782e2784fbbfc811ff3cdefee0106db8",
-    "sha256": "cad2a3f4541570731739dab02d198f01782e2784fbbfc811ff3cdefee0106db8",
-    "size": 14142,
+    "key": "152aacc6a0ae77047a61f9a29959dd4afdb2cf66a71ef8b5127918026103ec9e",
+    "sha256": "152aacc6a0ae77047a61f9a29959dd4afdb2cf66a71ef8b5127918026103ec9e",
+    "size": 12548,
     "content_type": "application/json",
     "path": "specimens/simulation/flow-field.tdxn"
   },

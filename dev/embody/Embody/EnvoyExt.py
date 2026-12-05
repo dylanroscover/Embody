@@ -70,6 +70,17 @@ def _release_sync_test(pending: dict) -> None:
             sys._envoy_pending_test = None
 
 
+def _sync_test_caller(token: Optional[str] = None) -> Optional[dict]:
+    """The waiting synchronous caller's handle. With a token, only that
+    caller's: a start request or a poll chain that outlived its caller (a
+    reinit answered it) found the next caller's handle in the slot and
+    handed it the wrong run's summary."""
+    pending = sys.__dict__.get('_envoy_pending_test')
+    if pending is None or (token and pending.get('token') != token):
+        return None
+    return pending
+
+
 def _sync_test_waiting() -> bool:
     """A synchronous run_tests caller still waits for its run. Told by
     its deadline: a caller that died leaves its handle behind."""
@@ -3382,7 +3393,10 @@ class EnvoyMCPServer:
                         selected: bool = None, cloneImmune: bool = None,
                         componentCloneImmune: bool = None,
                         showCustomOnly: bool = None,
-                        showDocked: bool = None) -> dict:
+                        showDocked: bool = None, export: bool = None,
+                        template: bool = None, compare: bool = None,
+                        pickable: bool = None,
+                        python: bool = None) -> dict:
             """
             Set one or more flags/properties on an operator.
 
@@ -3402,6 +3416,12 @@ class EnvoyMCPServer:
                     survive a clone re-sync (COMPs only)
                 showCustomOnly: The parameter dialog shows only custom pages
                 showDocked: This node stays visible while docked to another
+                export: Export flag (CHOPs and DATs): the operator drives
+                    the parameters it exports to
+                template: Template flag (SOPs and POPs)
+                compare: Compare flag (SOPs and POPs)
+                pickable: Pickable flag (COMPs)
+                python: Expressions are Python (False: Tscript)
 
             Returns:
                 Dict with success status and updated flags
@@ -3420,7 +3440,12 @@ class EnvoyMCPServer:
                 'cloneImmune': cloneImmune,
                 'componentCloneImmune': componentCloneImmune,
                 'showCustomOnly': showCustomOnly,
-                'showDocked': showDocked
+                'showDocked': showDocked,
+                'export': export,
+                'template': template,
+                'compare': compare,
+                'pickable': pickable,
+                'python': python
             })
 
         # === Node Positioning & Layout Tools ===
@@ -4466,8 +4491,10 @@ class EnvoyMCPServer:
             test_event = Event()
             test_holder: dict = {}
             deadline = time.time() + 300.0
+            # token: the start request and the poll chain name the caller
+            # they belong to; the slot may hold a newer one by then
             pending = {'event': test_event, 'holder': test_holder,
-                       'deadline': deadline}
+                       'deadline': deadline, 'token': os.urandom(8).hex()}
             if not _claim_sync_test(pending):
                 return {'error': 'A test run is already in progress'}
 
@@ -4477,7 +4504,8 @@ class EnvoyMCPServer:
                 'operation': 'run_tests',
                 'params': {'suite_name': suite_name, 'test_name': test_name,
                            'override': override,
-                           'confirm_saved': confirm_saved},
+                           'confirm_saved': confirm_saved,
+                           'caller': pending['token']},
                 'sid': _SESSION_CTX.get()[0],
             })
 
@@ -7799,7 +7827,7 @@ class EnvoyExt:
                 else:
                     # Deferred op (run_tests uses the -1 sentinel): deliver
                     # the refusal through its dedicated event holder.
-                    pending = getattr(sys, '_envoy_pending_test', None)
+                    pending = _sync_test_caller(params.get('caller'))
                     if pending:
                         pending['holder']['result'] = gate
                         pending['event'].set()
@@ -8471,7 +8499,7 @@ class EnvoyExt:
             return None, None
 
     def _run_tests(self, suite_name=None, test_name=None, background=False,
-                   idempotency_key=None, confirm_saved=False):
+                   idempotency_key=None, confirm_saved=False, caller=None):
         """Run Embody test suites via /embody/unit_tests extension (deferred).
 
         Starts tests with RunTestsDeferredPerTest (one test per frame) to
@@ -8498,7 +8526,7 @@ class EnvoyExt:
             self._log(msg, 'ERROR')
             if background:
                 return {'error': msg}
-            pending = getattr(sys, '_envoy_pending_test', None)
+            pending = _sync_test_caller(caller)
             if pending is not None:
                 self._signalTestError(pending, msg)
                 return None
@@ -8517,10 +8545,10 @@ class EnvoyExt:
             return self._startTestsJob(suite_name, test_name,
                                        idempotency_key=idempotency_key)
 
-        pending = getattr(sys, '_envoy_pending_test', None)
+        pending = _sync_test_caller(caller)
         if pending is None:
-            # Worker thread hasn't set up sys._envoy_pending_test yet.
-            # This shouldn't happen because the worker sets it before queuing.
+            # No caller of this request waits (answered by a reinit, or it
+            # gave up): a run started now would be handed to nobody.
             return {'error': 'Test pending state not initialized'}
 
         test_comp = op.unit_tests
@@ -8556,21 +8584,27 @@ class EnvoyExt:
             # a background job still being polled stands down: see the
             # ownership stamp in _startTestsJob
             self._startTestRun('sync', suite_name, test_name)
-            self._schedulePollTestCompletion()
+            self._schedulePollTestCompletion(pending.get('token'))
             return None  # Deferred -- worker thread waits on sys._envoy_pending_test['event']
         except Exception as e:
             self._restoreStatusAfterTests()
             self._signalTestError(pending, f'Test run failed: {e}')
             return None
 
-    @staticmethod
-    def _startTestRun(owner, suite_name, test_name) -> None:
+    def _startTestRun(self, owner, suite_name, test_name) -> None:
         """Start a per-test run stamped as `owner`'s. A start that
         raises gives the stamp back: a run that never began took nothing,
         and the poll of a job that had just ended must not read itself
         superseded."""
         embody = op.Embody
         before = embody.fetch('_test_run_owner', None, search=False)
+        # a job whose run ended inside its 30-frame poll gap still holds the
+        # stamp: file it now, before this run replaces the summary
+        if before not in (None, 'sync', owner):
+            runner = self._testRunner()
+            if (runner is not None and not getattr(runner, '_running', False)
+                    and (_read_job(before) or {}).get('status') == 'running'):
+                self._fileTestJob(before, runner)
         record = sys.__dict__.get('_embody_test_run')
         embody.store('_test_run_owner', owner)
         try:
@@ -8799,6 +8833,8 @@ class EnvoyExt:
             owner = None
         if owner is not None and owner != job_id:
             job = _read_job(job_id) or {'id': job_id, 'kind': 'run_tests'}
+            if job.get('status') not in (None, 'running'):
+                return   # filed by the run that took over (_startTestRun)
             job['status'] = 'error'
             job['error'] = ('Superseded: another test run started before '
                             'this one\'s summary was collected. Its own '
@@ -8829,6 +8865,14 @@ class EnvoyExt:
             self._restoreStatusAfterTests()
             return
         self._restoreStatusAfterTests()
+        self._fileTestJob(job_id, runner)
+        try:
+            op.Embody.unstore('_test_run_owner')
+        except Exception:
+            pass
+
+    def _fileTestJob(self, job_id, runner) -> None:
+        """Close a background run's record with the runner's summary."""
         summary = runner._getSummary()
         # Token- and disk-lean: counts plus the non-PASS entries, failures
         # FIRST so a skip-heavy run can never crowd a real failure out of
@@ -8848,10 +8892,6 @@ class EnvoyExt:
         job['finished'] = time.time()
         job['result'] = summary
         _write_job(job)
-        try:
-            op.Embody.unstore('_test_run_owner')
-        except Exception:
-            pass
 
     @staticmethod
     def _stoppedShort(runner, summary):
@@ -9322,13 +9362,15 @@ class EnvoyExt:
                 'dirty_revision': state.get('revision'),
                 'discard': discard}
 
-    def _schedulePollTestCompletion(self):
+    def _schedulePollTestCompletion(self, token=None):
         """Schedule the test completion poll via run() with a string
-        expression that resolves the live extension instance at call time."""
-        run(f"op('{self.ownerComp.path}').ext.Envoy._pollTestCompletion()",
+        expression that resolves the live extension instance at call time.
+        `token` names the caller the chain answers (_sync_test_caller)."""
+        run("op(%r).ext.Envoy._pollTestCompletion(%r)"
+            % (self.ownerComp.path, token),
             fromOP=self.ownerComp, delayFrames=5)
 
-    def _pollTestCompletion(self):
+    def _pollTestCompletion(self, token=None):
         """Check if deferred test run has finished; signal worker thread if so."""
         # as the job poll: a run that took the stamp owns the summary, the
         # Status and the runner now
@@ -9348,7 +9390,7 @@ class EnvoyExt:
             # before the pending check too: a caller that gave up must not
             # leave a dead run's Filecleanup at 'delete'
             stopped = self._stoppedShort(runner, result)
-            pending = getattr(sys, '_envoy_pending_test', None)
+            pending = _sync_test_caller(token)
             if pending is None:
                 return  # Caller already handled/cancelled; Status restored.
             if stopped:
@@ -9364,7 +9406,7 @@ class EnvoyExt:
             pending['holder']['result'] = result
             pending['event'].set()
         else:
-            self._schedulePollTestCompletion()
+            self._schedulePollTestCompletion(token)
 
     # --- Batch Operations ---
 
@@ -10158,12 +10200,18 @@ class EnvoyExt:
                      selected: Optional[bool] = None, cloneImmune: Optional[bool] = None,
                      componentCloneImmune: Optional[bool] = None,
                      showCustomOnly: Optional[bool] = None,
-                     showDocked: Optional[bool] = None) -> dict:
+                     showDocked: Optional[bool] = None,
+                     export: Optional[bool] = None,
+                     template: Optional[bool] = None,
+                     compare: Optional[bool] = None,
+                     pickable: Optional[bool] = None,
+                     python: Optional[bool] = None) -> dict:
         """Set flags on an operator -- see envoy_ops."""
         return mod.envoy_ops.set_op_flags(
             self, op_path, bypass, lock, display, render, viewer, current,
             expose, allowCooking, selected, cloneImmune,
-            componentCloneImmune, showCustomOnly, showDocked)
+            componentCloneImmune, showCustomOnly, showDocked,
+            export, template, compare, pickable, python)
 
     # === Node Positioning & Layout (Main Thread Only) ===
 

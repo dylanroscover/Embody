@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
-build: 4
-generator: Embody/6.3.11
+build: 5
+generator: Embody/6.3.13
 td_build: 099.2025.33230
 network_path: /specimen_lab/kaleidoscope
 options:
@@ -128,34 +128,13 @@ operators:
     vec:
     - name: uPal
       valuex: =parent().par.Palette.eval()
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
+    - {}
+    - {}
+    - {}
+    - {}
+    - {}
+    - {}
+    - {}
   position: [0, -300]
 - name: glsl_kaleido
   type: glslTOP
@@ -169,34 +148,13 @@ operators:
       valuey: =parent().par.Rotation.eval()
       valuez: =parent().par.Zoom.eval()
       valuew: =absTime.seconds*parent().par.Flowspeed.eval()
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
-    - valuex: 1
-      valuey: 1
-      valuez: 1
-      valuew: 1
+    - {}
+    - {}
+    - {}
+    - {}
+    - {}
+    - {}
+    - {}
   position: [1300, -150]
   inputs:
   - switch_source

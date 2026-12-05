@@ -75,10 +75,36 @@ class TestOpFlagsCoverTDXNSet(EmbodyTestCase):
         """
         tdxn_mod = op.Embody.op('TDXNExt').module
         c = self._comp()
-        flags = op.Embody.ext.Envoy._get_op_flags(c.path)
-        missing = [f for f in tdxn_mod.DEFAULT_FLAGS if f not in flags]
-        self.assertEqual([], missing,
-                         f'flags TDXN writes but MCP cannot report: {missing}')
+        seen = set()
+        # one operator per family: export is a CHOP's or DAT's, template
+        # and compare a SOP's or POP's
+        for o in (c, c.create(constantCHOP, 'ch'), c.create(boxSOP, 'sop'),
+                  c.create(noiseTOP, 'top'), c.create(textDAT, 'dat')):
+            flags = op.Embody.ext.Envoy._get_op_flags(o.path)
+            carried = [f for f in tdxn_mod.DEFAULT_FLAGS
+                       if tdxn_mod._flagApplies(o, f)]
+            missing = [f for f in carried if f not in flags]
+            self.assertEqual(
+                [], missing,
+                f'flags TDXN writes on a {o.OPType} but MCP cannot report')
+            seen.update(carried)
+        self.assertEqual(seen, set(tdxn_mod.DEFAULT_FLAGS),
+                         'a flag no operator here carries is not checked')
+
+    def test_set_op_flags_applies_the_flags_added_for_issue_209(self):
+        c = self._comp()
+        ch = c.create(constantCHOP, 'ch')
+        res = op.Embody.ext.Envoy._set_op_flags(
+            ch.path, export=True, python=False, template=True)
+        self.assertTrue(ch.export)
+        self.assertFalse(ch.python)
+        self.assertEqual(res.get('unsupported_flags'), ['template'])
+        box = c.create(boxSOP, 'sop')
+        op.Embody.ext.Envoy._set_op_flags(
+            box.path, template=True, compare=True)
+        self.assertTrue(box.template and box.compare)
+        op.Embody.ext.Envoy._set_op_flags(c.path, pickable=True)
+        self.assertTrue(c.pickable)
 
 
 class TestRunTestsSaveGate(EmbodyTestCase):

@@ -204,17 +204,24 @@ class TestTDXNSafetyGuards(EmbodyTestCase):
 
     def test_findAtRiskStorage_skips_tox_tagged_subtree(self) -> None:
         """A .tox keeps its own storage and its descendants' -- the
-        exporter writes a tox_ref and never recurses into it."""
+        exporter writes a tox_ref and never recurses into it. The tag with
+        no row is no .tox: that COMP is content of the .tdxn."""
         self._scopeToSandbox()
         tox_tag = self.embody.par.Toxtag.val
         toxchild = self.sandbox.create(baseCOMP, 'safety_toxchild')
         inner = toxchild.create(baseCOMP, 'inner')
         plain = self.sandbox.create(baseCOMP, 'safety_plain')
         toxchild.tags.add(tox_tag)
+        tdn = self.embody.ext.TDXN
         try:
             toxchild.store('tox_key', 1)
             inner.store('deep_key', 1)
             plain.store('plain_key', 1)
+            flat = self._flatten(self.embody_ext._findAtRiskStorage())
+            self.assertIn(inner.path, flat, 'no row: written into the .tdxn')
+            self.assertIn(toxchild.path, flat)
+            tdn._ownFiles = lambda: {
+                toxchild.path: ('tox_ref', 'safety_toxchild.tox')}
             flat = self._flatten(self.embody_ext._findAtRiskStorage())
             self.assertIn(plain.path, flat,
                 'positive control: an untagged COMP with storage is listed')
@@ -223,6 +230,7 @@ class TestTDXNSafetyGuards(EmbodyTestCase):
             self.assertNotIn(inner.path, flat,
                 'storage below a TOX-tagged COMP lives in that .tox')
         finally:
+            tdn.__dict__.pop('_ownFiles', None)
             toxchild.tags.discard(tox_tag)
 
     def test_storage_below_self_referencing_master_is_reported(self) -> None:
@@ -575,12 +583,18 @@ class TestTDXNSafetyGuards(EmbodyTestCase):
         inside = self._text('inside', parent=toxchild)
         sibling = self._text('safety_sibling')
         toxchild.tags.add(tox_tag)
+        tdn = self.embody.ext.TDXN
         try:
+            flat = self._flatten_dats(self.embody_ext._findUnbackedDATs())
+            self.assertIn(inside.path, flat, 'no row: written into the .tdxn')
+            tdn._ownFiles = lambda: {
+                toxchild.path: ('tox_ref', 'safety_toxchild.tox')}
             flat = self._flatten_dats(self.embody_ext._findUnbackedDATs())
             self.assertIn(sibling.path, flat, 'positive control')
             self.assertNotIn(inside.path, flat,
                 'content under a TOX-tagged COMP lives in its .tox')
         finally:
+            tdn.__dict__.pop('_ownFiles', None)
             toxchild.tags.discard(tox_tag)
 
     def test_unbacked_dats_exclude_clone_interiors(self) -> None:

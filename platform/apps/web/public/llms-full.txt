@@ -662,8 +662,8 @@ The reduce-don't-dump contract for CHOP and DAT reads is adapted from the `view`
 
 | Tool | Parameters | Description |
 |------|-----------|-------------|
-| `get_op_flags` | `op_path` | Get all flags: bypass, lock, display, render, viewer, current, expose, selected, allowCooking |
-| `set_op_flags` | `op_path`, `bypass?`, `lock?`, `display?`, `render?`, `viewer?`, `current?`, `expose?`, `allowCooking?`, `selected?` | Set one or more flags on an operator |
+| `get_op_flags` | `op_path` | Get all flags: bypass, lock, display, render, viewer, current, expose, selected, allowCooking, and every other flag the operator carries that TDXN writes (cloneImmune, componentCloneImmune, showCustomOnly, showDocked, export, template, compare, pickable, python) |
+| `set_op_flags` | `op_path`, `bypass?`, `lock?`, `display?`, `render?`, `viewer?`, `current?`, `expose?`, `allowCooking?`, `selected?`, `cloneImmune?`, `componentCloneImmune?`, `showCustomOnly?`, `showDocked?`, `export?`, `template?`, `compare?`, `pickable?`, `python?` | Set one or more flags on an operator; a flag it cannot carry comes back in `unsupported_flags` |
 
 ## Positioning & Layout
 
@@ -1262,6 +1262,7 @@ annotations: [ ... ]
 | `par_templates` | object | No | Reusable custom parameter page definitions. See [Parameter Templates](#parameter-templates). |
 | `custom_pars` | object | No | Target COMP's own custom parameter definitions and values. Same format as operator-level [`custom_pars`](#custom-parameters). Only present if the target COMP has custom parameters. |
 | `parameters` | object | No | Target COMP's own non-default built-in parameter values. Same format as operator-level [`parameters`](#built-in-parameters). Only present if the target COMP has non-default built-in parameters. |
+| `read_only` | `true` or array | No | Target COMP's own built-in parameter locks. Same format as operator-level [`read_only`](#read-only-parameters). |
 | `sequences` | object | No | Target COMP's own built-in/custom parameter sequences with non-default block counts or values. Same format as operator-level [`sequences`](#built-in-parameter-sequences). Added in v1.3. |
 | `flags` | array | No | Target COMP's own non-default [flags](#flags). Same format as operator-level flags. Added in v1.1. |
 | `color` | `[r, g, b]` | No | Target COMP's node color, if different from the color TouchDesigner gives its operator type at creation. RGB floats 0.0-1.0, rounded to 4 decimal places. Added in v1.1. On import with `clear_first` an absent `color` sets the COMP back to that creation color, unless the COMP carries a TOX or TDXN tag (the tag colors it) or the document has no root `type`; a merge leaves the COMP's color alone. |
@@ -1311,6 +1312,7 @@ Each entry in the `operators` array (and in nested `children` arrays) is an oper
 | `tags` | array of strings | No | Only if the operator has tags. |
 | `dock` | string | No | Only if the operator is docked to another operator. Sibling name or full path. |
 | `parameters` | object | No | Only if there are non-default [built-in parameters](#built-in-parameters) (after [type_defaults](#type-defaults) are factored out). |
+| `read_only` | `true` or array | No | Only if a built-in parameter's lock differs from the one TouchDesigner creates it with. See [Read-Only Parameters](#read-only-parameters). |
 | `custom_pars` | object | No | Only if the operator has [custom parameters](#custom-parameters). Dict keyed by page name. |
 | `flags` | array | No | Only if any [flags](#flags) differ from their defaults. |
 | `storage` | object | No | Only if the operator has non-transient [storage entries](#operator-storage). Dict of key-value pairs. |
@@ -1347,6 +1349,23 @@ This keeps the most common short vectors compact while longer arrays stay readab
 ---
 
 ## Back-compatibility
+
+### Locks, five flags and empty pages (within 2.2)
+
+The release after v6.3.13 writes a `read_only` key (built-in parameter locks), the flags `export`,
+`template`, `compare`, `pickable` and `python`, the values of read-only built-in parameters,
+an expression or bind on `reinitextensions`, and a custom page that holds no parameters
+(`Page: []`). There is no format version bump: an older build ignores the new key and the
+new flag names, and skips an empty page. Three comparisons changed, so a re-export can
+rewrite lines in a file whose network did not change: a float is compared with its default
+in the file's 10 decimals, a sequence block is compared with the values a new block is
+created with, and a docked operator TouchDesigner spawned with its host is reset to its
+type's creation flags before its entry's flags are applied. A file written by v6.3.13 or earlier
+can be missing a sequence block value that equalled the loaded block's default (a GLSL TOP
+vector component at `0`); it imports as it always did, and the next export from the live
+network writes the value.
+A vendored copy of `docs/tdxn.schema.yaml` from before this change rejects `read_only` and
+the new flags -- refresh it.
 
 ### Colors, empty COMPs and annotations (within 2.2)
 
@@ -1468,7 +1487,7 @@ The following built-in parameters are never exported, as they are internal actio
 **By name:**
 
 - `externaltox`, `reloadtox`
-- `reinitextensions`, `savecustom`
+- `savecustom`
 - `pageindex`
 
 `enableexternaltox`, `reloadcustom` and `savebackup` are authored toggles and ARE exported when they differ from the value TouchDesigner creates the operator with (a Button COMP is created with Enable External .tox off). Through 6.3.9 they were skipped and every one came back on.
@@ -1488,8 +1507,39 @@ A built-in parameter is normally written only when it differs from its default. 
 
 **Other exclusions:**
 
-- Read-only parameters
 - Custom parameters (handled separately in `custom_pars`)
+
+### Read-Only Parameters
+
+A read-only built-in parameter is exported like any other: its value, expression or bind is
+written when it differs from the default, and the importer can set it. (Through 6.3.13 a
+read-only parameter was skipped, and because the list of exported names was built once per
+operator type, one locked `rows` on a List COMP dropped `rows` from every List COMP in the
+file.)
+
+The lock itself is the `read_only` key, written only when it differs from the state
+TouchDesigner creates the operator type in:
+
+```yaml
+- name: list1
+  type: listCOMP
+  parameters:
+    rows: 7
+  read_only:
+  - lockfirstrow
+  - rows
+```
+
+- An array of built-in parameter names. A plain name is locked; a name with a `-` prefix is
+  unlocked, for a parameter TouchDesigner creates locked (a USD COMP's `parentshortcut`).
+- `read_only: true` when every built-in parameter of the operator is locked, as the palette
+  does to whole operators.
+- Custom parameters are not listed here: their lock is the `readOnly` field of their
+  [definition](#custom-parameter-definition).
+- Embody sets and clears the lock on `file` (a DAT it tracks) and `externaltox` (a COMP with
+  a TOX tag) itself, so those two are never listed for such an operator.
+- Applied after every value and sequence block is set (import Phase 6b). A name the
+  operator does not have is reported with the [unapplied parameters](#unapplied-parameters).
 
 ### Per-Parameter Omission (`tdxn_exclude:<par>` tags)
 
@@ -1514,7 +1564,7 @@ The Embody UI exposes this through the tagger's **Exclude from tdxn** action on 
 
 A constant parameter is included only if its current value differs from its default:
 
-- **Floats**: considered different if `abs(current - default) > 1e-9`
+- **Floats**: compared in the file's own precision, 10 decimals (`round(current, 10) != round(default, 10)`). Through 6.3.13 the test was `abs(current - default) > 1e-9`, which called `0.01` equal to a Bloom TOP's float32 default (`0.0099999998`) and left it out.
 - **OP-reference parameters**: `None` and `""` are treated as equivalent (both mean "no operator connected")
 - **All other types**: standard equality comparison (`!=`)
 
@@ -1614,6 +1664,7 @@ The `sequences` object stores per-operator sequence data. It is keyed by sequenc
 - **Empty objects `{}`**: Represent blocks where all parameters are at their default values. Included to preserve correct block count and ordering.
 - **Omission**: The `sequences` key is omitted entirely when all sequences on the operator have their default block count and all block values are defaults.
 - **Default block count**: probed from a throwaway instance of the operator type (once per type per session), never assumed to be `1`. A sequence sitting *below* its type-default count therefore still exports its all-default block list, so the shrink survives reimport.
+- **Block defaults**: a block value is compared with the value a new operator of the type holds in that block after `numBlocks` is set to the same count (probed once per type and count), not with `par.default`. The two differ: a GLSL TOP creates a new vector block at `1 1 1 1`, and once the operator has been loaded from a file every block reports the first block's defaults (`0.5 0 0 0`), so through 6.3.13 an authored `0` was left out and rebuilt as `1`. A custom sequence has no such probe and is compared with `par.default`.
 - **Value shorthand**: Same as built-in parameters - `=` prefix for expressions, `~` prefix for binds, literal values for constants.
 
 ### Import Phase
@@ -1695,6 +1746,8 @@ custom_pars:
     readOnly: true
     value: 14
 ```
+
+A page with no parameters is written as an empty array (`Notes: []`) and created on import, so a placeholder page and the order of the pages around it survive. An Embody About page that holds only the metadata stamp is still left out.
 
 The page name is the dict key - individual parameter definitions do not include a `"page"` field.
 
@@ -1984,6 +2037,11 @@ The `flags` array contains string names of flags whose values differ from their 
 | `componentCloneImmune` | `false` | The "including children" state of the Immune flag: the COMP **and**, recursively, every node inside it are immune to clone re-sync. Paired with `cloneImmune` (which covers the node alone) as the Python half of one three-state UI flag. **COMPs only** (the attribute does not exist on other operators). |
 | `showCustomOnly` | `false` | The parameter dialog shows only custom pages. Present on every operator. |
 | `showDocked` | `true` | Docked operators are shown attached to their host. Present on every operator; being `true` by default, it serializes as `-showDocked` when turned off. |
+| `export` | `false` | The operator exports: a CHOP or DAT drives the parameters its channels or rows name. **CHOPs and DATs only.** Without it every parameter the operator drove comes back a constant. |
+| `template` | `false` | Template flag. **SOPs and POPs only.** |
+| `compare` | `false` | Compare flag. **SOPs and POPs only.** |
+| `pickable` | `false` | The COMP can be picked in a viewer. **COMPs only**; object COMPs (Geometry, Camera, Light) are created with it on, so there it serializes as `-pickable`. |
+| `python` | `true` | The operator's expressions are Python; `-python` means Tscript. |
 
 An importer ignores any flag name outside this table (it never assigns arbitrary attributes from a file), and additionally skips any flag the destination operator cannot carry - `componentCloneImmune` on a TOP, or `allowCooking` on anything that is not a COMP.
 
@@ -2229,16 +2287,18 @@ DAT content is only included when:
 
 ### Boilerplate Omission
 
-The text of an auto-created default docked compute DAT (the "Example Compute Shader" companion that TouchDesigner spawns alongside a `glslTOP` / `glslmultiTOP`) is **not serialized** while it still matches TD's default template; the operator's entry is still written. TD recreates the exact default on import, so omitting the text keeps the file smaller with no loss. A compute DAT whose shader has been edited away from the default is exported normally.
+The text of an auto-created default docked compute DAT (the "Example Compute Shader" companion that TouchDesigner spawns alongside a `glslTOP`, `glslmultiTOP`, `glslPOP` or `glsladvancedPOP`) is **not serialized** while it still matches the default of its host's own type (the TOPs, the POP and the advanced POP each ship a different one, read from a fresh operator of that type); the operator's entry is still written. TD recreates the exact default on import, so omitting the text keeps the file smaller with no loss. A compute DAT whose shader has been edited away from the default is exported normally.
 
 ---
 
 ## Operator Storage
 
-Every TouchDesigner operator has a `.storage` dictionary for persistent Python data. TDXN exports all serializable storage entries except known transient/internal keys used by Embody's runtime. Keys are written in sorted order. A non-finite float (`nan`, `inf`) is skipped with a debug log, never aborting the export. NumPy scalars and subclasses of the basic types (`np.float64`, an `IntEnum`) are written as the plain value and come back as plain Python values; a NumPy array is skipped like any other non-serializable value.
+Every TouchDesigner operator has a `.storage` dictionary for persistent Python data. TDXN exports all serializable storage entries except known transient/internal keys used by Embody's runtime. Keys are written in sorted order. A non-finite float (`nan`, `inf`) is skipped and named in the log like any other value no file can carry, never aborting the export. NumPy scalars and subclasses of the basic types (`np.float64`, an `IntEnum`) are written as the plain value and come back as plain Python values; a NumPy array is skipped like any other non-serializable value.
+
+A TDStoreTools container (the `DependDict` a `StorageManager` keeps its values in, a `DependList`, a `DependSet`) is written under the reserved storage key `$depend`, one entry per container: `{<key>: {$type: DependDict, $value: {...}}}`. Its contents follow [Value Serialization](#value-serialization); an item of a `DependDict` that no file can carry costs that item only. See [Import Behavior](#import-behavior) for how it comes back.
 
 !!! warning "Reserved keys"
-    A two-key mapping of exactly `$type` and `$value` is the wrapper the format uses for tuples, sets and bytes (see [Value Serialization](#value-serialization)); a user dictionary of that exact shape is reconstructed as the wrapped type on import. Any other dictionary containing `$type` is a plain dictionary.
+    A two-key mapping of exactly `$type` and `$value` is the wrapper the format uses for tuples, sets and bytes (see [Value Serialization](#value-serialization)); a user dictionary of that exact shape is reconstructed as the wrapped type on import. Any other dictionary containing `$type` is a plain dictionary. The storage key `$depend` belongs to the format: a key of that name in an operator's own storage is not exported.
 
 ### Per-COMP Storage Toggle
 
@@ -2273,7 +2333,7 @@ Python types that map directly to JSON are stored as-is. Non-JSON types use a `$
 | `set` | `{"$type": "set", "$value": [...]}` (sorted for determinism) |
 | `bytes` | `{"$type": "bytes", "$value": "<base64>"}` |
 
-Values that cannot be serialized to JSON (threading objects, operator references, custom class instances) are silently skipped during export.
+Values that cannot be serialized to JSON (threading objects, operator references, NumPy arrays, custom class instances) are left out of the file. The export says so once per session for each key and type, at WARNING: `Storage "<key>" on <path> holds a <type> a .tdxn cannot carry`; repeats log at DEBUG.
 
 ### Skipped Keys
 
@@ -2308,6 +2368,8 @@ On import, keys in `startup_storage` are restored via `storeStartupValue()`, whi
 ### Import Behavior
 
 Storage is restored during Phase 6a (after DAT content, before positions). Keys in `storage` are restored via `op.store(key, value)`. Keys in `startup_storage` are restored via `op.storeStartupValue(key, value)`. `$type` wrappers are deserialized back to their Python types. Unknown `$type` values are treated as plain dicts with a warning logged.
+
+Each entry of `$depend` is rebuilt as its TDStoreTools class and stored under its key. A `DependDict` already there (a `StorageManager` that initialised first holds on to its own) is refilled in place with the file's values, never replaced, and keys the file lacks are left as they are. A reader older than `$depend` restores it as one plain dictionary under that key and leaves the `StorageManager`'s own key unset, so the extension starts from its defaults.
 
 The [skip list](#skipped-keys) is applied on import as well: a skipped key found in a `.tdxn` is ignored rather than restored. A stale entry written by an older build therefore dies on the next round-trip instead of ratcheting forward forever.
 
@@ -2373,6 +2435,8 @@ When a parent COMP is exported and a child COMP has its own TDXN externalization
 
 **Mutually exclusive with `children`**: When `tdn_ref` is present, the operator definition does not contain a `children` array. The COMP's internal network is defined entirely in the referenced file.
 
+**A tag with no row is content**: the reference is written only when the externalizations table has a row for the child (this holds for `tox_ref` too). A COMP that carries the TDXN or TOX tag and has no row, such as a copy of a tracked COMP before the next Update gives it a file of its own, is written like any other COMP: its `children` go into the parent's file, and the export logs a **WARNING** naming it once per session. The save-time content checks and the dirty check use the same rule, so they look inside it. Embody v6.3.13 and earlier wrote such a COMP with neither a reference nor `children`, and it rebuilt empty.
+
 **Placement only**: the entry records how the COMP sits in its parent (name, type, built-in parameters and sequences, flags, position, size, color, comment, tags, storage, wires, dock) and carries **no `custom_pars`** and no custom-parameter sequences. The child's own file holds them at its root, and import [Phase 0](#import-process) creates them before the child's operators, so anything inside the COMP finds them while it builds. While the referenced file is missing from disk the entry keeps the copy, since it is the only one. A second copy in the parent was overwritten on every import and changed the parent file whenever a value changed.
 
 **Resolution**: On import, the importer creates the COMP shell (name, type, position, parameters, flags) and marks it with a `_pending_tdn_restore` storage key holding the ref path. [Phase 8.6](#import-process) then imports the referenced `.tdxn` into that shell **in the same import**, re-entering the importer so deeper nesting recurses naturally; an ancestor-chain guard refuses a true ref cycle (`A.tdxn` -> `B.tdxn` -> `A.tdxn`) while two sibling shells pointing at the same file both fill. A nested externalized COMP is therefore never left empty by an import - an empty shell reads as changed content and the next automatic export would overwrite the child's own good `.tdxn`.
@@ -2434,7 +2498,7 @@ Both strategies receive the same ownership treatment in parent `.tdxn` files - n
 
 COMPs that originate from the TouchDesigner palette (e.g. `abletonLink`, Widget components, anything under `Samples/Palette/`) are detected and marked with `"palette_clone": true`. Their children are **not** exported because TouchDesigner automatically recreates them from the palette source when the project loads.
 
-**Parameter handling for palette clones**: During export, parameters are compared against two baselines - the built-in default (`p.default`) and the clone source's actual value. If a parameter matches `p.default` but differs from the clone source, it is still exported. This prevents user-set values from being silently dropped when they happen to match the built-in default but not the clone source (e.g., a `buttontype` whose `p.default` is `"momentary"` but whose clone source is `"toggledown"`). The `clone` and `enablecloning` parameters are always excluded - TD auto-sets these during rebuild.
+**Parameter handling for palette clones**: During export, parameters are compared against two baselines - the built-in default (`p.default`) and the clone source's actual value. If a parameter matches `p.default` but differs from the clone source, it is still exported. This prevents user-set values from being silently dropped when they happen to match the built-in default but not the clone source (e.g., a `buttontype` whose `p.default` is `"momentary"` but whose clone source is `"toggledown"`). A custom parameter of a black-boxed palette clone that the file leaves at its default is set to that default on import, since the parameter comes from the clone master holding the master's value (the lister ships Allow Undo on; a clone with it off came back on through 6.3.13). The `clone` and `enablecloning` parameters are always excluded - TD auto-sets these during rebuild.
 
 #### Palette Detection
 
@@ -2577,8 +2641,9 @@ When `clear_first` is set, existing children are destroyed before import - **exc
 | 3.5 | **Drop removed companions** | A DAT TouchDesigner docked to a just-created operator is destroyed when the file has no entry for it and shows its author removed it: no host parameter that named it at creation names it now, or the file lists every child (Embody v6.3.13 or later) and the host's entry writes every parameter that names a companion. See [Children and Hierarchy](#children-and-hierarchy). |
 | 4 | **Set flags** | Operator flags are applied. Array entries without `-` prefix set the flag to `true`; entries with `-` prefix set to `false`. |
 | 5 | **Wire connections** | Operator and COMP connections are established. Source references are resolved (sibling name first, then full path). Array position equals input index. |
-| 6 | **Set DAT content** | Text or table data is loaded into DAT operators. |
-| 6a | **Restore storage** | Storage key-value pairs are restored via `op.store()`. `$type` wrappers are deserialized to Python types (tuple, set, bytes). |
+| 6 | **Set DAT content** | Text or table data is loaded into DAT operators. A Set Size table keeps its Rows and Cols, expressions included: TouchDesigner zeroes them and drops their expressions to constants when the cells are written, so an empty sized table (0 rows, 3 columns) once came back 0 by 0. |
+| 6a | **Restore storage** | Storage key-value pairs are restored via `op.store()`. `$type` wrappers are deserialized to Python types (tuple, set, bytes); `$depend` entries come back as TDStoreTools containers. |
+| 6b | **Lock parameters** | Each entry's [`read_only`](#read-only-parameters) is applied, after every value and sequence block is in. |
 | 7 | **Set positions** | Node positions, sizes, colors, and comments are applied (later phases still follow). Missing position defaults to `[0, 0]`. |
 | 7b | **Set docking** | Docking relationships between operators are restored; in a file from Embody v5.0.203 or later an entry with no `dock` is undocked. See [Docking](#docking). |
 | 7a | **Create annotations** | Annotations are created from the `annotations` array (top-level and per-COMP). Each annotation is created as an `annotateCOMP`, a utility operator unless its entry says otherwise, then its mode, title, body text, position, size, color, opacity, remaining `parameters`, tags and comment are set. |
@@ -2586,10 +2651,15 @@ When `clear_first` is set, existing children are destroyed before import - **exc
 | 8.5 | **Restore TOX content** | `.tox` content is loaded into `tox_ref` shells so their internals are present immediately after import. |
 | 8.6 | **Restore nested TDXN content** | `tdn_ref` shells are imported from their own `.tdxn` files (recursively, with an ancestor-chain cycle guard) so their internals are present immediately after import. Skipped by startup reconstruction and the post-save restore, whose own depth-sorted loops import every tracked TDXN COMP exactly once. See [COMP References](#comp-references-tdn_ref). A rebuilt shell that the externalizations table tracks gets its `_tdn_rel_path` recovery pointer back. |
 | 9 | **Apply target COMP properties** | The target COMP's own type, custom and built-in parameters, flags, color, tags, and comment are applied - last, so extension reinit triggered by recreating source DATs cannot overwrite them. |
+| 9.4 | **Initialise failed extensions** | An extension that was read while its COMP was still being built (by a bind, an expression or another extension) raises on what is not there yet; TouchDesigner then leaves the slot empty and does not try again. Every COMP this import built that has a script error of its own and an extension slot that names a class but holds no instance is initialised again (not while the target's cooking is off, and never a COMP whose own cooking is off). The result lists the ones that still fail as `extensions_failed`. |
 | 9.5 | **Recook stale errors** | An operator that cooked before its input was wired, or before the DAT its expression reads was filled, keeps that error until it cooks again. Operators this import created that still report an error and have an input or an expression are force-cooked (never a COMP, and not while the target's cooking is off). The result lists any still in error as `still_erroring`; startup reconstruction and the post-save restore cook those once more after every COMP is rebuilt, for operators that read into a nested TDXN COMP. |
 | 10 | **Warn about locked non-DATs** | Locked TOP/CHOP/SOP/POP operators this import created are logged with their source, after every wire (the target COMP's own external wires included) is restored. The lock is preserved but the frozen data is not (see [Lock Flag Limitation](#lock-flag-limitation)). Startup reconstruction and the post-save restore log only the count, since nested shells are not filled yet. |
 
 The importer accepts either a full `.tdxn` document (with metadata) or just the `operators` array directly.
+
+### Unapplied Parameters
+
+A value, expression, bind or lock the file sets on a parameter the operator does not have is reported, not dropped: one `WARNING` per operator (the first ten, then a count) and an `unapplied_parameters` entry in the import result, `{operator path: [parameter names]}`. The usual causes are a parameter this TouchDesigner build no longer has, a black-boxed palette clone whose master lacks a custom parameter, and a C++ operator (`cplusplusTOP` and its family) whose parameters belong to a plugin that has not loaded. For a C++ operator the importer cooks it once and tries again before reporting. If the plugin is missing, the values stay in the file only until the next export of that operator, which cannot write parameters the operator does not have.
 
 ### Extension Initialization Timing
 
@@ -2689,6 +2759,7 @@ For most networks, export -> import -> re-export produces identical `.tdxn` outp
 - Constant OP-reference strings as authored, including unresolved names and patterns (see [OP-Reference Values](#op-reference-values))
 - Custom parameter definitions (all fields, all styles)
 - Flags, connections, positions, sizes, colors, comments, tags
+- Built-in parameter locks (`read_only`) and the values behind them
 - Operator storage (serializable entries only - see [Operator Storage](#operator-storage))
 - Annotations (mode, title, body text, position, size, color, opacity, every other parameter on the annotation's own pages that differs from a new annotation's, expressions, tags, comment, the utility flag)
 - DAT text and table content (byte-for-byte when `include_dat_content` is `true`)
@@ -2715,7 +2786,6 @@ The following are never exported and are not considered a loss:
 
 - **Export-mode parameters** - set by the exporting operator, not the parameter itself
 - **Header style, and constants on Pulse / Momentary parameters** - no persistent state (an expression or bind on a Pulse / Momentary is exported)
-- **Read-only parameters** - cannot be set on import
 - **COMP externalization parameters** (`externaltox`, `reloadtox`) - COMP `.tox` externalization is managed separately by Embody
 - **Transient storage keys** - runtime state used by Embody (`envoy_running`, `_git_root`, etc.)
 - **Non-serializable storage values** - threading objects, operator references, custom class instances
@@ -2739,12 +2809,15 @@ Developers should ignore unknown fields when parsing TDXN documents. This ensure
 | Missing connection source (operator not found) | Skip that connection, log a warning. |
 | Unrecognized custom parameter `style` | Skip that parameter definition, log a warning. |
 | Unrecognized flag name | Ignore it. |
+| Parameter the operator does not have | Skip it, log one warning per operator, list it in `unapplied_parameters`. See [Unapplied Parameters](#unapplied-parameters). |
+| Extension that fails to initialise after the import | Log a warning, list the COMP in `extensions_failed`. |
 | Invalid parameter value type | Attempt type coercion; if impossible, skip with a warning. |
 | Version mismatch (`version`, `td_build`) | Proceed with import. For `version`, log a warning only when the file is newer than the running build; older or equal versions are silent. For `td_build`, log an informational message. |
 | Target COMP type mismatch (`type` vs destination) | Log a warning, proceed with import. The file's `type` field is informational - import does not change the destination COMP's type. |
 | Unknown `$t` template reference | Log a warning, skip that page. |
 | Missing `type_defaults` entry for a type | No-op (operator uses its own properties). |
-| Non-serializable storage value on export | Skip that value, log at DEBUG level. |
+| Non-serializable storage value on export | Skip that value; WARNING once per session for each key and type, DEBUG after. |
+| An operator that cannot be read during an asynchronous export | The export fails as a whole and writes no file. |
 | Unknown `$type` in storage on import | Treat as plain dict, log a warning. |
 | Failed `store()` call on import | Skip that key, log a warning. |
 

@@ -646,3 +646,43 @@ class TestAutosave(EmbodyTestCase):
             self.assertFalse(self.embody_ext._autosaveEnabled())
         finally:
             p.val = old
+
+    def test_a_copy_moves_into_its_own_file_when_it_gets_a_row(self):
+        """Tag and no row: the copy is content of its parent's file. The
+        row an Update gives it turns that into a reference, and the parent
+        reads dirty until its file says so (issue #209)."""
+        import hashlib
+        ext = self.embody_ext
+        load = self.embody.op('TDXNExt').module.tdxn_load
+        parent, child = self._make_nested_tdxn('cp_parent', 'cp_child')
+        files = dict(self._tdxn_cleanup)
+
+        def entry(name):
+            doc = load(Path(files[parent.path]).read_text(encoding='utf-8'))
+            return [o for o in doc['operators'] if o['name'] == name][0]
+
+        def digest(path):
+            return hashlib.sha1(Path(path).read_bytes()).hexdigest()
+
+        original = digest(files[child.path])
+        copy = parent.copy(child, name='cp_copy')
+        self.assertTrue(ext._isTDXNDirty(parent))
+        self.assertTrue(ext.saveTDXN(parent.path))
+        self.assertEqual(
+            [c['name'] for c in entry('cp_copy')['children']], ['inner'])
+        self.assertNotIn('tdn_ref', entry('cp_copy'))
+        self.assertFalse(ext._isTDXNDirty(parent))
+
+        ext.externalizeImmediate(copy)      # what the Update sweep does
+        rel = ext._getStrategyFilePath(copy.path, 'tdn')
+        own = str(ext.buildAbsolutePath(rel))
+        self._tdxn_cleanup.append((copy.path, own))
+        self.assertNotEqual(own, files[child.path])
+        self.assertTrue(os.path.isfile(own))
+        self.assertTrue(ext._isTDXNDirty(parent),
+                        'its file still holds the copy')
+        self.assertTrue(ext.saveTDXN(parent.path))
+        self.assertEqual(entry('cp_copy').get('tdn_ref'), rel)
+        self.assertNotIn('children', entry('cp_copy'))
+        self.assertFalse(ext._isTDXNDirty(parent))
+        self.assertEqual(digest(files[child.path]), original)

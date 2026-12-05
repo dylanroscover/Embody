@@ -54,7 +54,14 @@ _TDXN_FINGERPRINT_FLAGS = (
     'bypass', 'lock', 'display', 'render', 'viewer', 'expose',
     'allowCooking', 'cloneImmune', 'componentCloneImmune',
     'showCustomOnly', 'showDocked',
+    'export', 'template', 'compare', 'pickable', 'python',
 )
+
+
+class _BoundaryTags(frozenset):
+    """_extBoundaryTags' value: the boundary tags, plus `tracked`, the
+    paths that hold a .tdxn or .tox row."""
+    tracked: Optional[frozenset] = None
 
 
 class EmbodyExt:
@@ -6618,6 +6625,10 @@ class EmbodyExt:
         for comps where they are registered: the export no longer serializes
         their session values, so a status flip must not mark the COMP dirty
         and trigger a byte-identical main-thread re-export.
+        A lock (readOnly) is read only on the parameters already listed: on
+        every parameter it costs 1.5 us each, 60% on top of a sweep
+        (measured 2026-12-03), so locking a parameter that sits at its
+        default does not dirty the COMP by itself.
         """
         skip = set()
         shortcut = EmbodyExt._registryShortcut(operator)
@@ -6637,7 +6648,7 @@ class EmbodyExt:
                     v = p.bindExpr
                 else:
                     v = p.val
-                out.append((p.name, mode, str(v)))
+                out.append((p.name, mode, str(v), bool(p.readOnly)))
             except Exception:
                 # A single unreadable par must not break dirty detection.
                 continue
@@ -6699,10 +6710,11 @@ class EmbodyExt:
     @staticmethod
     def _customDefsFingerprint(comp) -> tuple:
         """Custom-parameter DEFINITIONS: a freshly appended par sits at its
-        default, so the value fingerprint never sees it."""
+        default, so the value fingerprint never sees it. Page names lead:
+        a page with no parameters is written too."""
         try:
             attrs = EmbodyExt._DEF_FINGERPRINT_ATTRS
-            return tuple(sorted(
+            return (tuple(pg.name for pg in comp.customPages),) + tuple(sorted(
                 (p.name, p.page.name) + tuple(
                     str(getattr(p, a, '')) for a in attrs)
                 for p in comp.customPars))
@@ -6735,6 +6747,7 @@ class EmbodyExt:
         (embodyOwnedPaths); untagged, Embody was ~600 ops walked per sweep.
         """
         parts = []
+        tracked = getattr(ext_tags, 'tracked', None)
         # The root COMP's own parameters are part of its TDXN export, so a
         # top-level parameter edit must change the fingerprint. (Without this,
         # only structural/layout changes were detected -- param edits on a TDXN
@@ -6789,9 +6802,10 @@ class EmbodyExt:
                 except Exception:
                     pass
             # A separately externalized child is REFERENCED, not embedded:
-            # TDXNExt emits tdn_ref/tox_ref for a TAGGED child and stops, so
-            # its content is not in this file and must not move this
-            # fingerprint. The tag is that authority -- tdxn_paths alone
+            # TDXNExt emits tdn_ref/tox_ref for a TAGGED child with a row
+            # (_ownFileRef) and stops, so its content is not in this file
+            # and must not move this fingerprint. Tag and row are that
+            # authority (ext_tags.tracked) -- tdxn_paths alone
             # under-reports (_getTDXNStrategyComps omits Embody, its ancestors
             # and its descendants), which made /embody re-walk the entire
             # Embody subtree: 188ms in one frame, plus a byte-identical
@@ -6803,7 +6817,8 @@ class EmbodyExt:
             # re-baselining would silently drop real dirt (2026-07-20).
             is_separate = (
                 (ext_tags is not None and c.isCOMP
-                 and not ext_tags.isdisjoint(c.tags))
+                 and not ext_tags.isdisjoint(c.tags)
+                 and (tracked is None or c.path in tracked))
                 or (tdxn_paths is not None and c.path in tdxn_paths))
             is_embedded_comp = c.isCOMP and not is_separate
             if not c.isCOMP or is_embedded_comp:
@@ -6876,14 +6891,19 @@ class EmbodyExt:
         return any(t in tags for t in self._tdxnTags())
 
     def _extBoundaryTags(self) -> frozenset:
-        """Tags that mark a child COMP as managed by its OWN file.
+        """Tags that mark a child COMP as managed by its OWN file, with
+        `.tracked`: the paths the table holds a .tdxn or .tox row for.
 
         The fingerprint's recursion boundary must be the exporter's, or the
         two disagree about what a .tdxn actually contains -- see
-        TDXNExt._hasTDXNTag / _hasTOXTag, which stop the export at exactly
-        these tags.
+        TDXNExt._ownFileRef, which stops the export at a tagged COMP only
+        where a row names its file (a copy keeps its source's tag until
+        Update gives it one). The rows are TDXNExt._ownFiles', read raw:
+        _getTDXNPaths omits Embody's own subtree.
         """
-        return frozenset(self._tdxnTags() | {self.my.par.Toxtag.eval()})
+        tags = _BoundaryTags(self._tdxnTags() | {self.my.par.Toxtag.eval()})
+        tags.tracked = frozenset(self.my.ext.TDXN._ownFiles())
+        return tags
 
     @property
     def _tdn_fingerprints(self) -> dict:
@@ -12669,8 +12689,9 @@ class EmbodyExt:
         """Storage a TDXN COMP's .tdxn will not hold (Embed Storage off).
 
         Returns [(comp_path, [(op_path, [keys])])], each op once. Walks the
-        DAT finders' export scope (_isInTDXNExportScope) and skips TOX-tagged
-        targets: a .tox keeps its own storage. A nested TDXN shell counts as
+        DAT finders' export scope (_isInTDXNExportScope) and skips targets
+        with their own .tox (TDXNExt._ownFileRef): a .tox keeps its own
+        storage. A nested TDXN shell counts as
         a descendant of its TDXN parent -- the parent's strip/restore rebuilds
         it -- never as a root of its own row (issue #109).
         """
@@ -12695,7 +12716,7 @@ class EmbodyExt:
                 if target.path == comp_path:
                     if self._isNestedTDXNShell(comp, tdxn_paths):
                         continue
-                elif (self.my.ext.TDXN._hasTOXTag(target)
+                elif (self.my.ext.TDXN._ownFileRef(target)[0] == 'tox_ref'
                         or (target.path in tdxn_paths
                             and self._embedsStorage(target))
                         or not self._isInTDXNExportScope(
@@ -12835,7 +12856,8 @@ class EmbodyExt:
             except Exception as e:
                 self.Log(f'Could not schedule the unbacked DAT filing: {e}',
                          'WARNING')
-        at_risk_storage = self._findAtRiskStorage()
+        with self.my.ext.TDXN._frozenOwnFiles():
+            at_risk_storage = self._findAtRiskStorage()
         if at_risk_storage:
             self._reportAtRiskStorage(at_risk_storage)
 
@@ -12875,7 +12897,9 @@ class EmbodyExt:
         safety_par = getattr(self.my.par, 'Tdxndatsafety', None)
         if safety_par is None or safety_par.eval() != 'externalize':
             return
-        dats = [d for _, found in self._findUnbackedDATs() for d in found]
+        with self.my.ext.TDXN._frozenOwnFiles():
+            dats = [d for _, found in self._findUnbackedDATs()
+                    for d in found]
         if not dats:
             return
         count = self._externalizeDATs(dats)

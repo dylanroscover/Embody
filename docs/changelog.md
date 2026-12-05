@@ -1,5 +1,14 @@
 # Changelog
 
+## v6.3.14
+
+A third pass on issue #209: copies, flags and extensions come back after a rebuild.
+
+- **A copy keeps its contents.** A copy of an externalized COMP, tagged but not yet given its own file, was written empty. It now goes into its parent's `.tdxn`, with a warning, until Update gives it a file.
+- **Flags and tables.** The CHOP export flag and the template, compare, pickable and python flags round-trip (`get_op_flags` and `set_op_flags` take them too). A Set Size table keeps its Rows and Cols.
+- **Extensions and plugins.** An extension that failed while its network was being built is initialized again after the import. Parameters a C++ plugin adds are applied once it has loaded, or named in a warning.
+- **Fixes.** `StorageManager` storage round-trips; a background export that cannot read an operator writes no file; an empty custom page, a Re-Init Extensions expression and a value a hair from its default survive. +38 tests.
+
 ## v6.3.13
 
 What v6.3.11 left open in issue #209.
