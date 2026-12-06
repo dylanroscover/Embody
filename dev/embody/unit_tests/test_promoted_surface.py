@@ -59,8 +59,9 @@ PROMOTED_CEILING = {
     "ConvoyExt": 5,
     # WP4 wave 4d: 11 wiring methods demoted. The 5 kept are the
     # documented, user-facing surface: ExportNetwork, ImportNetwork,
-    # ExportNetworkAsync, DiffLiveVsDisk, DiffAllLiveVsDisk.
-    "TDXNExt": 5,
+    # ExportNetworkAsync, DiffLiveVsDisk, DiffAllLiveVsDisk. 6.3.15 adds
+    # VerifyRoundTrip, the self-check behind the verify_roundtrip tool.
+    "TDXNExt": 6,
     "UpdaterExt": 5,
     "CatalogManagerExt": 2,
     # WP4 wave 4a: both UI extensions demoted to zero promoted members. Every

@@ -97,6 +97,7 @@ EXPECTED_ENVOY_TOOLS = [
     'set_parameter',
     'update_embody',
     'update_task',
+    'verify_roundtrip',
 ]
 
 # Served bridge-side; present in tools/list even when TD is down.

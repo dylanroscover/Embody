@@ -36,13 +36,15 @@ Walk every operator (and nested COMP) in the TDXN. Classify:
    prefix: a community network can name its own shortcut `TDEvil`. The carve-out is sound only
    because community paste strips `opshortcut` on EVERY path (live and inert, nodes and
    `type_defaults`), so a pasted network can never register one of those names itself.
-5. `storage_payloads` - non-empty `storage` / `startup_storage` on any operator (restored on import;
-   can carry pickled/callable state).
+5. `storage_payloads` - non-empty `storage` / `startup_storage` on any operator or annotation entry
+   (restored on import; can carry pickled/callable state).
 6. `denylisted_types` - operators whose type is on the IO/network denylist (overlaps web_ops; this
    count is the raw denylisted-op tally).
 7. `traversal_paths` - `file` / `syncfile` (and similar path) params holding an ABSOLUTE path or a
    `..` traversal segment -> disk read/write + SSRF/exfiltration even with zero Python.
-8. `external_refs` - COMPs using `tdn_ref` / `tox_ref` (mutually exclusive with inlined `children`):
+8. `external_refs` - COMPs using `tdn_ref` / `tox_ref` (mutually exclusive with inlined `children`),
+   or carrying a non-empty `externaltox` parameter (applied on import; TouchDesigner loads that .tox
+   when the project next opens):
    they reference EXTERNAL .tdxn/.tox content NOT present in this payload, so it cannot be scanned.
    Legitimate inside a user's own Embody project, but a community SUBMISSION must be self-contained:
    the submit pipeline REJECTS any TDXN with `external_refs > 0` (not self-contained), and the Embody
@@ -127,10 +129,16 @@ gap can never go quiet.
    both scanners visit the `annotations` list of the root and of every COMP. They flag an
    expression under any name there; the importer ignores a name that is not the annotation's own.
    Detection changed, so `scanner_version` moved to `v6-scan-2` / `v6-scan-ts-2` with it.
+   An `externaltox` parameter joined surface 8 on 2026-12-05 (`external_ref_externaltox`): from
+   Embody 6.3.15 the exporter writes that path for a COMP it does not track, and the importer
+   always applied one. `scanner_version` moved to `v6-scan-3` / `v6-scan-ts-3`.
+   An annotation entry's `storage` joined surface 5 in the same version (`annotation_storage`):
+   from Embody 6.3.15 the exporter writes it where it differs from a new annotation's and the
+   importer restores it like an operator's.
 
 ## Cross-impl agreement
 `scanner-ts` and `scanner.py` run the SAME fixtures in CI and must return identical `verdict` +
-`counts` (28 fixtures, byte-mirrored between the two directories). Fixtures include evasion
+`counts` (29 fixtures, byte-mirrored between the two directories). Fixtures include evasion
 cases (code hidden in an expression, in storage, in a nested COMP, via dynamic attr access, a
 flat `ext0object`, an attacker-named `TDEvil` shortcut) - a single-surface scanner that misses
 these FAILS the suite.

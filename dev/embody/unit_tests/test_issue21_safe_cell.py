@@ -303,7 +303,7 @@ class TestIssue21PreSaveBoundary(EmbodyTestCase):
 
         # Track which strip calls happened
         strip_calls = []
-        def crashing_strip(self_, comp):
+        def crashing_strip(self_, comp, exporting=None):
             strip_calls.append(comp.path if comp else '<None>')
             if len(strip_calls) == 2:
                 raise Exception("simulated mid-strip crash (Tier 1.5 test)")

@@ -1,6 +1,6 @@
 # Testing
 
-Embody includes a comprehensive automated test suite with **172 test suites** and **6,028 tests** (the three agent-tier suites run only on request) covering core externalization, MCP tools, TDXN format, the community/Collection safe-import path, the auto-save checkpoint engine, Envoy server/session coordination, launch/config generation, install/uninstall paths, and palette catalogs. Tests run inside TouchDesigner using a custom test runner with sandbox isolation; the pure-Python suites also run under pytest, and about twenty run only there.
+Embody includes a comprehensive automated test suite with **173 test suites** and **6,114 tests** (the three agent-tier suites run only on request) covering core externalization, MCP tools, TDXN format, the community/Collection safe-import path, the auto-save checkpoint engine, Envoy server/session coordination, launch/config generation, install/uninstall paths, and palette catalogs. Tests run inside TouchDesigner using a custom test runner with sandbox isolation; the pure-Python suites also run under pytest, and about twenty run only there.
 
 ## Running Tests
 
@@ -263,7 +263,7 @@ AI-client connectivity tier, listed separately under
 | `test_thread_safety_guards` | 7 | Runtime guards from the 2026-08-17 Derivative threading advisory; TD-import-free, so they also run on the pytest matrix |
 | `test_project_externalize_scope` | 49 | Externalize Full Project keeps Embody and system COMPs out (issue #176) |
 
-### MCP Tools (24 suites, 472 tests)
+### MCP Tools (24 suites, 475 tests)
 
 | Suite | Tests | Coverage |
 |-------|-------|----------|
@@ -278,7 +278,7 @@ AI-client connectivity tier, listed separately under
 | `test_mcp_project_performance` | 14 | Project-level FPS, memory, hotspots |
 | `test_mcp_parameters` | 16 | Get/set parameters, modes, expressions |
 | `test_mcp_top_capture` | 15 | TOP image capture (format, quality, resolution) + black/flat/transparent quality verdict |
-| `test_mcp_tdxn_tools` | 12 | `read_tdn`, `export_network`/`import_network` round-trip |
+| `test_mcp_tdxn_tools` | 15 | `verify_roundtrip`, `read_tdn`, `export_network`/`import_network` round-trip |
 | `test_mcp_batch` | 9 | Batched multi-operation requests |
 | `test_mcp_connections` | 10 | Wiring operators together |
 | `test_mcp_code_execution` | 7 | Executing Python in TD |
@@ -292,7 +292,7 @@ AI-client connectivity tier, listed separately under
 | `test_shader_diagnostics` | 16 | GLSL compile failures surfaced on `get_op_errors` (TD only warns; the details live in the Info DAT) |
 | `test_mcp_describe_op_type` | 10 | `describe_op_type`: the parameter catalog for an operator type |
 
-### TDXN Format (25 suites, 976 tests)
+### TDXN Format (26 suites, 1090 tests)
 
 | Suite | Tests | Coverage |
 |-------|-------|----------|
@@ -300,7 +300,8 @@ AI-client connectivity tier, listed separately under
 | `test_tdxn_file_io` | 109 | TDXN file output, per-comp splitting, tdn_ref / tox_ref pointers, the save cycle |
 | `test_tdxn_helpers` | 120 | TDXN serialization utility functions, locked-content source classification and Switch to TOX |
 | `test_tdxn_export_import` | 68 | Network export/import + storage round-trip |
-| `test_tdxn_roundtrip_fidelity` | 50 | Round trips judged by the live network before and after, not by re-export: parameter modes, creation state, clones, storage values, stale errors |
+| `test_tdxn_roundtrip_fidelity` | 130 | Round trips judged by the live network before and after, not by re-export: parameter modes, creation state, clones, storage values, stale errors, exports, menus, plugin parameters |
+| `test_tdxn_verify` | 34 | The round-trip differ behind `verify_roundtrip`: what it compares, what it leaves out, and losses it must report |
 | `test_tdxn_crash_safety` | 50 | Atomic writes, backup rotation, validation |
 | `test_tdxn_sequences` | 31 | Parameter / operator sequence round-trip |
 | `test_tdxn_diff_engine` | 25 | TDXN structural diff engine |

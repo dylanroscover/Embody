@@ -2,16 +2,16 @@
 Test suite: TDXN round-trip fidelity, judged by an INDEPENDENT oracle.
 
 Every test here exports a network, imports it into a fresh COMP and compares
-the two LIVE networks: every parameter (mode, expression, bind, value) and
-every operator's flags, wires, dock, tags, position, size, colour, comment,
-DAT text and storage, read straight from TD. Nothing is compared through the exporter's own output
-or its skip tables: an oracle that shares the implementation's exclusions
-cannot see what the implementation drops.
+the two LIVE networks through tdxn_verify, the differ the product ships: it
+reads every parameter, flag, wire, custom page and definition straight from
+TD, never through the exporter's output or its skip tables. An oracle that
+shares the implementation's exclusions cannot see what the implementation
+drops.
 
 Born from issue #209 (Function Store, 2026-12-02): an outside comparator run
 over a 3,700-operator project found six losses the example-based suites had
-never asked about. The exclusions below are this suite's own, each with its
-reason; adding one is a statement that the loss is intended.
+never asked about. The differ's few exclusions are in tdxn_verify, each with
+its reason; adding one is a statement that the loss is intended.
 """
 
 import enum
@@ -22,24 +22,6 @@ try:
     EmbodyTestCase = runner_mod.EmbodyTestCase
 except (AttributeError, NameError):
     pass  # EmbodyTestCase already injected by test runner
-
-
-# Built-in pars the round trip deliberately does not carry.
-ORACLE_EXCLUDED_PARS = {
-    'externaltox',   # Embody-managed; a tox_ref entry restores it
-    'pageindex',     # UI state: which parameter page tab is showing
-}
-
-
-# Flags are every attribute an operator lets Python set to a bool, read off
-# a throwaway of its type: a fixed list here was the exporter's own list, and
-# hid a CHOP's export flag from this suite (issue #209, round 3). These three
-# are UI state.
-ORACLE_UI_FLAGS = {'current', 'selected', 'activeViewer'}
-_oracle_flags = {}
-
-# DAT types whose text is authored (others compute theirs).
-ORACLE_TEXT_TYPES = ('textDAT', 'tableDAT')
 
 
 class Colour(enum.IntEnum):
@@ -64,101 +46,13 @@ class TestTDXNRoundtripFidelity(EmbodyTestCase):
 
     # --- the oracle --------------------------------------------------------
 
-    def _par_state(self, p):
-        """What an author set on one parameter, read from TD alone."""
-        mode = p.mode
-        if mode == self.modes.EXPRESSION:
-            return ('EXPRESSION', p.expr)
-        if mode == self.modes.BIND:
-            return ('BIND', p.bindExpr)
-        if mode == self.modes.EXPORT:
-            return ('EXPORT', None)  # the value is the exporting CHOP's
-        if p.isPulse or p.isMomentary:
-            return ('CONSTANT', None)  # a constant pulse carries no state
-        val = p.val
-        if isinstance(val, float):
-            val = round(val, 9)  # the file keeps 10 decimals
-        return ('CONSTANT', val)
-
-    @staticmethod
-    def _drop_pending_error():
-        """A TD getter can hand back a value with an error still set; the
-        next C call then raises SystemError in its place. Take it here."""
-        try:
-            ''.startswith('')
-        except SystemError:
-            pass
+    @property
+    def verify(self):
+        """Resolved every access, like the extension."""
+        return self.embody.op('tdxn_verify').module
 
     def _flags(self, o):
-        """Names of the bool attributes Python can set on o's type."""
-        names = _oracle_flags.get(o.OPType)
-        if names is None:
-            names = []
-            probe = self.sandbox.create(o.OPType, 'oracle_flag_probe')
-            try:
-                for a in dir(probe):
-                    if a.startswith('_') or a in ORACLE_UI_FLAGS:
-                        continue
-                    try:
-                        v = getattr(probe, a)
-                    except Exception:
-                        v = None
-                    self._drop_pending_error()
-                    if not isinstance(v, bool):
-                        continue
-                    try:
-                        setattr(probe, a, v)
-                        names.append(a)
-                    except Exception:
-                        pass
-                    self._drop_pending_error()
-            finally:
-                probe.destroy()
-            _oracle_flags[o.OPType] = names
-        return names
-
-    def _op_state(self, root, o):
-        """What an author sets on one operator besides its parameters."""
-        def rel(x):
-            if x is None:
-                return None
-            return '.' if x == root else root.relativePath(x)
-        state = {
-            'flags': {f: getattr(o, f) for f in self._flags(o)},
-            'inputs': [[(rel(c.owner), c.index) for c in conn.connections]
-                       for conn in o.inputConnectors],
-            'dock': rel(o.dock),
-            'tags': sorted(o.tags),
-            'position': (o.nodeX, o.nodeY),
-            'size': (o.nodeWidth, o.nodeHeight),
-            'color': tuple(round(c, 3) for c in o.color),
-            'comment': o.comment,
-            'storage': dict(o.storage),
-        }
-        if o.OPType in ORACLE_TEXT_TYPES:
-            state['text'] = o.text
-        if o.isCOMP:
-            state['pages'] = [pg.name for pg in o.customPages]
-        return state
-
-    def _live_state(self, root):
-        """{relative op path: (type, parameters, operator state)} for root
-        and its subtree. The root carries parameters only: the copy is a
-        different COMP in a different place."""
-        state = {}
-        for o in [root] + root.findChildren(includeUtility=True):
-            pars = {}
-            for p in o.pars():
-                if p.name in ORACLE_EXCLUDED_PARS:
-                    continue
-                # read-only is authored too: a locked parameter is state
-                pars[p.name] = self._par_state(p) + (bool(p.readOnly),)
-            if o == root:
-                state['.'] = (o.OPType, pars, {})
-            else:
-                state[root.relativePath(o)] = (
-                    o.OPType, pars, self._op_state(root, o))
-        return state
+        return self.verify.flagNames(o, self.sandbox)
 
     def _roundtrip(self, src, name='rt_dst'):
         doc = self.tdn.ExportNetwork(
@@ -175,22 +69,11 @@ class TestTDXNRoundtripFidelity(EmbodyTestCase):
         return dst
 
     def _assert_same_network(self, src, dst):
-        a, b = self._live_state(src), self._live_state(dst)
-        self.assertEqual(sorted(a), sorted(b), 'operators differ')
-        diffs = []
-        for path in sorted(a):
-            (atype, apars, aop), (btype, bpars, bop) = a[path], b[path]
-            if atype != btype:
-                diffs.append(f'{path}: type {atype} -> {btype}')
-            for pn in sorted(set(apars) | set(bpars)):
-                if apars.get(pn) != bpars.get(pn):
-                    diffs.append(
-                        f'{path}.{pn}: {apars.get(pn)} -> {bpars.get(pn)}')
-            for key in sorted(set(aop) | set(bop)):
-                if aop.get(key) != bop.get(key):
-                    diffs.append(
-                        f'{path} {key}: {aop.get(key)!r} -> {bop.get(key)!r}')
-        self.assertEqual([], diffs, 'lost in the round trip:\n' + '\n'.join(diffs))
+        v = self.verify
+        diffs = v.diff(v.snapshot(src, self.sandbox),
+                       v.snapshot(dst, self.sandbox))
+        self.assertEqual([], diffs, 'lost in the round trip:\n'
+                         + '\n'.join(v.describe(d) for d in diffs))
 
     # --- issue #209 finding 2: Pulse expressions and binds -----------------
 
@@ -1117,7 +1000,8 @@ class TestTDXNRoundtripFidelity(EmbodyTestCase):
     def test_only_a_dat_td_made_with_the_host_is_a_companion(self):
         """A merge leaves what was there alone: a DAT of the user's own
         that a new host docks is never noted, so never removed. A host
-        whose companions no parameter names says nothing about them."""
+        whose companions no parameter names has nothing left to write, so
+        its entry has said all it can (a Sync Out CHOP's info DAT)."""
         import types
         tdn = self.tdn
         own = types.SimpleNamespace(
@@ -1131,7 +1015,7 @@ class TestTDXNRoundtripFidelity(EmbodyTestCase):
             noted = list(tdn._spawned_docks)
         finally:
             tdn._spawned_docks = prev
-        self.assertEqual(noted, [('/p/host', '/p/glsl1_info', [], False)])
+        self.assertEqual(noted, [('/p/host', '/p/glsl1_info', [], True)])
 
     def test_a_generator_that_is_not_a_plain_version_proves_nothing(self):
         lists = self.tdn._listsEveryChild
@@ -1212,7 +1096,7 @@ class TestTDXNRoundtripFidelity(EmbodyTestCase):
         retry."""
         import types
         tdn = self.tdn
-        fake = types.SimpleNamespace(OPType='noSuchTypeTOP')
+        fake = types.SimpleNamespace(opType='noSuchTypeTOP')
         failed = set(tdn._creation_probe_failed)
         try:
             state, logged = self._logged(lambda: tdn._creationState(fake))
@@ -1476,7 +1360,7 @@ class TestTDXNRoundtripFidelity(EmbodyTestCase):
             o = self.sandbox.create(t, 'census')
             extra = set(self._flags(o)) - table - {'textFormat'}
             if extra:
-                unwritten[o.OPType] = sorted(extra)
+                unwritten[o.opType] = sorted(extra)
             o.destroy()
         self.assertEqual(unwritten, {})
 
@@ -2074,3 +1958,1060 @@ class TestTDXNRoundtripFidelity(EmbodyTestCase):
                 py.unlink()
             if folder.is_dir() and not any(folder.iterdir()):
                 folder.rmdir()
+
+    # --- issue #209 round 4: a CHOP's exports bind only as its flag turns on
+
+    def _exporter(self, parent, name, target, value):
+        """A Constant CHOP exporting `value` to `target` ('path:parameter')."""
+        ch = parent.create(constantCHOP, name)
+        ch.par.exportmethod = 'autoname'
+        ch.par.name0 = target
+        ch.par.value0 = value
+        ch.export = True
+        return ch
+
+    def _driven(self, par):
+        return (par.mode, par.eval())
+
+    def test_a_chop_that_exports_through_a_table_drives_again(self):
+        """The flag was set before the table had its rows, so it came back
+        on with nothing driven, and TD never looks again (Function Store's
+        three feedback components)."""
+        src = self.sandbox.create(baseCOMP, 'tbl_export_src')
+        src.create(transformTOP, 'xf')
+        src.create(tableDAT, 'map').text = (
+            'name\tindex\tpath\tparameter\nchan1\t0\txf\trotate\n')
+        ch = src.create(constantCHOP, 'drive')
+        ch.par.name0 = 'chan1'
+        ch.par.value0 = 30
+        ch.par.exportmethod = 'datindex'
+        ch.par.exporttable = 'map'
+        ch.export = True
+        self.assertEqual(self._driven(src.op('xf').par.rotate),
+                         (self.modes.EXPORT, 30), 'test setup')
+        dst = self._roundtrip(src, 'tbl_export_dst')
+        self.assertEqual(self._driven(dst.op('xf').par.rotate),
+                         (self.modes.EXPORT, 30))
+        self._assert_same_network(src, dst)
+
+    def test_an_export_from_outside_drives_a_rebuilt_comp_again(self):
+        """Rebuilding a COMP destroys the operator a CHOP beside it drives;
+        the CHOP is told to bind again."""
+        host = self.sandbox.create(baseCOMP, 'outside_live')
+        scene = host.create(baseCOMP, 'scene')
+        scene.create(transformTOP, 'xf')
+        self._exporter(host, 'drive', 'scene/xf:rotate', 12)
+        self.assertEqual(self._driven(scene.op('xf').par.rotate),
+                         (self.modes.EXPORT, 12), 'test setup')
+        doc = self.tdn.ExportNetwork(
+            root_path=scene.path, output_file=None, interactive=False)['tdn']
+        r = self.tdn.ImportNetwork(
+            target_path=scene.path, tdn=doc, clear_first=True)
+        self.assertTrue(r.get('success'), r.get('error'))
+        self.assertEqual(self._driven(scene.op('xf').par.rotate),
+                         (self.modes.EXPORT, 12))
+
+    def test_an_export_from_outside_survives_the_strip_at_save(self):
+        """The save strips first and rebuilds later; the open rebuilds a COMP
+        the .toe holds empty. The CHOP's path waits on the COMP, as an
+        outside wire does."""
+        host = self.sandbox.create(baseCOMP, 'outside_strip')
+        scene = host.create(baseCOMP, 'scene')
+        scene.create(transformTOP, 'xf')
+        ch = self._exporter(host, 'drive', 'scene/xf:rotate', 12)
+        doc = self.tdn.ExportNetwork(
+            root_path=scene.path, output_file=None, interactive=False)['tdn']
+        self.embody.ext.Embody.stripCompChildren(scene)
+        self.assertEqual(
+            scene.fetch('_tdn_external_exports', [], search=False), [ch.path])
+        r = self.tdn.ImportNetwork(
+            target_path=scene.path, tdn=doc, clear_first=True,
+            restore_file_links=True, restore_tdxn_shells=False)
+        self.assertTrue(r.get('success'), r.get('error'))
+        self.assertEqual(self._driven(scene.op('xf').par.rotate),
+                         (self.modes.EXPORT, 12))
+        self.assertEqual(
+            scene.fetch('_tdn_external_exports', [], search=False), [])
+
+    def test_the_strip_takes_the_exporting_chops_read_once(self):
+        """The save reads them once for all the COMPs it strips, not the
+        whole project for each; one an earlier strip destroyed is passed
+        over."""
+        host = self.sandbox.create(baseCOMP, 'outside_once')
+        scene = host.create(baseCOMP, 'scene')
+        scene.create(transformTOP, 'xf')
+        ch = self._exporter(host, 'drive', 'scene/xf:rotate', 12)
+        gone = self._exporter(host, 'gone', 'scene/xf:sx', 2)
+        exporting = self.tdn.exportingCHOPs()
+        self.assertLessEqual(
+            {ch.path, gone.path}, {c.path for c in exporting}, 'test setup')
+        gone.destroy()
+        self.embody.ext.Embody.stripCompChildren(scene, exporting)
+        self.assertEqual(
+            scene.fetch('_tdn_external_exports', [], search=False), [ch.path])
+
+    def test_an_export_into_a_comp_built_later_is_bound_at_the_end(self):
+        """COMP by COMP (the open, the save's restore): the CHOP is built
+        while the COMP it drives is still empty. The import names it and
+        the caller binds it once every COMP is back."""
+        host = self.sandbox.create(baseCOMP, 'later_host')
+        a = host.create(baseCOMP, 'a')
+        b = host.create(baseCOMP, 'b')
+        b.create(transformTOP, 'xf')
+        ch = self._exporter(a, 'drive', 'b/xf:rotate', 7)
+        ch.par.autoexportroot.expr = 'parent(2)'
+        ch.export = False
+        ch.export = True
+        self.assertEqual(self._driven(b.op('xf').par.rotate),
+                         (self.modes.EXPORT, 7), 'test setup')
+        docs = {c: self.tdn.ExportNetwork(
+            root_path=c.path, output_file=None, interactive=False)['tdn']
+            for c in (a, b)}
+        path = ch.path
+        for c in (a, b):
+            for child in list(c.children):
+                child.destroy()
+        exporters = []
+        for c in (a, b):
+            r = self.tdn.ImportNetwork(
+                target_path=c.path, tdn=docs[c], clear_first=True,
+                restore_tdxn_shells=False)
+            self.assertTrue(r.get('success'), r.get('error'))
+            exporters.extend(r.get('exporters', ()))
+        self.assertEqual(exporters, [path])
+        self.tdn.rearmExports(exporters)
+        self.assertEqual(self._driven(b.op('xf').par.rotate),
+                         (self.modes.EXPORT, 7))
+
+    # --- issue #209 round 4: a promoted member named OPType -----------------
+
+    def _shadowing_comp(self, parent, name):
+        """A Base COMP whose promoted extension sets self.OPType, as T3D
+        did before 1.14.1: comp.OPType then reads the member, not the
+        type."""
+        c = parent.create(baseCOMP, name)
+        c.create(textDAT, 'ShadowExt').text = (
+            "class ShadowExt:\n"
+            "\tdef __init__(self, ownerComp):\n"
+            "\t\tself.OPType = 'noiseT3D'\n")
+        c.par.ext0object = "op('./ShadowExt').module.ShadowExt(me)"
+        c.par.ext0promote = True
+        c.initializeExtensions()
+        self.assertEqual((c.OPType, c.opType), ('noiseT3D', 'baseCOMP'),
+                         'test setup: the member shadows OPType')
+        return c
+
+    def test_a_promoted_member_named_optype_does_not_name_the_type(self):
+        """Written as type noiseT3D, the COMP and the 177 operators inside
+        it could not be created again."""
+        src = self.sandbox.create(baseCOMP, 'shadow_src')
+        self._shadowing_comp(src, 'noise4').create(noiseTOP, 'inner')
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False)['tdn']
+        self.assertEqual(
+            [o['type'] for o in doc['operators'] if o['name'] == 'noise4'],
+            ['baseCOMP'])
+        dst = self._roundtrip(src, 'shadow_dst')
+        self.assertIsNotNone(dst.op('noise4/inner'), 'the COMP is gone')
+        self._assert_same_network(src, dst)
+        # the MCP read tools named the invented type too
+        self.assertEqual(self.embody.ext.Envoy._get_op(
+            src.op('noise4').path).get('type'), 'baseCOMP')
+
+    def test_a_shadowed_optype_does_not_name_the_root_of_an_export(self):
+        src = self._shadowing_comp(self.sandbox, 'shadow_root')
+        src.create(noiseTOP, 'inner')
+        doc, logged = self._logged(lambda: self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False)['tdn'])
+        self.assertEqual(doc['type'], 'baseCOMP')
+        r, relogged = self._logged(lambda: self.tdn.ImportNetwork(
+            target_path=src.path, tdn=doc, clear_first=True))
+        self.assertTrue(r.get('success'), r.get('error'))
+        self.assertEqual(
+            [m for level, m in logged + relogged
+             if level in ('WARNING', 'ERROR')], [])
+
+    # --- issue #209 round 4: a COMP's own stale error -----------------------
+
+    def _comp_with_a_stale_error(self, name):
+        """A COMP whose parameter was read while the module it imports did
+        not compile. The module is fine now; the error is the COMP's and
+        stays until the COMP itself cooks (measured 2025.33230)."""
+        host = self.sandbox.create(baseCOMP, name)
+        py = host.create(baseCOMP, 'py')
+        helper = py.create(textDAT, 'helper')
+        helper.text = 'K = 4\n'
+        scene = py.create(textDAT, 'scene')
+        scene.text = 'import helper\nN = helper.LATER + 1\n'
+        par = host.appendCustomPage('Render').appendInt('Samples')[0]
+        par.expr = "me.op('py/scene').module.N"
+        par.mode = self.modes.EXPRESSION
+        host.cook(force=True)
+        self.assertIn('Module compilation error', host.errors(), 'test setup')
+        helper.text = 'K = 4\nLATER = 1\n'
+        self.assertEqual(scene.module.N, 2, 'test setup: it compiles now')
+        self.assertTrue(host.errors(), 'test setup: the error is stale')
+        return host
+
+    def test_a_comp_keeps_no_error_from_before_its_module_compiled(self):
+        """Function Store's Pathtracer after a rebuild: 'Module compilation
+        error' on Samples, with the module importing fine."""
+        host = self._comp_with_a_stale_error('stale_comp')
+        inner = host.create(noiseTOP, 'inner')
+        cooks = inner.totalCooks
+        left = self.tdn.recookStaleErrors([host.path])
+        self.assertEqual((left, host.errors()), ([], ''))
+        self.assertEqual(inner.totalCooks, cooks, 'its network was cooked')
+
+    def test_a_rebuilt_comp_keeps_no_error_from_while_it_was_empty(self):
+        """A tracked COMP is empty through a save and until frame 60 at
+        open: a parameter of its own read then fails, and the error stayed
+        on the COMP once its network was back."""
+        host = self.sandbox.create(baseCOMP, 'stale_dest')
+        host.create(baseCOMP, 'py').create(textDAT, 'scene').text = 'N = 2\n'
+        par = host.appendCustomPage('Render').appendInt('Samples')[0]
+        par.expr = "me.op('py/scene').module.N"
+        par.mode = self.modes.EXPRESSION
+        doc = self.tdn.ExportNetwork(
+            root_path=host.path, output_file=None, interactive=False,
+            include_dat_content=True)['tdn']
+        self.embody.ext.Embody.stripCompChildren(host)
+        host.cook(force=True)
+        self.assertTrue(host.errors(), 'test setup: it errors while empty')
+        r = self.tdn.ImportNetwork(
+            target_path=host.path, tdn=doc, clear_first=True)
+        self.assertTrue(r.get('success'), r.get('error'))
+        self.assertEqual((host.errors(), par.eval()), ('', 2))
+
+    # --- issue #209 round 4: an External .tox path Embody does not manage ---
+
+    def test_an_external_tox_path_embody_does_not_manage_survives(self):
+        """A COMP's own link to a .tox (Function Store's callbackManager,
+        Enable External .tox off) came back an empty string. Setting the
+        path loads nothing, with the toggle on or off."""
+        src = self.sandbox.create(baseCOMP, 'exttox_src')
+        for name, enabled in (('off', False), ('on', True)):
+            c = src.create(baseCOMP, name)
+            c.create(textDAT, 'kept')
+            c.par.enableexternaltox = enabled
+            c.par.externaltox = 'Release/none_such.tox'
+        dst = self._roundtrip(src, 'exttox_dst')
+        for name in ('off', 'on'):
+            c = dst.op(name)
+            self.assertEqual(c.par.externaltox.eval(), 'Release/none_such.tox')
+            self.assertEqual([k.name for k in c.children], ['kept'])
+        self._assert_same_network(src, dst)
+
+    def test_the_external_tox_path_of_a_tracked_comp_is_embodys(self):
+        """Tagged, the link is Embody's own: the table row is its record,
+        and a copy must not claim the original's file."""
+        src = self.sandbox.create(baseCOMP, 'exttox_tracked')
+        c = src.create(baseCOMP, 'tracked')
+        c.par.externaltox = 'somewhere/tracked.tox'
+        c.tags.add(self.embody.par.Toxtag.val)
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False)['tdn']
+        entry = [o for o in doc['operators'] if o['name'] == 'tracked'][0]
+        self.assertNotIn('externaltox', entry.get('parameters', {}))
+
+    def test_a_file_does_not_set_the_external_tox_path_of_a_tracked_comp(self):
+        """A file made from a COMP Embody did not track, read into one it
+        does: the link there is Embody's."""
+        src = self.sandbox.create(baseCOMP, 'exttox_file_src')
+        src.par.externaltox = 'other/place.tox'
+        src.create(nullTOP, 'kept')
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False)['tdn']
+        self.assertEqual(doc.get('parameters', {}).get('externaltox'),
+                         'other/place.tox', 'test setup')
+        dst = self.sandbox.create(baseCOMP, 'exttox_file_dst')
+        dst.par.externaltox = 'embody/tracked.tox'
+        dst.tags.add(self.embody.par.Toxtag.val)
+        r = self.tdn.ImportNetwork(
+            target_path=dst.path, tdn=doc, clear_first=True)
+        self.assertTrue(r.get('success'), r.get('error'))
+        self.assertEqual(dst.par.externaltox.eval(), 'embody/tracked.tox')
+
+    # --- issue #209 round 4: a Script operator's custom page ----------------
+
+    _SETUP_ADDS_NOTHING = (
+        "def onSetupParameters(scriptOp):\n\treturn\n\n"
+        "def onCook(scriptOp):\n\tscriptOp.clear()\n"
+        "\tscriptOp.appendChan('chan1')[0] = 3\n")
+
+    @staticmethod
+    def _pages(o):
+        return {page.name: [p.name for p in page.pars]
+                for page in o.customPages}
+
+    def test_a_script_operator_keeps_the_value_of_a_custom_parameter(self):
+        """Its callbacks build the page on the first cook, after the file's
+        value had nowhere to go: 0.7 came back 0."""
+        src = self.sandbox.create(baseCOMP, 'script_src')
+        s = src.create(scriptCHOP, 'valued')
+        s.cook(force=True)
+        s.par.Valuea = 0.7
+        dst = self._roundtrip(src, 'script_dst')
+        d = dst.op('valued')
+        d.cook(force=True)
+        self.assertEqual(self._pages(d), self._pages(s))
+        self.assertAlmostEqual(d.par.Valuea.eval(), 0.7)
+        self._assert_same_network(src, dst)
+
+    def test_a_script_chop_that_exports_gets_no_page_from_the_template(self):
+        """Function Store's five Script CHOPs came back with Valuea and
+        Valueb: turning the export flag on cooked each one while its
+        callbacks DAT still held TD's template."""
+        src = self.sandbox.create(baseCOMP, 'script_exp_src')
+        s = src.create(scriptCHOP, 'table')
+        s.par.callbacks.eval().text = self._SETUP_ADDS_NOTHING
+        s.export = True
+        s.cook(force=True)
+        self.assertEqual(self._pages(s), {}, 'test setup')
+        dst = self._roundtrip(src, 'script_exp_dst')
+        d = dst.op('table')
+        d.cook(force=True)
+        self.assertEqual((self._pages(d), d.export), ({}, True))
+
+    def test_a_script_operator_keeps_what_its_own_setup_built(self):
+        """Every Script family, with a setup that builds its own page: the
+        file's page and value stand, and no setup runs over them."""
+        setup = ("def onSetupParameters(scriptOp):\n"
+                 "\tscriptOp.appendCustomPage('Tune').appendFloat('Gain')\n\n"
+                 "def onCook(scriptOp):\n\treturn\n")
+        src = self.sandbox.create(baseCOMP, 'script_own_src')
+        names = []
+        for kind in (scriptCHOP, scriptSOP, scriptDAT, scriptTOP, scriptPOP):
+            s = src.create(kind)
+            s.par.callbacks.eval().text = setup
+            s.par.setuppars.pulse()
+            s.par.Gain = 0.7
+            names.append(s.name)
+        src.op(names[0]).export = True
+        dst = self._roundtrip(src, 'script_own_dst')
+        for name in names:
+            d = dst.op(name)
+            d.cook(force=True)
+            self.assertEqual(
+                (name, self._pages(d), round(d.par.Gain.eval(), 3)),
+                (name, {'Tune': ['Gain']}, 0.7))
+
+    def test_a_script_chop_with_filed_callbacks_gets_no_template_page(self):
+        """At open and after a save a tracked callbacks DAT has its text
+        back from its file in Phase 8, later than Phase 6; the flag waits
+        for that too."""
+        embody_ext = self.embody.ext.Embody
+        rel_dir = embody_ext._buildTDXNRelPath(self.sandbox).with_suffix('')
+        folder = embody_ext.buildAbsolutePath(rel_dir)
+        folder.mkdir(parents=True, exist_ok=True)
+        py = folder / 'table_callbacks.py'
+        py.write_bytes(self._SETUP_ADDS_NOTHING.encode())
+        rel = (rel_dir / 'table_callbacks.py').as_posix()
+        table = embody_ext.Externalizations
+        host = self.sandbox.create(baseCOMP, 'script_filed')
+        s = host.create(scriptCHOP, 'table')
+        cb = s.par.callbacks.eval()
+        cb_path = cb.path
+        try:
+            cb.par.file = rel
+            cb.par.syncfile = True
+            cb.tags.add('py')
+            table.appendRow([cb_path, 'text', 'py', rel, '', '', '', ''])
+            s.export = True
+            doc = self.tdn.ExportNetwork(
+                root_path=host.path, output_file=None,
+                interactive=False)['tdn']
+            entry = [o for o in doc['operators'] if o['name'] == cb.name][0]
+            # the link from the table alone, as Phase 8 restores it
+            for name in ('file', 'syncfile'):
+                entry.get('parameters', {}).pop(name, None)
+            self.assertNotIn('dat_content', entry, 'test setup')
+            r = self.tdn.ImportNetwork(
+                target_path=host.path, tdn=doc, clear_first=True,
+                restore_file_links=True)
+            self.assertTrue(r.get('success'), r.get('error'))
+            d = host.op('table')
+            self.assertEqual(d.par.callbacks.eval().text,
+                             self._SETUP_ADDS_NOTHING,
+                             'test setup: its file was read')
+            d.cook(force=True)
+            self.assertEqual((self._pages(d), d.export), ({}, True))
+        finally:
+            for i in range(table.numRows - 1, 0, -1):
+                if table[i, 'path'].val == cb_path:
+                    table.deleteRow(i)
+            # the synced DAT goes first: nothing may write the file back
+            if host.valid:
+                host.destroy()
+            if py.is_file():
+                py.unlink()
+            if folder.is_dir() and not any(folder.iterdir()):
+                folder.rmdir()
+
+    def test_a_script_chop_reading_a_failed_extension_keeps_no_error(self):
+        """Its flag turning on cooks it on its own callbacks: after the
+        extensions the import left failed are initialised again, or that
+        first error stays on the callbacks DAT."""
+        src = self._extension_host('ext_script_src')
+        s = src.op('host').create(scriptCHOP, 'table')
+        s.par.callbacks.eval().text = (
+            "def onSetupParameters(scriptOp):\n\treturn\n\n"
+            "def onCook(scriptOp):\n\tscriptOp.clear()\n"
+            "\tscriptOp.appendChan('chan1')[0] = parent().Rows\n")
+        s.export = True
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False,
+            include_dat_content=True)['tdn']
+        dst = self.sandbox.create(baseCOMP, 'ext_script_dst')
+        r = self._import_touching_the_extension_early(doc, dst)
+        self.assertTrue(r.get('success'), r.get('error'))
+        d = dst.op('host/table')
+        cb = d.par.callbacks.eval()
+        self.assertEqual(
+            (d.errors(), cb.errors(), cb.scriptErrors()), ('', '', ''))
+        self.assertEqual(d['chan1'].eval(), 3)
+
+    # --- issue #209 round 5: a page nobody can author -----------------------
+
+    def test_a_pop_that_came_from_a_file_writes_no_custom_page(self):
+        """TD calls a Line POP's Points page custom once the operator came
+        from a .toe or .tox, and built in on one just created: the entry
+        changed with how the operator was made, and an outside comparison
+        read the page as lost. The points themselves are a sequence."""
+        import os
+        import tempfile
+        made = self.sandbox.create(baseCOMP, 'pop_file_src')
+        line = made.create(linePOP, 'line')
+        line.cook(force=True)
+        line.par.pt1posx = 2.5
+        fd, path = tempfile.mkstemp(suffix='.tox')
+        os.close(fd)
+        try:
+            made.save(path)
+            src = self.sandbox.loadTox(path)
+        finally:
+            os.unlink(path)
+        loaded = src.op('line')
+        self.assertEqual([p.name for p in loaded.customPages], ['Points'],
+                         'test setup: TD calls the page custom')
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False)['tdn']
+        entry = [o for o in doc['operators'] if o['name'] == 'line'][0]
+        self.assertNotIn('custom_pars', entry)
+        self.assertNotIn('points', doc.get('par_templates', {}))
+        dst = self._roundtrip(src, 'pop_file_dst')
+        self.assertAlmostEqual(dst.op('line').par.pt1posx.eval(), 2.5)
+        self._assert_same_network(src, dst)
+
+    # --- issue #209 round 4: an operator the import could not create --------
+
+    def test_an_operator_that_cannot_be_created_is_named_in_the_result(self):
+        """The import said success with one line in the log (a file written
+        with an invented type before 6.3.15 has nothing else to go by)."""
+        dst = self.sandbox.create(baseCOMP, 'uncreated_dst')
+        r, logged = self._logged(lambda: self.tdn.ImportNetwork(
+            target_path=dst.path, clear_first=True, tdn=[
+                {'name': 'kept', 'type': 'nullTOP'},
+                {'name': 'noise4', 'type': 'noiseT3D'}]))
+        self.assertEqual(
+            [(e['path'], e['type']) for e in r.get('not_created', ())],
+            [(dst.path + '/noise4', 'noiseT3D')])
+        self.assertEqual([c.name for c in dst.children], ['kept'])
+
+    # --- issue #209 round 5: what TD's own palette lost in a round trip ------
+
+    def test_an_empty_custom_parameter_label_stays_empty(self):
+        """append*(label='') labels the parameter with its name."""
+        src = self.sandbox.create(baseCOMP, 'nolabel_src')
+        k = src.create(baseCOMP, 'k')
+        pg = k.appendCustomPage('P')
+        pg.appendFloat('Rate')[0].label = ''
+        for p in pg.appendXYZ('Pos'):
+            p.label = ''
+        dst = self._roundtrip(src, 'nolabel_dst')
+        self.assertEqual(dst.op('k').par.Rate.label, '')
+        self.assertEqual(
+            [dst.op('k').par['Pos' + c].label for c in 'xyz'], [''] * 3)
+        self._assert_same_network(src, dst)
+
+    def test_a_float_in_storage_keeps_its_value_and_its_type(self):
+        """Storage floats were rounded to ten places, and a whole one came
+        back an int: a matrix a hair off identity turned into ints."""
+        import numpy as np
+        src = self.sandbox.create(baseCOMP, 'floats_src')
+        k = src.create(baseCOMP, 'k')
+        stored = {'f': 0.1817554545454546, 'one': 1.0, 'neg': -0.0,
+                  'near': [[1.0000000000000002, 0.0], [-9.61481343191782e-17, 2.0]],
+                  'mixed': (2.0, 3), 'whole': 7}
+        for key, value in stored.items():
+            k.store(key, value)
+        k.store('np', np.float64(3.6773229163760863))
+        dst = self._roundtrip(src, 'floats_dst')
+        got = dst.op('k')
+        for key, value in stored.items():
+            self.assertEqual(repr(got.fetch(key)), repr(value), key)
+        self.assertEqual(repr(got.fetch('np')), '3.6773229163760863')
+        self._assert_same_network(src, dst)
+
+    def test_a_dependency_and_a_matrix_in_storage_round_trip(self):
+        """Neither had a form in the file: one line in the log, then gone."""
+        src = self.sandbox.create(baseCOMP, 'dep_src')
+        k = src.create(baseCOMP, 'k')
+        k.store('Fit', tdu.Dependency([[0.0, 0.5], [1.0, 2.0]]))
+        m = tdu.Matrix()
+        m.translate(1, 2.5, 3)
+        k.store('Cam', m)
+        k.store('nested', {'m': tdu.Matrix()})
+        dst = self._roundtrip(src, 'dep_dst')
+        got = dst.op('k')
+        fit = got.fetch('Fit')
+        self.assertEqual(type(fit).__name__, 'Dependency')
+        self.assertEqual(fit.peekVal, [[0.0, 0.5], [1.0, 2.0]])
+        cam = got.fetch('Cam')
+        self.assertEqual(type(cam).__name__, 'Matrix')
+        self.assertEqual(list(cam.vals), list(m.vals))
+        self.assertEqual(type(got.fetch('nested')['m']).__name__, 'Matrix')
+
+    def test_an_annotation_keeps_an_empty_title_and_its_storage(self):
+        """An empty title was not written and came back as TD's 'Annotate';
+        an annotation's storage (whether it moves what it encloses) was not
+        written at all."""
+        src = self.sandbox.create(baseCOMP, 'ann_src')
+        note = self.embody.op('envoy_layout').module.new_annotation(
+            src, 'note')
+        note.par.Titletext = ''
+        note.par.Bodytext = ''
+        note.storage['AnnotateExtStored']['EncloseOPs'] = False
+        dst = self._roundtrip(src, 'ann_dst')
+        got = [c for c in dst.findChildren(depth=1, includeUtility=True)
+               if c.name == 'note'][0]
+        self.assertEqual(got.par.Titletext.eval(), '')
+        self.assertEqual(got.par.Bodytext.eval(), '')
+        self.assertIs(got.storage['AnnotateExtStored']['EncloseOPs'], False)
+
+    def test_a_companion_set_back_to_a_default_td_does_not_create_it_with(self):
+        """TD makes a GLSL TOP's pixel DAT with its extension at 'frag'. Set
+        to the parameter's default it is left out of the file, and the
+        rebuilt DAT kept the value TD made it with."""
+        src = self.sandbox.create(baseCOMP, 'dockdef_src')
+        g = src.create(glslTOP, 'glsl1')
+        px = src.op('glsl1_pixel')
+        self.assertNotEqual(px.par.extension.val, px.par.extension.default,
+                            'test setup: TD creates it off its default')
+        px.par.extension = px.par.extension.default
+        dst = self._roundtrip(src, 'dockdef_dst')
+        self.assertEqual(dst.op('glsl1_pixel').par.extension.val,
+                         px.par.extension.default)
+        self._assert_same_network(src, dst)
+
+    def test_a_hand_written_companion_entry_keeps_what_td_made(self):
+        """An entry written by hand, into an exported file too, leaves the
+        rest of the companion as TD made it: the info DAT still reads its
+        host, and a host entry that writes none of the parameters naming
+        its companions keeps them all."""
+        entries = [
+            {'name': 'glsl1', 'type': 'glslTOP'},
+            {'name': 'glsl1_pixel', 'type': 'textDAT', 'dock': 'glsl1',
+             'dat_content': 'out vec4 c;\nvoid main(){c = vec4(1.0);}\n',
+             'dat_content_format': 'text'},
+            {'name': 'glsl1_info', 'type': 'infoDAT', 'dock': 'glsl1'}]
+        for doc in (entries, {
+                'format': 'tdxn', 'version': '2.2', 'type': 'baseCOMP',
+                'generator': 'Embody/6.3.15', 'operators': entries}):
+            dst = self.sandbox.create(baseCOMP, 'dockhand_dst')
+            r = self.tdn.ImportNetwork(
+                target_path=dst.path, clear_first=True, tdn=doc)
+            self.assertTrue(r.get('success'), r.get('error'))
+            px = dst.op('glsl1_pixel')
+            self.assertNotEqual(px.par.extension.val, px.par.extension.default)
+            self.assertEqual(dst.op('glsl1_info').par.op.eval(),
+                             dst.op('glsl1'))
+            self.assertIsNotNone(dst.op('glsl1_compute'))
+            dst.destroy()
+
+    def test_a_bind_with_no_expression_stays_a_bind(self):
+        """bindExpr reads None there, and '~' + None dropped the value."""
+        src = self.sandbox.create(baseCOMP, 'bind_src')
+        k = src.create(baseCOMP, 'k')
+        p = k.appendCustomPage('P').appendFloat('Lvl')[0]
+        p.mode = self.modes.BIND
+        self.assertFalse(p.bindExpr, 'test setup: a bind with no expression')
+        k.par.parentshortcut.mode = self.modes.BIND
+        dst = self._roundtrip(src, 'bind_dst')
+        self.assertEqual(dst.op('k').par.Lvl.mode, self.modes.BIND)
+        self.assertEqual(dst.op('k').par.parentshortcut.mode, self.modes.BIND)
+        self._assert_same_network(src, dst)
+
+    def test_a_companion_replaced_by_another_type_comes_back_as_that_type(self):
+        """A Ramp TOP's keys as a Script DAT (TD's own audioAnalysis): the
+        rebuild reused the Table DAT TD spawned under that name."""
+        src = self.sandbox.create(baseCOMP, 'retyped_src')
+        ramp = src.create(rampTOP, 'ramp')
+        keys = src.op('ramp_keys')
+        keys.dock = None
+        keys.destroy()
+        script = src.create(scriptDAT, 'ramp_keys')
+        script.dock = ramp
+        ramp.par.dat = 'ramp_keys'
+        dst = self._roundtrip(src, 'retyped_dst')
+        self.assertEqual(dst.op('ramp_keys').opType, 'scriptDAT')
+        self.assertEqual(dst.op('ramp_keys').dock, dst.op('ramp'))
+        self._assert_same_network(src, dst)
+
+    def test_a_removed_info_dat_no_parameter_names_stays_removed(self):
+        """A Sync Out CHOP's only companion is an info DAT, and no parameter
+        of its names it: nothing in the entry could say it was gone. Built
+        with cooking off: the operator opens a socket."""
+        src = self.sandbox.create(baseCOMP, 'info_src')
+        src.allowCooking = False
+        src.create(syncoutCHOP, 'syncout1')
+        info = src.op('syncout1_info')
+        info.dock = None
+        info.destroy()
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False)['tdn']
+        dst = self.sandbox.create(baseCOMP, 'info_dst')
+        dst.allowCooking = False
+        self.tdn.ImportNetwork(target_path=dst.path, tdn=doc, clear_first=True)
+        self.assertEqual([c.name for c in dst.children], ['syncout1'])
+
+    def test_a_custom_sequence_keeps_the_names_of_its_tuplets(self):
+        """A block's XYZ, WH or sized Int was written under its first
+        component's name, and came back as Cameratxx, Points11 (TD's own
+        quadReproject)."""
+        src = self.sandbox.create(baseCOMP, 'seqtup_src')
+        k = src.create(baseCOMP, 'k')
+        pg = k.appendCustomPage('Screens')
+        pg.appendSequence('Screens')
+        pg.appendSOP('Sop')
+        pg.appendInt('Points', size=4)
+        pg.appendXYZ('Camerat')
+        pg.appendWH('Resolution')
+        pg.appendRGB('Tint')
+        seq = [s for s in k.seq if s.name == 'Screens'][0]
+        seq.blockSize = 5
+        seq.numBlocks = 2
+        k.par.Screens1resolutionh = 7
+        k.par.Screens1cameratz = 1.5
+        k.par.Screens0points3 = 4
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False)['tdn']
+        self.assertEqual(
+            [d['name'] for d in doc['operators'][0]['custom_pars']['Screens']],
+            ['Screens', 'Sop', 'Points', 'Camerat', 'Resolution', 'Tint'])
+        dst = self._roundtrip(src, 'seqtup_dst')
+        self.assertEqual([p.name for p in dst.op('k').customPars],
+                         [p.name for p in k.customPars])
+        self.assertEqual(dst.op('k').par.Screens1resolutionh.eval(), 7)
+        self._assert_same_network(src, dst)
+
+    def test_a_file_with_a_sequence_tuplet_under_its_first_component(self):
+        """What 6.3.14 and earlier wrote for one still builds the tuplet."""
+        dst = self.sandbox.create(baseCOMP, 'seqold_dst')
+        r = self.tdn.ImportNetwork(target_path=dst.path, clear_first=True, tdn={
+            'format': 'tdxn', 'version': '2.2', 'generator': 'Embody/6.3.14',
+            'type': 'baseCOMP', 'operators': [],
+            'custom_pars': {'Screens': [
+                {'name': 'Screens', 'style': 'Sequence'},
+                {'name': 'Points1', 'style': 'Int', 'label': 'Points',
+                 'size': 4, 'sequence': 'Screens'},
+                {'name': 'Cameratx', 'style': 'XYZW', 'label': 'Camerat',
+                 'size': 3, 'sequence': 'Screens'},
+                {'name': 'Resolutionw', 'style': 'WH', 'label': 'Resolution',
+                 'sequence': 'Screens'}]}})
+        self.assertTrue(r.get('success'), r.get('error'))
+        self.assertEqual(
+            [p.name for p in dst.customPars if not p.isSequence],
+            ['Screens0points1', 'Screens0points2', 'Screens0points3',
+             'Screens0points4', 'Screens0cameratx', 'Screens0cameraty',
+             'Screens0cameratz', 'Screens0resolutionw', 'Screens0resolutionh'])
+
+    def test_a_sequence_tuplet_is_read_as_its_writer_named_it(self):
+        """A group whose own name ends in its first suffix letter (Box,
+        Color) is told from an old first-component name only by the file's
+        generator: 6.3.15 on writes the group's name."""
+        want = ['Items0boxx', 'Items0boxy', 'Items0boxz',
+                'Items0colorr', 'Items0colorg', 'Items0colorb']
+        for generator, box, color in (
+                ('Embody/6.3.15', 'Box', 'Color'),
+                ('Embody/6.3.14', 'Boxx', 'Colorr'),
+                (None, 'Box', 'Color')):
+            dst = self.sandbox.create(baseCOMP, 'seqgen_dst')
+            doc = {'format': 'tdxn', 'version': '2.2', 'type': 'baseCOMP',
+                   'operators': [], 'custom_pars': {'Items': [
+                       {'name': 'Items', 'style': 'Sequence'},
+                       {'name': box, 'style': 'XYZW', 'size': 3,
+                        'sequence': 'Items'},
+                       {'name': color, 'style': 'RGBA', 'size': 3,
+                        'sequence': 'Items'}]}}
+            if generator:
+                doc['generator'] = generator
+            r = self.tdn.ImportNetwork(
+                target_path=dst.path, clear_first=True, tdn=doc)
+            self.assertTrue(r.get('success'), r.get('error'))
+            self.assertEqual(
+                [p.name for p in dst.customPars if not p.isSequence], want,
+                generator)
+            dst.destroy()
+
+    def test_a_node_colour_a_hundredth_off_its_default_round_trips(self):
+        """Colours within 0.01 of the type's were called the default: a
+        Button COMP at 0.56 came back 0.55 (131 times in TD's palette)."""
+        src = self.sandbox.create(baseCOMP, 'colour_src')
+        b = src.create(buttonCOMP, 'b')
+        b.color = (0.56, 0.56, 0.56)
+        n = src.create(nullCHOP, 'n')
+        n.color = (n.color[0] + 0.004, n.color[1], n.color[2])
+        note = self.embody.op('envoy_layout').module.new_annotation(
+            src, 'note')
+        note.color = (note.color[0] + 0.004, note.color[1], note.color[2])
+        dst = self._roundtrip(src, 'colour_dst')
+        self._assert_same_network(src, dst)
+
+    def test_a_menu_default_survives_the_python_flag_turned_off(self):
+        """Turning an operator's Python flag off after its parameters exist
+        flips a Menu's default mode to EXPRESSION (measured 2025.33230): the
+        flag has to be set before they are made, on the target and inside."""
+        src = self.sandbox.create(baseCOMP, 'tscript_src')
+        src.python = False
+        for comp in (src, src.create(baseCOMP, 'k')):
+            comp.python = False
+            m = comp.appendCustomPage('P').appendMenu('Pick')[0]
+            m.menuNames = ['all', 'some']
+            m.default = 'some'
+        dst = self._roundtrip(src, 'tscript_dst')
+        for comp in (dst, dst.op('k')):
+            self.assertFalse(comp.python)
+            self.assertEqual(comp.par.Pick.defaultMode, self.modes.CONSTANT)
+        self._assert_same_network(src, dst)
+
+    def test_a_menu_filled_from_a_child_keeps_its_value_with_cooking_off(self):
+        """The target's own parameters are made before its children. A COMP
+        that is not cooking never asks its menu source again, so the menu
+        stayed empty and the value could not be set."""
+        src = self.sandbox.create(baseCOMP, 'menusrc_src')
+        src.create(noiseCHOP, 'noise1')
+        m = src.appendCustomPage('P').appendMenu('Kind')[0]
+        m.menuSource = "op('./noise1').par.type"
+        m.default = 'sparse'
+        m.val = 'random'
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False)['tdn']
+        dst = self.sandbox.create(baseCOMP, 'menusrc_dst')
+        dst.allowCooking = False
+        self.tdn.ImportNetwork(target_path=dst.path, tdn=doc, clear_first=True)
+        self.assertEqual(dst.par.Kind.val, 'random')
+        self.assertIn('random', dst.par.Kind.menuNames)
+
+    def test_a_menu_filled_from_a_table_keeps_its_value_with_cooking_off(self):
+        """A child's menu too: its source table gets its rows after the
+        parameters get their values (a Preset menu, field 2026-12-06)."""
+        src = self.sandbox.create(baseCOMP, 'menutab_src')
+        k = src.create(baseCOMP, 'k')
+        table = k.create(tableDAT, 'presets')
+        table.clear()
+        for row in ('name', 'seeded', 'blended'):
+            table.appendRow([row])
+        m = k.appendCustomPage('P').appendMenu('Preset')[0]
+        m.menuSource = "tdu.TableMenu(op('./presets'))"
+        m.val = 'blended'
+        self.assertEqual(m.val, 'blended', 'test setup: the menu lists it')
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False)['tdn']
+        dst = self.sandbox.create(baseCOMP, 'menutab_dst')
+        dst.allowCooking = False
+        self.tdn.ImportNetwork(target_path=dst.path, tdn=doc, clear_first=True)
+        self.assertEqual(dst.op('k').par.Preset.val, 'blended')
+
+    def test_a_parameter_td_will_not_create_is_named_in_the_result(self):
+        """A name from before TD's naming rule (PaneIndex, in TD's own
+        palette) cannot be made again: one line in the log, and the import
+        said success."""
+        dst = self.sandbox.create(baseCOMP, 'badname_dst')
+        r, logged = self._logged(lambda: self.tdn.ImportNetwork(
+            target_path=dst.path, clear_first=True, tdn=[
+                {'name': 'k', 'type': 'baseCOMP', 'custom_pars': {'P': [
+                    {'name': 'PaneIndex', 'style': 'Int'},
+                    {'name': 'Fine', 'style': 'Int'}]}}]))
+        self.assertTrue(r.get('success'), r.get('error'))
+        self.assertEqual(r.get('unapplied_parameters'),
+                         {dst.path + '/k': ['PaneIndex']})
+        self.assertIsNotNone(dst.op('k').par.Fine)
+
+    # --- TD's own palette, sweep 4 (issue #209) ---------------------------
+
+    def test_a_script_dat_read_while_it_is_built_gets_no_template_page(self):
+        """Reading a Script operator's data cooks it, cooking off or not,
+        and a table sized by its rows read it before its callbacks had
+        their text: Valuea and Valueb from TD's template (TD's own splitter
+        and metaQuest)."""
+        src = self.sandbox.create(baseCOMP, 'script_read_src')
+        s = src.create(scriptDAT, 'script1')
+        s.par.callbacks.eval().text = self._SETUP_ADDS_NOTHING
+        sized = src.create(tableDAT, 'a_sized')
+        sized.par.fill = 'setsize'
+        sized.par.cols = 1
+        sized.par.rows.expr = "op('script1').numRows + 1"
+        self.assertEqual(self._pages(s), {}, 'test setup')
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False,
+            include_dat_content=True)['tdn']
+        dst = self.sandbox.create(baseCOMP, 'script_read_dst')
+        dst.allowCooking = False
+        self.tdn.ImportNetwork(target_path=dst.path, tdn=doc, clear_first=True)
+        self.assertEqual(self._pages(dst.op('script1')), {})
+
+    def test_a_sequence_tuplet_left_at_its_default_keeps_it(self):
+        """A value at its default is not written, and block 0 of a rebuilt
+        sequence stood at 0 whatever the default (TD's own quadReproject:
+        Points 0 1 3 2 came back 0 0 0 0)."""
+        src = self.sandbox.create(baseCOMP, 'seqdef_src')
+        k = src.create(baseCOMP, 'k')
+        pg = k.appendCustomPage('Screens')
+        pg.appendSequence('Screens')
+        pg.appendInt('Points', size=4)
+        pg.appendFloat('Gain')
+        seq = [s for s in k.seq if s.name == 'Screens'][0]
+        seq.blockSize = 2
+        for i, default in enumerate((0, 1, 3, 2)):
+            p = k.par[f'Screens0points{i + 1}']
+            p.default = default
+            p.val = default
+        k.par.Screens0gain.default = 0.5
+        k.par.Screens0gain = 0.5
+        seq.numBlocks = 2
+        names = [f'Screens{b}points{i}' for b in (0, 1) for i in (1, 2, 3, 4)]
+        names += ['Screens0gain', 'Screens1gain']
+        dst = self._roundtrip(src, 'seqdef_dst')
+        self.assertEqual([dst.op('k').par[n].eval() for n in names],
+                         [k.par[n].eval() for n in names])
+        self._assert_same_network(src, dst)
+
+    def _overridden_exports(self, name):
+        """geo1 with tx under an expression and ty under a constant, each
+        over a CHOP's export, and tz left to its CHOP."""
+        src = self.sandbox.create(baseCOMP, name)
+        geo = src.create(geometryCOMP, 'geo1')
+        for i, axis in enumerate('xyz'):
+            self._exporter(src, f'drive{axis}', f'geo1:t{axis}', 3 + i)
+        geo.par.tx.expr = '7'
+        geo.par.tx.mode = self.modes.EXPRESSION
+        geo.par.ty.mode = self.modes.CONSTANT
+        return src
+
+    def _export_modes(self, comp):
+        return [(p.mode.name, p.eval()) for p in comp.op('geo1').pars('t[xyz]')]
+
+    _OVER_AN_EXPORT = [('EXPRESSION', 7), ('CONSTANT', 0), ('EXPORT', 5)]
+
+    def test_a_mode_set_over_an_export_stays(self):
+        """An expression or a constant an author put on a parameter a CHOP
+        exports to: binding the export at the end of the import took the
+        parameter (every Widget menu in TD's palette then selected the row
+        above)."""
+        src = self._overridden_exports('overexp_src')
+        self.assertEqual(self._export_modes(src), self._OVER_AN_EXPORT,
+                         'test setup')
+        dst = self._roundtrip(src, 'overexp_dst')
+        self.assertEqual(self._export_modes(dst), self._OVER_AN_EXPORT)
+        self._assert_same_network(src, dst)
+
+    def test_binding_an_export_again_keeps_a_mode_set_over_it(self):
+        """The pass after every COMP is rebuilt, on CHOPs already bound."""
+        src = self._overridden_exports('rearm_src')
+        self.tdn.rearmExports([c.path for c in src.findChildren(type=CHOP)])
+        self.assertEqual(self._export_modes(src), self._OVER_AN_EXPORT)
+
+    def test_a_wire_out_of_a_clone_is_kept(self):
+        """A clone's entry lists no children, so its output is there only
+        once TD has filled it from its master. One that reads its master's
+        name off a table is filled after the wires were made (TD's own
+        quadReproject lost five)."""
+        src = self.sandbox.create(baseCOMP, 'clonewire_src')
+        master = src.create(baseCOMP, 'master0')
+        master.create(outTOP, 'out1')
+        src.create(tableDAT, 'pick').text = 'master0'
+        clone = src.copy(master, name='screen1')
+        clone.par.clone.expr = "op('pick')[0, 0].val"
+        clone.outputConnectors[0].connect(src.create(nullTOP, 'null1'))
+        def wired(comp):
+            return [c.owner.name for c in
+                    comp.op('null1').inputConnectors[0].connections]
+        self.assertEqual(wired(src), ['screen1'], 'test setup')
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False)['tdn']
+        for cooking in (True, False):
+            dst = self.sandbox.create(baseCOMP, f'clonewire_dst{int(cooking)}')
+            dst.allowCooking = cooking
+            self.tdn.ImportNetwork(
+                target_path=dst.path, tdn=doc, clear_first=True)
+            self.assertEqual((cooking, wired(dst)), (cooking, ['screen1']))
+
+    def test_a_sourced_menu_left_at_its_default_keeps_it(self):
+        """Nothing is written for a value at its default, and the menu was
+        made before the operator it lists from: it stood at TD's
+        placeholder, name1 (TD's own vrHMD, Camera Fog)."""
+        src = self.sandbox.create(baseCOMP, 'menudef_src')
+        src.create(cameraCOMP, 'eye')
+        m = src.appendCustomPage('P').appendMenu('Fog')[0]
+        m.menuSource = "op('./eye').par.fog"
+        m.default = 'linear'
+        m.val = 'linear'
+        self.assertEqual(m.val, 'linear', 'test setup: the menu lists it')
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False)['tdn']
+        for cooking in (True, False):
+            dst = self.sandbox.create(baseCOMP, f'menudef_dst{int(cooking)}')
+            dst.allowCooking = cooking
+            self.tdn.ImportNetwork(
+                target_path=dst.path, tdn=doc, clear_first=True)
+            self.assertEqual((cooking, dst.par.Fog.val), (cooking, 'linear'))
+
+    def test_a_menu_value_its_source_never_lists_is_named_in_the_result(self):
+        """Left as it fell, it has to be said: the import reported success
+        and nothing else (TD's own recorder, four menus)."""
+        dst = self.sandbox.create(baseCOMP, 'menugone_dst')
+        r = self.tdn.ImportNetwork(
+            target_path=dst.path, clear_first=True, tdn=[
+                {'name': 'k', 'type': 'baseCOMP', 'custom_pars': {'P': [
+                    {'name': 'Codec', 'style': 'Menu', 'value': 'alac',
+                     'menuSource': "op('./nowhere').par.fog"}]}}])
+        self.assertTrue(r.get('success'), r.get('error'))
+        self.assertEqual(r.get('unapplied_parameters'),
+                         {dst.path + '/k': ['Codec']})
+
+    def test_a_menu_listed_through_a_bind_keeps_its_value(self):
+        """TD's own recorder: a menu lists what the parameter bound to it
+        lists, and knows of that parameter only once it was read. Nothing
+        read it during an import, and the menu stood empty."""
+        source = ("me.curPar.bindReferences[0] if me.curPar.bindReferences "
+                  "else tdu.ParMenu([])")
+        src = self.sandbox.create(baseCOMP, 'bindmenu_src')
+        src.par.parentshortcut = 'Record'
+        m = src.appendCustomPage('P').appendMenu('Fog')[0]
+        m.menuSource = source
+        cam = src.create(cameraCOMP, 'eye')
+        cam.par.fog.bindExpr = 'parent.Record.par.Fog'
+        cam.par.fog.mode = self.modes.BIND
+        cam.par.fog.eval()  # the bind is what fills the menu
+        m.val = 'linear'
+        self.assertEqual((m.val, cam.par.fog.eval()), ('linear', 'linear'),
+                         'test setup: the menu lists it')
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False)['tdn']
+        for cooking in (True, False):
+            dst = self.sandbox.create(baseCOMP, f'bindmenu_dst{int(cooking)}')
+            dst.allowCooking = cooking
+            r = self.tdn.ImportNetwork(
+                target_path=dst.path, tdn=doc, clear_first=True)
+            self.assertEqual(
+                (cooking, dst.par.Fog.val, r.get('unapplied_parameters'),
+                 dst.errors(recurse=True)),
+                (cooking, 'linear', None, ''))
+
+    # --- an export table row that matches no channel (TD's teapotExample) --
+
+    def _table_exporter(self, parent, target):
+        """A CHOP whose export table takes tx and ty of `target` in rows that
+        match no channel: TD puts both in export mode, and no channel lists
+        them."""
+        parent.create(tableDAT, 'map').text = (
+            'name\tindex\tpath\tparameter\tenable\n'
+            f'\t-1\t{target}\ttx\t1\n\t-1\t{target}\tty\t1\n')
+        ch = parent.create(constantCHOP, 'drive')
+        ch.par.exportmethod = 'datname'
+        ch.par.exporttable = 'map'
+        ch.export = True
+        ch.cook(force=True)
+        self.assertEqual([c.exports for c in ch.chans()], [[]],
+                         'test setup: no channel lists what the table takes')
+        return ch
+
+    def test_a_mode_set_over_an_export_no_channel_lists_stays(self):
+        """The root of TD's teapotExample reads its Active through an
+        expression, over a table row that takes it: it came back exported,
+        at 0."""
+        def modes(comp):
+            return [(p.mode.name, p.exportOP is not None)
+                    for p in comp.op('geo1').pars('t[xy]')]
+        src = self.sandbox.create(baseCOMP, 'tblover_src')
+        geo = src.create(geometryCOMP, 'geo1')
+        self._table_exporter(src, 'geo1')
+        geo.par.tx.expr = '7'
+        geo.par.tx.mode = self.modes.EXPRESSION
+        want = [('EXPRESSION', True), ('EXPORT', True)]
+        self.assertEqual(modes(src), want, 'test setup')
+        dst = self._roundtrip(src, 'tblover_dst')
+        self.assertEqual(modes(dst), want)
+        self.tdn.rearmExports([dst.op('drive').path])
+        self.assertEqual(modes(dst), want, 'bound again, once all is built')
+
+    def test_an_export_no_channel_lists_drives_a_rebuilt_comp_again(self):
+        host = self.sandbox.create(baseCOMP, 'tbl_outside')
+        scene = host.create(baseCOMP, 'scene')
+        scene.create(geometryCOMP, 'geo1')
+        ch = self._table_exporter(host, 'scene/geo1')
+        self.assertEqual(scene.op('geo1').par.tx.mode, self.modes.EXPORT,
+                         'test setup')
+        self.assertEqual(self.tdn.exportersInto(scene), [ch.path])
+        doc = self.tdn.ExportNetwork(
+            root_path=scene.path, output_file=None, interactive=False)['tdn']
+        r = self.tdn.ImportNetwork(
+            target_path=scene.path, tdn=doc, clear_first=True)
+        self.assertTrue(r.get('success'), r.get('error'))
+        self.assertEqual(scene.op('geo1').par.tx.mode, self.modes.EXPORT)
+
+    def test_a_parameter_the_first_operator_of_its_type_lacks_is_exported(self):
+        """A plugin operator's parameters are its plugin's: the exporter
+        learned a type's parameters from its first operator, and an Audio
+        VST CHOP whose plugin had loaded lost its vstbypass expression
+        (TD's audioAnalysis). Stand-in: the list made without tx."""
+        geo = self.sandbox.create(geometryCOMP, 'plug1')
+        geo.par.tx.expr = '1 + 1'
+        geo.par.tx.mode = self.modes.EXPRESSION
+        t = self.tdn
+        t._beginExport()
+        try:
+            t._buildParCache(geo)
+            del t._exportable_cache['geometryCOMP']['tx']
+            del t._defaults_cache['geometryCOMP']['tx']
+            t._seen_pars_cache['geometryCOMP'].discard('tx')
+            self.assertEqual(t._exportBuiltinParams(geo).get('tx'), '=1 + 1')
+        finally:
+            t._cleanupScanWorkspace()
+
+    def test_a_plugin_parameter_is_written_and_reported_when_missing(self):
+        """TD shows a VST plugin's parameters as custom ones on an operator
+        no page can be added to; the export skipped them, and audioAnalysis
+        lost four expressions without a word. Without the plugin loaded the
+        rebuild cannot take them, and says so."""
+        import os
+        tox = app.samplesFolder + '/Palette/Tools/vstHost.tox'
+        if not os.path.isfile(tox):
+            self.skipTest('no vstHost in this build\'s palette')
+        holder = self.sandbox.create(baseCOMP, 'vst_src')
+        holder.allowCooking = False
+        comp = holder.loadTox(tox)
+        vst = next((o for o in comp.findChildren(type=CHOP)
+                    if o.opType == 'audiovstCHOP' and o.customPars), None)
+        if vst is None:
+            self.skipTest('no plugin parameters saved in vstHost')
+        plug = vst.customPars[0]
+        plug.expr = '1'
+        plug.mode = self.modes.EXPRESSION
+        doc = self.tdn.ExportNetwork(
+            root_path=comp.path, output_file=None, interactive=False)['tdn']
+        entry = doc
+        for part in comp.relativePath(vst).lstrip('./').split('/'):
+            entry = next(e for e in entry['operators' if 'operators' in entry
+                                         else 'children'] if e['name'] == part)
+        self.assertEqual(entry.get('parameters', {}).get(plug.name), '=1')
+        dst = self.sandbox.create(baseCOMP, 'vst_dst')
+        dst.allowCooking = False
+        rebuilt = dst.create(comp.opType, 'rebuilt')
+        r = self.tdn.ImportNetwork(
+            target_path=rebuilt.path, tdn=doc, clear_first=True)
+        if hasattr(rebuilt.op(comp.relativePath(vst)).par, plug.name):
+            self.skipTest('the plugin loaded here: nothing is missing')
+        self.assertIn(plug.name, (r.get('unapplied_parameters') or {}).get(
+            rebuilt.path + '/' + comp.relativePath(vst).lstrip('./'), []))

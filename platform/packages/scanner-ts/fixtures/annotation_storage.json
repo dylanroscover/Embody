@@ -1,0 +1,92 @@
+{
+  "name": "annotation_storage",
+  "why": "Storage on an annotation entry, at the root and inside a nested COMP. From Embody 6.3.15 the exporter writes an annotation's storage where it differs from a new annotation's and the importer restores it like an operator's, so both scanners count it.",
+  "surfaces": [
+    "storage_payloads"
+  ],
+  "tdn": {
+    "format": "tdn",
+    "version": "1.4",
+    "generator": "parity-fixture",
+    "td_build": "099.2025.32820",
+    "exported_at": "2026-06-08T00:00:00Z",
+    "network_path": "/test",
+    "options": {
+      "include_dat_content": true,
+      "include_storage": true
+    },
+    "type": "baseCOMP",
+    "operators": [
+      {
+        "name": "base1",
+        "type": "baseCOMP",
+        "annotations": [
+          {
+            "name": "note1",
+            "mode": "annotate",
+            "size": [
+              400,
+              300
+            ],
+            "storage": {
+              "$depend": {
+                "AnnotateExtStored": {
+                  "$type": "DependDict",
+                  "$value": {
+                    "EncloseOPs": false
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "annotations": [
+      {
+        "name": "note0",
+        "mode": "annotate",
+        "size": [
+          400,
+          300
+        ],
+        "storage": {
+          "$depend": {
+            "AnnotateExtStored": {
+              "$type": "DependDict",
+              "$value": {
+                "EncloseOPs": false
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "expect_py": {
+    "verdict": "flagged",
+    "counts": {
+      "execute_dats": 0,
+      "file_read_exprs": 0,
+      "web_ops": 0,
+      "extensions": 0,
+      "storage_payloads": 2,
+      "denylisted_types": 0,
+      "traversal_paths": 0,
+      "external_refs": 0
+    }
+  },
+  "expect_ts": {
+    "verdict": "flagged",
+    "counts": {
+      "execute_dats": 0,
+      "file_read_exprs": 0,
+      "web_ops": 0,
+      "extensions": 0,
+      "storage_payloads": 2,
+      "denylisted_types": 0,
+      "traversal_paths": 0,
+      "external_refs": 0
+    }
+  }
+}

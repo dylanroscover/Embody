@@ -482,10 +482,12 @@ def _runPreSaveExternalization():
 		extras = _postSaveRestoreExtras(tdxn_comps, exported_by_depth)
 		if extras:
 			parent.Embody.store('_tdn_restore_extras', extras)
+	# read once for the whole strip: see TDXNExt.exportingCHOPs
+	exporting = parent.Embody.ext.TDXN.exportingCHOPs()
 	for comp_path, rel_tdxn_path in exported_by_depth:
 		comp = op(comp_path)
 		if comp:
-			parent.Embody.ext.Embody.stripCompChildren(comp)
+			parent.Embody.ext.Embody.stripCompChildren(comp, exporting)
 	return
 
 def _postSaveRestoreExtras(tdxn_comps, exported):
@@ -508,7 +510,7 @@ def _postSaveRestoreExtras(tdxn_comps, exported):
 	return extras
 
 def _restoreStrippedComp(comp_path, rel_path, expect_id=None,
-		still_erroring=None):
+		still_erroring=None, exporters=None):
 	"""Re-import one COMP from its .tdxn after the save. A failure,
 	including an {'error'} result, falls back to the newest backup -- only
 	while the COMP is still empty, so a late failure never swaps a built
@@ -545,6 +547,8 @@ def _restoreStrippedComp(comp_path, rel_path, expect_id=None,
 			raise RuntimeError(result['error'])
 		if still_erroring is not None:
 			still_erroring.extend(result.get('still_erroring', ()))
+		if exporters is not None:
+			exporters.extend(result.get('exporters', ()))
 		return True
 	except Exception as e:
 		# print() as backup - Log may fail if extensions are reinitializing
@@ -620,11 +624,13 @@ def _restoreStripped():
 			except Exception:
 				rel_path = None
 		entries.append((comp_path, rel_path, None))
-	still_erroring = []
+	still_erroring, exporters = [], []
 	for comp_path, rel_path, expect_id in sorted(
 			entries, key=lambda e: e[0].count('/')):
-		_restoreStrippedComp(comp_path, rel_path, expect_id, still_erroring)
-	# once every COMP is back: see TDXNExt.recookStaleErrors
+		_restoreStrippedComp(
+			comp_path, rel_path, expect_id, still_erroring, exporters)
+	# once every COMP is back: see TDXNExt.rearmExports, recookStaleErrors
+	parent.Embody.ext.TDXN.rearmExports(exporters)
 	parent.Embody.ext.TDXN.recookStaleErrors(still_erroring)
 	return bool(stripped)
 

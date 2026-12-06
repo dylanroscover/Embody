@@ -88,10 +88,13 @@ class TestTDXNHelpers(EmbodyTestCase):
         c = (0.545, 0.545, 0.545)
         self.assertFalse(self.tdn._colorsDiffer(c, c))
 
-    def test_colorsDiffer_within_tolerance(self):
+    def test_colorsDiffer_at_the_precision_a_file_holds(self):
+        """Four places: a hundredth off is another colour (a Button COMP
+        at 0.56 against the type's 0.55), float noise is not."""
         c1 = (0.545, 0.545, 0.545)
-        c2 = (0.550, 0.540, 0.545)
-        self.assertFalse(self.tdn._colorsDiffer(c1, c2))
+        self.assertTrue(self.tdn._colorsDiffer(c1, (0.550, 0.540, 0.545)))
+        self.assertFalse(
+            self.tdn._colorsDiffer(c1, (0.54500001, 0.545, 0.54499999)))
 
     def test_colorsDiffer_beyond_tolerance(self):
         c1 = (0.545, 0.545, 0.545)
@@ -183,10 +186,13 @@ class TestTDXNHelpers(EmbodyTestCase):
         self.assertEqual(result['$type'], 'bytes')
         self.assertEqual(base64.b64decode(result['$value']), b'\x00\x01\x02')
 
-    def test_serializeStorageValue_whole_float_to_int(self):
-        """Whole-number floats are normalized to int."""
-        self.assertEqual(self.tdn._serializeStorageValue(42.0), 42)
-        self.assertIsInstance(self.tdn._serializeStorageValue(42.0), int)
+    def test_serializeStorageValue_float_stays_exact_and_a_float(self):
+        """A whole float came back an int and a long one rounded to ten
+        places (issue #209)."""
+        self.assertIsInstance(self.tdn._serializeStorageValue(42.0), float)
+        self.assertEqual(
+            self.tdn._serializeStorageValue(0.1817554545454546),
+            0.1817554545454546)
 
     # --- _deserializeStorageValue ---
 

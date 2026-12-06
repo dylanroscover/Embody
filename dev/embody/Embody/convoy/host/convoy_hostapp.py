@@ -636,6 +636,13 @@ PHASE1_OPERATIONS = {
         {"target": "string?", "max_changed_ops": "int?", "max_bytes": "int?"},
         mutating=False, executes_arbitrary_code=False, remote_exposed=True,
         runtime_required=False, batch_eligible=True),
+    # rebuilds the project's own COMP in a throwaway node-side: no caller
+    # network or code, unlike import_network; up to ~18 s, never batched
+    "verify_roundtrip": _operation(
+        {"op_path": "string"}, mutating=True,
+        executes_arbitrary_code=False, remote_exposed=True,
+        runtime_required=True, batch_eligible=False,
+        side_effects={"creates_temporary_operators": True}),
 
     # Visuals, logs and node-side background jobs.
     "capture_top": _operation(

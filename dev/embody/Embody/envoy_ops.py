@@ -35,7 +35,7 @@ def create_op(ext, parent_path: str, op_type: str, name: Optional[str] = None,
         # a fresh textDAT reads 'text'; an agent's text DAT is almost always
         # code, so default python. Set before auto-externalize, which infers
         # the file type from the language (issue #139)
-        if language is None and new_op.OPType == 'textDAT':
+        if language is None and new_op.opType == 'textDAT':
             language = 'python'
         if language is not None:
             lang_par = getattr(new_op.par, 'language', None)
@@ -61,7 +61,7 @@ def create_op(ext, parent_path: str, op_type: str, name: Optional[str] = None,
             'success': True,
             'path': new_op.path,
             'name': new_op.name,
-            'type': new_op.OPType,
+            'type': new_op.opType,
             'family': new_op.family,
             'nodeX': new_op.nodeX,
             'nodeY': new_op.nodeY
@@ -1271,3 +1271,23 @@ def import_network(ext, target_path, tdn, clear_first=False,
         clear_first=clear_first,
         restore_tdxn_shells=restore_tdxn_shells,
     )
+
+
+# about 18 ms an operator (measured 2025.33230): 1000 stays well inside the
+# 30 s operation timeout, on the main thread the whole time
+_VERIFY_MAX_OPS = 1000
+
+
+def verify_roundtrip(ext, op_path: str) -> dict:
+    """Export a COMP and rebuild it in a throwaway -- see
+    TDXNExt.VerifyRoundTrip. Refuses past _VERIFY_MAX_OPS operators."""
+    comp = ext._resolve_op(op_path)
+    if comp is None or not comp.isCOMP:
+        return {'error': f'Not a COMP: {op_path}'}
+    count = len(comp.findChildren(includeUtility=True))
+    if count > _VERIFY_MAX_OPS:
+        return {'error': (
+            f'{comp.path} holds {count} operators; verify_roundtrip takes '
+            f'at most {_VERIFY_MAX_OPS} in one call. Verify its COMPs one '
+            f'at a time.')}
+    return ext.ownerComp.ext.TDXN.VerifyRoundTrip(comp.path)
