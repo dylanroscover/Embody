@@ -943,11 +943,11 @@ class CatalogManagerExt:
 					# as the .tox file, that child IS what TD places in the project.
 					# Otherwise the wrapper itself is the placed component.
 					children = wrapper.children
-					placed_type = wrapper.OPType  # fallback
+					placed_type = wrapper.opType  # fallback
 					if children:
 						inner = children[0]
 						if inner.name == name:
-							placed_type = inner.OPType
+							placed_type = inner.opType
 
 					# Child count for false-positive rejection: a user-created
 					# COMP with the same name would typically be empty. Record
@@ -1173,7 +1173,7 @@ class CatalogManagerExt:
 		# ran -- the whole cross-build default repair was a silent no-op
 		# (found 2026-08-21).
 		for child in comp.findChildren(includeUtility=False):
-			op_type = child.OPType
+			op_type = child.opType
 			if op_type not in shifted:
 				continue
 

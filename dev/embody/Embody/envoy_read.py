@@ -73,7 +73,7 @@ def _op_summary(target, info) -> str:
     per-optype special-casing: a hand-tuned phrase per operator type is a
     maintenance surface that goes stale as TD adds operators.
     """
-    bits = ["%s '%s'" % (target.OPType, target.name)]
+    bits = ["%s '%s'" % (target.opType, target.name)]
     ins = sum(1 for i in info.get('inputs') or [] if i)
     outs = sum(1 for o in info.get('outputs') or [] if o)
     bits.append('in:%d out:%d' % (ins, outs))
@@ -99,7 +99,7 @@ def get_op(ext, op_path: str, include_defaults: bool = False) -> dict:
     info = {
         'path': target.path,
         'name': target.name,
-        'type': target.OPType,
+        'type': target.opType,
         'family': target.family,
         'valid': target.valid,
     }
@@ -217,14 +217,14 @@ def query_network(ext, parent_path: str = "/", recursive: bool = False,
         hidden_bot[0] += hidden
         for child in children:
             # Filter by type if specified
-            if op_type and child.OPType != op_type and child.family != op_type:
+            if op_type and child.opType != op_type and child.family != op_type:
                 if recursive and child.isCOMP:
                     results.extend(get_ops(child, depth + 1))
                 continue
 
             info = {
                 'path': child.path,
-                'type': child.OPType,
+                'type': child.opType,
                 'family': child.family,
                 'depth': depth
             }
@@ -611,7 +611,7 @@ def shader_errors(ext, target, recurse: bool = True) -> list:
             found.append({
                 'nodePath': o.path,
                 'nodeName': o.name,
-                'opType': o.OPType,
+                'opType': o.opType,
                 'message': line,
                 'infoDat': log.get('infoDat'),
             })
@@ -675,7 +675,7 @@ def script_errors(ext, target, recurse: bool = True) -> list:
         found.append({
             'nodePath': node.path if known else path,
             'nodeName': node.name if known else '',
-            'opType': node.OPType if known else '',
+            'opType': node.opType if known else '',
             'message': message[:_SCRIPT_ERROR_CHAR_CAP],
             'kind': 'script',
         })
@@ -724,7 +724,7 @@ def cook_errors(target, method_name: str, recurse: bool = True) -> list:
         entry = {
             'nodePath': node.path if known else path,
             'nodeName': node.name if known else '',
-            'opType': node.OPType if known else '',
+            'opType': node.opType if known else '',
             'message': message,
         }
         held = op(holder) if holder else None
@@ -1249,7 +1249,7 @@ def capture_op(ext, op_path: str, format: str = 'jpeg',
     if err:
         return err
     state = {'viewer': viewer, 'waited': 0}
-    family, op_type = target.family, target.OPType
+    family, op_type = target.family, target.opType
 
     def _finish(final: bool = False):
         v = state['viewer']
@@ -1773,7 +1773,7 @@ def get_network_layout(ext, comp_path: str, include_annotations: bool = True) ->
         for child in children:
             entry = {
                 'path': child.path,
-                'type': child.OPType,
+                'type': child.opType,
                 'nodeX': child.nodeX,
                 'nodeY': child.nodeY,
                 'nodeWidth': child.nodeWidth,
@@ -1984,7 +1984,7 @@ def get_enclosed_ops(ext, op_path: str) -> dict:
                 'path': op_path,
                 'is_annotation': True,
                 'enclosed_ops': [
-                    {'path': o.path, 'name': o.name, 'type': o.OPType}
+                    {'path': o.path, 'name': o.name, 'type': o.opType}
                     for o in enclosed
                 ],
                 'count': len(enclosed),
@@ -2047,7 +2047,7 @@ def find_children(ext, op_path: str, name: Optional[str] = None, type: Optional[
 
         # If type was provided but not resolved to a TD class, filter by OPType/type string
         if type is not None and 'type' not in kwargs:
-            children = [c for c in children if c.OPType == type or c.type == type]
+            children = [c for c in children if c.opType == type or c.type == type]
 
         if _asks_for_bot_parts(name):
             hidden_bot = 0
@@ -2059,7 +2059,7 @@ def find_children(ext, op_path: str, name: Optional[str] = None, type: Optional[
             results.append({
                 'path': child.path,
                 'name': child.name,
-                'type': child.OPType,
+                'type': child.opType,
                 'family': child.family,
             })
         payload = {

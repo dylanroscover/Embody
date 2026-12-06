@@ -561,7 +561,8 @@ $defs:
         description: Annotation display mode.
       title:
         type: string
-        description: Title bar text. Only for annotate and networkbox modes.
+        description: Title bar text. Omitted when empty; an annotation without one is rebuilt with
+          an empty title.
       text:
         type: string
         description: Body text content.
@@ -634,6 +635,12 @@ $defs:
       comment:
         type: string
         description: Comment on the annotation operator.
+      storage:
+        type: object
+        additionalProperties:
+          $ref: '#/$defs/storageValue'
+        description: The annotation's storage, when it differs from a new annotation's (Enclose OPs
+          turned off, for one). Same format as operator-level storage.
   operator:
     type: object
     required:

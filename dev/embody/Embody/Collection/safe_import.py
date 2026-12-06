@@ -465,9 +465,11 @@ def _neutralize_node(
     _neutralize_custom_pars(node.get("custom_pars"), op_path, "custom_pars", summary)
     _neutralize_sequences(node.get("sequences"), op_path, summary)
     for ann in _annotation_entries(node):
+        ann_path = _join_path(op_path, ann.get("name"))
+        _remove_storage(ann, ann_path, summary)
         _neutralize_parameter_mapping(
             ann.get("parameters"),
-            _join_path(op_path, ann.get("name")),
+            ann_path,
             "annotations.parameters",
             summary,
         )
@@ -506,8 +508,8 @@ def _neutralize_node(
 
 
 def _annotation_entries(node: dict) -> list:
-    # The importer applies an annotation entry's `parameters` like an
-    # operator's: the same expression surface.
+    # The importer applies an annotation entry's `parameters` and `storage`
+    # like an operator's: the same surfaces.
     annotations = node.get("annotations")
     if not isinstance(annotations, list):
         return []
@@ -1081,7 +1083,10 @@ def _node_has_live_surface(node: dict, type_defaults: dict, is_root: bool) -> bo
         return True
     if _sequences_have_expression(node.get("sequences")):
         return True
-    if any(_mapping_has_expression(ann.get("parameters")) for ann in _annotation_entries(node)):
+    if any(
+        _has_storage(ann) or _mapping_has_expression(ann.get("parameters"))
+        for ann in _annotation_entries(node)
+    ):
         return True
 
     op_type = _op_type(node)

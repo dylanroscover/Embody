@@ -431,6 +431,24 @@ class TestCollectionSafeImport(EmbodyTestCase):
         self._assert_summary_counts(summary, exprs_neutralized=2)
         self.assertTrue(self.si.is_inert(inert))
 
+    def test_annotation_storage_removed(self):
+        """An annotation entry's `storage` is restored on import like an
+        operator's (6.3.15), at the root and inside a nested COMP."""
+        note = {"name": "note1", "mode": "annotate",
+                "storage": {"payload": [1, 2, 3]}}
+        tdn = _base_tdxn(
+            [{"name": "base1", "type": "baseCOMP",
+              "annotations": [copy.deepcopy(note)]}],
+            annotations=[copy.deepcopy(note)],
+        )
+        self.assertFalse(self.si.is_inert(tdn))
+        inert, summary = self.si.make_inert(tdn)
+        for ann in (inert["annotations"][0],
+                    inert["operators"][0]["annotations"][0]):
+            self.assertNotIn("storage", ann)
+        self._assert_summary_counts(summary, storage_removed=2)
+        self.assertTrue(self.si.is_inert(inert))
+
     # =======================================================================
     # make_inert -- malformed input must not raise
     # =======================================================================

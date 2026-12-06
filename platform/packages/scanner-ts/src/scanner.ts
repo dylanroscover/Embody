@@ -131,7 +131,7 @@ interface SourceScanResult {
 
 export function scanTdxn(
   tdxn: Record<string, unknown>,
-  scannerVersion = "v6-scan-ts-2"
+  scannerVersion = "v6-scan-ts-3"
 ): CapabilityJson {
   const counts = emptyCapabilityCounts();
   const findings: ScanFinding[] = [];
@@ -319,23 +319,32 @@ function scanOperatorLike(
   scanCustomParameters(opData.custom_pars, opPath, state);
   scanSequences(opData.sequences, opPath, opType, params, state);
   scanStorage(opData, opPath, state);
-  scanExternalRefs(opData, opPath, state);
+  scanExternalRefs(opData, opPath, params, state);
   scanAnnotations(opData.annotations, opPath, state);
 }
 
-// The importer applies an annotation entry's `parameters` like an operator's,
-// so an expression there is live code surface.
+// The importer applies an annotation entry's `parameters` and `storage` like
+// an operator's, so an expression or a payload there is live surface.
 function scanAnnotations(annotations: unknown, opPath: string, state: ScanState): void {
   for (const ann of safeList(annotations)) {
-    if (!isRecord(ann) || !isRecord(ann.parameters)) {
+    if (!isRecord(ann)) {
       continue;
     }
     const name = typeof ann.name === "string" && ann.name ? ann.name : "<unnamed>";
-    scanParameters(ann.parameters, joinPath(opPath, name), state);
+    const annPath = joinPath(opPath, name);
+    if (isRecord(ann.parameters)) {
+      scanParameters(ann.parameters, annPath, state);
+    }
+    scanStorage(ann, annPath, state);
   }
 }
 
-function scanExternalRefs(opData: TdxnRecord, opPath: string, state: ScanState): void {
+function scanExternalRefs(
+  opData: TdxnRecord,
+  opPath: string,
+  params: TdxnRecord,
+  state: ScanState
+): void {
   for (const key of ["tdn_ref", "tox_ref"] as const) {
     const ref = opData[key];
     if (typeof ref === "string" && ref.trim()) {
@@ -347,6 +356,18 @@ function scanExternalRefs(opData: TdxnRecord, opPath: string, state: ScanState):
         ref
       );
     }
+  }
+  // The importer applies an External .tox path like any parameter, and
+  // TouchDesigner loads that file when the project next opens.
+  const link = params.externaltox;
+  if (typeof link === "string" && link.trim()) {
+    addCount(
+      state,
+      opPath,
+      "external_refs",
+      "COMP links an external .tox via externaltox (loaded by TouchDesigner, not scanned)",
+      link
+    );
   }
 }
 

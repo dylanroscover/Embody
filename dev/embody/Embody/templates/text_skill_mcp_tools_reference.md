@@ -109,6 +109,7 @@ Reduced reads, never a blind dump: a 4x600 CHOP is 2,400 raw floats; these retur
 | `export_network` | `root_path?`, `include_dat_content?`, `output_file?`, `max_depth?`, `embed_all?` | Write `.tdxn` to disk; with `output_file` it returns a compact summary, not the document |
 | `import_network` | `target_path`, `tdn`, `clear_first?`, `override?` | Recreate a network from a parsed TDXN document (gated with `clear_first=True`) |
 | `diff_tdxn` | `target?`, `max_changed_ops?`, `max_bytes?` | What is UNSAVED in TDXN networks (live vs on-disk), the view git cannot give. Omit `target` for a whole-project summary; a COMP path or `.tdxn` file for one COMP in full (`old`=disk, `new`=live). Committed history: plain `git diff` |
+| `verify_roundtrip` | `op_path` | Does this COMP survive a TDXN round trip? Rebuilds it from its own export in a throwaway (not cooking) and lists what was lost or changed (`differences`) and what the check cannot see (`not_compared`). The COMP is only read; refused past 1000 operators |
 
 `read_tdn` and `diff_tdn` remain as deprecated aliases.
 

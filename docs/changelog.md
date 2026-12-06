@@ -1,5 +1,14 @@
 # Changelog
 
+## v6.3.15
+
+A fourth pass on issue #209, and a way to check a round trip yourself.
+
+- **Check a round trip.** The new `verify_roundtrip` tool (and `op.Embody.VerifyRoundTrip`) rebuilds a COMP from its own export in a throwaway COMP and lists what came back different, and what it cannot compare.
+- **Exports bind again.** A parameter driven through an export table row, or by a CHOP outside the rebuilt COMP, is bound after a rebuild, and a mode you set over an export is kept.
+- **Parameters come back.** A menu listed through a bind keeps its value; Script operator callbacks, sequence defaults, VST plugin parameters and an External .tox path Embody does not manage round-trip. A component whose extension promotes `OPType` exports its real type.
+- **Fixes.** A COMP's stale "Module compilation error" clears after the import; an annotation's storage round-trips; the specimen scanner counts annotation storage and External .tox links. +86 tests.
+
 ## v6.3.14
 
 A third pass on issue #209: copies, flags and extensions come back after a rebuild.

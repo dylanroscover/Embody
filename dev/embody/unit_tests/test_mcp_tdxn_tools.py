@@ -215,3 +215,33 @@ class TestMCPTDXNTools(EmbodyTestCase):
         result = self.envoy._import_network(
             target_path='/nonexistent', tdn={'operators': []})
         self.assertDictHasKey(result, 'error')
+
+    # ------------------------------------------------------------------
+    # F. verify_roundtrip
+    # ------------------------------------------------------------------
+
+    def test_verify_roundtrip_reports_a_clean_comp_and_leaves_it(self):
+        before = sorted(c.name for c in self.fixture.children)
+        result = self.envoy._verify_roundtrip(self.fixture.path)
+        self.assertNotIn('error', result)
+        self.assertEqual((result['total'], result['differences']), (0, []))
+        self.assertGreaterEqual(result['operators'], 5)
+        self.assertTrue(result['not_compared'])
+        self.assertEqual(sorted(c.name for c in self.fixture.children), before)
+        self.assertIsNone(self.embody.op('_verify_workspace'))
+
+    def test_verify_roundtrip_refuses_what_is_not_a_comp(self):
+        for path in (self.fixture.path + '/noise', '/nonexistent'):
+            self.assertIn('Not a COMP',
+                          self.envoy._verify_roundtrip(path).get('error', ''))
+
+    def test_verify_roundtrip_refuses_a_comp_past_its_limit(self):
+        ops_mod = self.embody.op('envoy_ops').module
+        saved = ops_mod._VERIFY_MAX_OPS
+        ops_mod._VERIFY_MAX_OPS = 3
+        try:
+            result = self.envoy._verify_roundtrip(self.fixture.path)
+        finally:
+            ops_mod._VERIFY_MAX_OPS = saved
+        self.assertIn('at most 3', result.get('error', ''))
+        self.assertIsNone(self.embody.op('_verify_workspace'))

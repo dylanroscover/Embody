@@ -11436,7 +11436,7 @@ class EmbodyExt:
 
         self.Log(f'Reconstructing {len(tdxn_comps)} TDXN COMP(s)...', 'INFO')
         errors_total = 0
-        rebuilt, still_erroring = [], []
+        rebuilt, still_erroring, exporters = [], [], []
 
         for comp_path, rel_tdxn_path in tdxn_comps:
             # Re-check per row: at enumeration time the stripped .toe may
@@ -11552,9 +11552,12 @@ class EmbodyExt:
 
             rebuilt.append(comp)
             still_erroring.extend(result.get('still_erroring', ()))
+            exporters.extend(result.get('exporters', ()))
 
         # Phase E, once EVERY COMP is built: a reader of a nested TDXN COMP
-        # cooked while that COMP was still an empty shell (issue #209).
+        # cooked while that COMP was still an empty shell, and a CHOP was
+        # built before the COMP it drives (issue #209).
+        self.my.ext.TDXN.rearmExports(exporters)
         self.my.ext.TDXN.recookStaleErrors(still_erroring)
         live = [c for c in rebuilt if c.valid]
         for comp in live:
@@ -12664,7 +12667,7 @@ class EmbodyExt:
     # files). _storageSkipKeys() now derives the union at call time, so
     # adding a key to TDXNExt is enough and the pair cannot drift again.
     _STORAGE_SKIP_EXTRA = {
-        '_tdn_external_wires', '_tdn_pane_restore',
+        '_tdn_external_wires', '_tdn_external_exports', '_tdn_pane_restore',
         '_tdn_palette_handling', '_smoke_test_responses',
         '_tdn_mode_migration_shown', '_tdn_migration_scheduled',
         '_tdn_migration_prev_enable',
@@ -12908,7 +12911,8 @@ class EmbodyExt:
                 f"Externalized {count} unbacked DAT(s) as their own files "
                 f"(Tdxndatsafety = 'externalize')", 'INFO')
 
-    def stripCompChildren(self, comp: OP) -> int:
+    def stripCompChildren(self, comp: OP,
+                          exporting: Optional[list] = None) -> int:
         """Remove children from a TDXN-strategy COMP (for smaller .toe).
 
         Destroys both regular children and utility operators (annotations).
@@ -12930,6 +12934,10 @@ class EmbodyExt:
                 self.Log(
                     f'Captured {len(externals)} external connection(s) on '
                     f'{comp.path} before strip', 'DEBUG')
+            # the CHOPs outside that drive it: see TDXNExt.rearmExports
+            exporters = self.my.ext.TDXN.exportersInto(comp, exporting)
+            if exporters:
+                comp.store('_tdn_external_exports', exporters)
         except Exception as e:
             self.Log(
                 f'External capture failed on {comp.path}: {e}', 'WARNING')

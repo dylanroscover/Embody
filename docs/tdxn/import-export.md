@@ -65,7 +65,7 @@ Use the `export_network` tool with these options:
 - System paths (`/local`, `/sys`, `/perform`, `/ui`)
 - Header parameters, and constant values on Pulse and Momentary parameters (an expression or bind on one is kept)
 - Read-only parameters
-- The COMP's external `.tox` path (`externaltox`), which Embody manages
+- The external `.tox` path (`externaltox`) of a COMP Embody tracks, which Embody manages. On any other COMP the path is yours and is kept
 - Children of palette clones (TD recreates them from the clone source)
 
 ---
@@ -88,23 +88,24 @@ The import process runs in a pre-phase plus the ordered phases below. This order
 |-------|--------|---------|
 | Pre | **Resolve templates and defaults** | Expand `$t` references and merge `type_defaults` into operators. With `clear_first`, excluded COMPs (the `tdxn_exclude` tag) are preserved, not destroyed. |
 | 0 | **Create target custom parameters** | The target COMP's own custom parameters it does not have yet (all of them on a bare `tdn_ref` shell, new ones on a reload), created before any child so an extension or expression inside finds them. |
-| 1 | **Create operators** | Depth-first creation. COMPs first so children can be placed inside. |
-| 2 | **Create custom parameters** | Pages, types, ranges, menu entries, defaults. |
+| 1 | **Create operators** | Depth-first creation. COMPs first so children can be placed inside. A docked DAT TouchDesigner spawned as another type than its entry names is replaced by the entry's type. A DAT docked to a Script operator gets its text here, so a cook before phase 6 runs the file's callbacks and not TouchDesigner's template. |
+| 2 | **Create custom parameters** | Pages, types, ranges, menu entries, defaults, on COMPs and Script operators. An operator whose entry turns its Python flag off has it turned off first. A definition TouchDesigner refuses to create is reported in `unapplied_parameters`. |
 | 2.5 | **Expand sequences** | Resizable parameter blocks (sequences on ops like `mathmixPOP`, `glslPOP`, `constantCHOP`) have their sequence parameters created before any values are set. |
-| 3 | **Set parameter values** | Both built-in and custom. `=` prefix → expression, `~` prefix → bind. Absolute OP references inside the document's `network_path` (sequence blocks and custom parameters written by Embody 6.2.56 or earlier) are remapped onto the destination -- see the specification's [OP-Reference Values](specification.md#op-reference-values). `enablecloning: false` is applied before `clone`, so a COMP whose cloning is off is never re-synced from its master. A constant on a Pulse or Momentary parameter is ignored. |
+| 3 | **Set parameter values** | Both built-in and custom. `=` prefix → expression, `~` prefix → bind. Absolute OP references inside the document's `network_path` (sequence blocks and custom parameters written by Embody 6.2.56 or earlier) are remapped onto the destination -- see the specification's [OP-Reference Values](specification.md#op-reference-values). `enablecloning: false` is applied before `clone`, so a COMP whose cloning is off is never re-synced from its master. A constant on a Pulse or Momentary parameter is ignored. A custom menu value its `menuSource` does not list yet is set once more at the end of the import; one it never lists is reported in `unapplied_parameters`. |
 | 3.5 | **Drop removed companions** | A DAT TouchDesigner docked to a new operator is removed when the file has no entry for it and shows its author removed it (see the [specification](specification.md#children-and-hierarchy)). |
-| 4 | **Set flags** | Array entries without `-` → `true`; with `-` → `false`. |
-| 5 | **Wire connections** | Resolve sources (sibling name first, then full path). |
+| 4 | **Set flags** | Array entries without `-` → `true`; with `-` → `false`. A CHOP's `export` flag waits for phase 9.45. |
+| 5 | **Wire connections** | Resolve sources (sibling name first, then full path). A wire whose source has no output yet (a clone filled later) is made at the end of the import. |
 | 6 | **Set DAT content** | Text or table data loaded into DATs. |
-| 6a | **Restore storage** | Storage key-value pairs restored via `op.store()`; `$type` wrappers deserialized. |
+| 6a | **Restore storage** | Storage key-value pairs restored via `op.store()`; `$type` wrappers deserialized (tuple, set, bytes, `tdu.Dependency`, `tdu.Matrix`). |
 | 7 | **Set positions** | Positions, sizes, colors, comments applied (later phases still follow). |
 | 7b | **Set docking** | Docking relationships restored between operators. |
-| 7a | **Create annotations** | Annotations created as utility operators, unless an entry says `utility: false`. |
+| 7a | **Create annotations** | Annotations created as utility operators, unless an entry says `utility: false`. An entry without a `title` gets an empty one; an entry's `storage` is restored. |
 | 8 | **Restore file links** | File/syncfile parameters restored on externalized DATs. |
 | 8.5 | **Restore TOX content** | `.tox` content loaded into `tox_ref` shells. |
 | 8.6 | **Restore nested TDXN content** | `tdn_ref` shells filled from their own `.tdxn` files in the same import (recursive, with an ancestor-chain cycle guard). Skipped by startup reconstruction and the post-save restore, whose own depth-sorted loops import every tracked TDXN COMP exactly once. A rebuilt shell that the externalizations table tracks gets its `_tdn_rel_path` recovery pointer back. |
 | 9 | **Apply target COMP properties** | The target COMP's own type, custom and built-in parameters, flags, color, tags applied last. |
-| 9.5 | **Recook stale errors** | Operators this import created that still report an error from their creation cook (before a wire or the DAT an expression reads existed) are force-cooked. Any still in error are returned as `still_erroring`; startup reconstruction and the post-save restore cook those once more after every COMP is rebuilt. See the [specification](specification.md). |
+| 9.45 | **Bind CHOP exports again** | Every CHOP this import built with the export flag gets it turned on here, and every CHOP outside the target COMP that drove a parameter inside it has the flag turned off and on again: TouchDesigner binds exports only at that moment. A parameter a CHOP takes through an export table row, which no channel lists, is bound the same way. An expression or a constant the file sets over an export is put back afterwards. Returned as `exporters`; startup reconstruction and the post-save restore bind them once more after every COMP is rebuilt. See the [specification](specification.md). |
+| 9.5 | **Recook stale errors** | Operators this import created, and the target COMP itself, that still report an error from an earlier cook (before a wire or the DAT an expression reads existed) are force-cooked. Any still in error are returned as `still_erroring`; startup reconstruction and the post-save restore cook those once more after every COMP is rebuilt. See the [specification](specification.md). |
 | 10 | **Warn about locked non-DATs** | Locked TOP/CHOP/SOP/POP operators this import created are logged with their source (lock preserved, frozen data is not), after every wire is restored. See [Lock Flag Limitation](specification.md#lock-flag-limitation). |
 
 ### Version Compatibility
@@ -136,6 +137,20 @@ The comparison is **semantic, not byte-level**: both sides normalize through the
 `diff_tdxn` covers the *unsaved* window; `git diff` covers what you have committed. Embody keeps those diffs quiet at the source instead of filtering them: the header of any export of a tracked COMP (one with a build number) carries only fields that change for a reason -- `format` and `version` (the file format), `generator` (the Embody version), `td_build` (the TouchDesigner build) and `build` (the COMP's save count). The export time lives in the `externalizations.tsv` `timestamp` column and git history; the source `.toe` name is no longer recorded. Exports of COMPs without a build number (untracked or portable networks) still write `exported_at` and `source_file`. Files written before this change keep both fields until their next real change.
 
 Earlier versions of Embody installed a git textconv driver (`.embody/tdxn_textconv.py`, `git config diff.tdxn.textconv`) that hid the header from diffs. VS Code reads old versions through that driver, so it hid the header there too and could stage files without one. Embody retires it the next time the project opens, Envoy on or off: it unsets the key only when it points at Embody's own script, then deletes the script; a driver you pointed at your own tool is left alone. The `diff=tdxn` lines in `.gitattributes` stay -- with no driver configured, git shows a plain diff. For a header-free view on the command line, use `git diff -I'^(build|generator|td_build):'`.
+
+## Checking a round trip
+
+`verify_roundtrip` answers a different question: **would this COMP come back the same from its `.tdxn`?** It exports the COMP, rebuilds it from that document in a throwaway COMP inside Embody (not cooking, destroyed afterwards) and compares the two, operator by operator: parameter values, modes, expressions, binds and exports; custom parameter definitions and sequences; flags, wires, docking, tags, position, size, color and comment; DAT text; and storage when the COMP embeds it. The COMP itself is only read.
+
+| Field | Description |
+|-------|-------------|
+| `operators` | Operators compared |
+| `total` | Differences found; `0` means the round trip is clean |
+| `differences` | The first 200, each `{path, what, before, after}` |
+| `not_compared` | What the check cannot see in this COMP: anything a cook builds (errors and warnings, an export's binding, a locked operator's frozen data), a DAT's file link, the rows of a table an expression fills, what is inside a clone, values under 0.00001, storage when Embed Storage is off, and COMPs tagged out of the export |
+| `not_created` / `unapplied_parameters` | What the rebuild could not make, as the import reports it |
+
+From Python: `op.Embody.VerifyRoundTrip('/path/to/comp')`. The MCP tool refuses a COMP holding more than 1000 operators, since the check runs on the main thread (about 18 ms an operator); verify its COMPs one at a time. Embody's own COMP is refused. When you report a loss, include its `differences` entry.
 
 ---
 

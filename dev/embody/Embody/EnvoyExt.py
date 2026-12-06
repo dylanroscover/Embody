@@ -4119,6 +4119,31 @@ class EnvoyMCPServer:
             """
             return diff_tdxn(target, max_changed_ops, max_bytes)
 
+        @self.mcp.tool()
+        def verify_roundtrip(op_path: str) -> dict:
+            """Check that a COMP survives a TDXN round trip.
+
+            Exports the COMP, rebuilds it from that document in a
+            throwaway COMP inside Embody (not cooking, destroyed after)
+            and compares the two. The COMP itself is only read. Use it
+            before trusting a .tdxn with a network, or to report a loss.
+            Refused for a COMP holding more than 1000 operators (it runs
+            on the main thread): verify its COMPs one at a time.
+
+            Args:
+                op_path: Path of the COMP to check
+
+            Returns:
+                Dict with 'operators', 'total', 'differences' (path,
+                what, before, after; the first 200), 'not_compared'
+                (what the check cannot see) and, when the rebuild could
+                not create something, 'not_created' /
+                'unapplied_parameters'; or {'error': ...}
+            """
+            return self._execute_in_td('verify_roundtrip', {
+                'op_path': op_path,
+            })
+
 
         # === TOP Capture ===
 
@@ -8104,6 +8129,7 @@ class EnvoyExt:
             # deprecated aliases: a batch sub-op names the tool, not its op
             'read_tdn': self._read_tdxn,
             'diff_tdn': self._diff_tdxn,
+            'verify_roundtrip': self._verify_roundtrip,
             # Annotations
             'create_annotation': self._create_annotation,
             'get_annotations': self._get_annotations,
@@ -8336,7 +8362,7 @@ class EnvoyExt:
                 note = (o.comment or '').strip()
                 if note:
                     return note
-                desc = self._OP_DESCRIPTIONS.get(o.OPType)   # OPType = 'noiseTOP'; .type = 'noise'
+                desc = self._OP_DESCRIPTIONS.get(o.opType)   # OPType = 'noiseTOP'; .type = 'noise'
                 if desc:
                     return desc
         except Exception:
@@ -10385,6 +10411,10 @@ class EnvoyExt:
     def _diff_tdxn(self, target='', max_changed_ops=200, max_bytes=60000):
         """Show what is UNSAVED in TDXN-externalized COMPs vs on-disk .tdn -- see envoy_read."""
         return mod.envoy_read.diff_tdxn(self, target, max_changed_ops, max_bytes)
+
+    def _verify_roundtrip(self, op_path):
+        """Rebuild a COMP from its export and report the loss -- see envoy_ops."""
+        return mod.envoy_ops.verify_roundtrip(self, op_path)
 
 
 

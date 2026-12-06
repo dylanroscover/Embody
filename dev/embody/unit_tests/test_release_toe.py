@@ -469,6 +469,7 @@ def test_the_scrub_takes_only_embody_owned_storage_keys():
     are names a user's own component could carry, and must never be
     unstored project-wide."""
     for key in ("_tdn_rel_path", "_tdn_external_wires",
+                "_tdn_external_exports",
                 "_pending_tdn_restore", "_pending_tox_restore",
                 "_tdn_palette_handling", "embed_dats_in_tdn",
                 "embed_storage_in_tdn"):

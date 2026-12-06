@@ -30,7 +30,7 @@ import yaml  # PyYAML (pre-installed in TD and shell python)
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import Event
-from typing import Any, Iterator, Optional, Union
+from typing import Any, Callable, Iterator, Optional, Union
 
 # CSafe is ~10x faster AND -- critically -- CSafeLoader reads legacy
 # tab-indented JSON .tdn that the pure-python SafeLoader REJECTS. Fall back
@@ -170,8 +170,10 @@ def is_tdxn_network_file(path) -> bool:
 # Parameters to always skip (Embody-managed or internal). Enable External
 # .tox, Reload Custom Parameters and Save Backup are NOT here: they are
 # authored toggles, and skipping them rebuilt every one at ON (issue #209).
+# Nor is External .tox: on a COMP Embody does not track it is the author's
+# own link (_exportBuiltinParams leaves out the one Embody manages).
 SKIP_PARAMS = {
-	'externaltox', 'reloadtox',
+	'reloadtox',
 	'savecustom',
 	'pageindex',  # UI state (visible parameter page tab), not config
 }
@@ -296,7 +298,6 @@ def _flagApplies(target: 'OP', flag_name: str) -> bool:
 		return False
 
 DEFAULT_NODE_SIZE = (200, 100)
-COLOR_TOLERANCE = 0.01
 
 # Issue #86: Embot's live parts (annotateCOMPs with this prefix) must never
 # reach a .tdn. Both walks skip annotate ops, so every annotation goes
@@ -620,6 +621,8 @@ class TDXNExt:
 		self._defaults_cache: dict[str, dict[str, Any]] = {}
 		# {op_type: {par_name: is_action}} -- see ACTION_STYLES.
 		self._exportable_cache: dict[str, dict[str, bool]] = {}
+		# every name classified for a type, exportable or not
+		self._seen_pars_cache: dict[str, set] = {}
 		self._seq_default_blocks_cache: dict[tuple[str, str], int] = {}
 		# (op_type, seq_name, n) -> block par values of a new operator with
 		# that sequence at n blocks; op_type -> its built-in sequence names
@@ -629,6 +632,16 @@ class TDXNExt:
 		# {op path: [(par name, value)]} an import could not apply because
 		# the operator has no such parameter; None outside an import
 		self._unapplied: Optional[dict] = None
+		# paths of the CHOPs an import has to bind again (rearmExports);
+		# None outside an import
+		self._exporters: Optional[list] = None
+		# {(op id, parameter): mode} of what an import's file set, so a
+		# mode set over an export is put back (rearmExports)
+		self._file_modes: Optional[dict] = None
+		# wires an import could not make yet (_wireLate)
+		self._late_wires: Optional[list] = None
+		# {path, type, error} of each operator an import could not create
+		self._notCreated: Optional[list] = None
 		# (storage key, type name) already warned as unwritable this session
 		self._storage_skip_warned: set = set()
 		# tagged COMPs with no row already named as written inline
@@ -667,6 +680,9 @@ class TDXNExt:
 		# (host path, dock path, host par names, spoken) for each DAT TD
 		# docked to an operator this import created (_noteSpawnedDocks)
 		self._spawned_docks: list = []
+		# the Embody version that wrote the file being imported, () for a
+		# hand-written one (_writtenBy)
+		self._import_writer: tuple = ()
 		self._scan_workspace: Optional['COMP'] = None
 		# a new annotation's state (_annotationCreation): None until
 		# probed, {} when the probe failed (retried at the next export)
@@ -1723,7 +1739,7 @@ class TDXNExt:
 			if par_templates:
 				tdn['par_templates'] = par_templates
 			# Target COMP's own type (v1.1+)
-			tdn['type'] = root_op.OPType
+			tdn['type'] = root_op.opType
 
 			# Target COMP's own parameters (custom + non-default built-in).
 			# The child walk above can yield to a palette-handling modal,
@@ -1771,7 +1787,8 @@ class TDXNExt:
 			tdn['operators'] = operators
 
 			# Root-level annotations
-			annotations = self._exportAnnotations(root_op)
+			annotations = self._exportAnnotations(
+				root_op, options.get('include_storage', True))
 			if annotations:
 				tdn['annotations'] = annotations
 
@@ -2283,7 +2300,9 @@ class TDXNExt:
 							# only where the file holds the COMP's contents: a
 							# shell with its own .tdxn or .tox keeps them there
 							if paths[i] in state['options']['inline_comps']:
-								anns = self._exportAnnotations(target_op)
+								anns = self._exportAnnotations(
+									target_op, state['options'].get(
+										'include_storage', True))
 								if anns:
 									state['annotation_results'][paths[i]] = anns
 				except Exception as e:
@@ -2298,12 +2317,13 @@ class TDXNExt:
 			if batch_end >= len(paths):
 				root_op = op(state['root_path'])
 				if root_op:
-					root_anns = self._exportAnnotations(root_op)
+					root_anns = self._exportAnnotations(
+						root_op, state['options'].get('include_storage', True))
 					if root_anns:
 						state['annotation_results'][
 							state['root_path']] = root_anns
 					# Capture target COMP's own metadata (main thread only)
-					root_meta = {'type': root_op.OPType}
+					root_meta = {'type': root_op.opType}
 					root_custom_pars = self._exportCustomPars(root_op)
 					if root_custom_pars:
 						root_meta['custom_pars'] = root_custom_pars
@@ -2691,10 +2711,20 @@ class TDXNExt:
 			(tdn.get('network_path') if isinstance(tdn, dict) else None), dest)
 		prev_spawned_docks = self._spawned_docks
 		self._spawned_docks = []
+		prev_import_writer = self._import_writer
+		self._import_writer = self._writtenBy(tdn)
 		# one report for the whole import: a nested tdn_ref import adds to it
 		prev_unapplied = self._unapplied
+		prev_exporters = self._exporters
+		prev_not_created = self._notCreated
+		prev_file_modes = self._file_modes
+		prev_late_wires = self._late_wires
 		if _tdxn_seen is None:
+			self._late_wires = []
 			self._unapplied = {}
+			self._exporters = []
+			self._file_modes = {}
+			self._notCreated = []
 		try:
 			# Capture external wires on dest's own connectors before clear
 			# so they can be re-wired after the rebuild. When dest has no
@@ -2715,6 +2745,16 @@ class TDXNExt:
 							captured_externals = list(stashed)
 					except Exception:
 						pass
+				# The CHOPs outside dest that drive it, live or stashed by
+				# the strip: the rebuild destroys what they drive.
+				try:
+					if dest.children:
+						self._exporters.extend(self.exportersInto(dest))
+					self._exporters.extend(dest.fetch(
+						'_tdn_external_exports', [], search=False))
+				except Exception as e:
+					self._log(
+						f'Export capture failed on {target_path}: {e}', 'DEBUG')
 
 			if clear_first:
 				# Excluded COMPs are invisible to TDXN -- the owning app owns
@@ -2767,6 +2807,7 @@ class TDXNExt:
 				self._flattenCustomPars(tdn.get('custom_pars') or {})
 				if isinstance(tdn, dict) else [])
 			if isinstance(tdn, dict):
+				self._pythonOffFirst(dest, tdn.get('flags'))
 				self._ensureCustomPages(dest, tdn.get('custom_pars'))
 			created_early = self._missingCustomParDefs(dest, target_custom)
 			if created_early:
@@ -2873,10 +2914,10 @@ class TDXNExt:
 			if isinstance(tdn, dict):
 				# Type validation (v1.1+) -- warn if destination type differs
 				tdxn_type = tdn.get('type')
-				if tdxn_type and dest.OPType != tdxn_type:
+				if tdxn_type and dest.opType != tdxn_type:
 					self._log(
 						f'Type mismatch: TDXN expects {tdxn_type} but '
-						f'destination is {dest.OPType}', 'WARNING')
+						f'destination is {dest.opType}', 'WARNING')
 
 				# Custom parameters: the ones the target already had are
 				# re-created (replace=True keeps their page position); the
@@ -2989,26 +3030,7 @@ class TDXNExt:
 					dest.comment = tdxn_comment
 
 				# Storage (v1.1+)
-				tdxn_storage = tdn.get('storage', {})
-				for key, value in tdxn_storage.items():
-					# Same filter as the EXPORT side. Without it a runtime
-					# key that reached a .tdn before it was skip-listed gets
-					# restored into live storage and re-emitted on the next
-					# export -- a one-way ratchet that kept contamination
-					# alive forever, even after the code that wrote it was
-					# deleted. Skipping on BOTH sides lets a stale key die.
-					if key in SKIP_STORAGE_KEYS:
-						continue
-					if key == _DEPEND_KEY:
-						self._restoreDependStorage(dest, value)
-						continue
-					try:
-						deserialized = self._deserializeStorageValue(value)
-						dest.store(key, deserialized)
-					except Exception as e:
-						self._log(
-							f'Failed to restore storage key "{key}" '
-							f'on {dest.path}: {e}', 'WARNING')
+				self._applyStorage(dest, tdn.get('storage'))
 
 			# Restore external connections captured before clear.
 			# Also consume any stashed wires on dest.
@@ -3021,24 +3043,38 @@ class TDXNExt:
 					self._log(
 						f'External restore failed on {target_path}: {e}',
 						'WARNING')
-			try:
-				dest.unstore('_tdn_external_wires')
-			except Exception:
-				pass
+			for key in ('_tdn_external_wires', '_tdn_external_exports'):
+				try:
+					dest.unstore(key)
+				except Exception:
+					pass
 
 			# Outermost import only: a nested tdn_ref import is mid-build.
 			# Not while dest's cooking is off (an untrusted paste).
 			still_erroring = []
 			extensions_failed = []
 			unapplied = {}
+			exporters = []
 			if _tdxn_seen is None:
+				self._wireLate()
+				exporters = list(dict.fromkeys(self._exporters))
 				if dest.allowCooking:
 					# extensions first: an expression that reads one clears
-					# only when it recooks
+					# only when it recooks, and a Script CHOP cooks on its
+					# own callbacks as its export flag turns on
 					extensions_failed = self.reinitFailedExtensions(
 						created, restored_shells)
+				# then the exports: an expression may read what they drive
+				inside = dest.path.rstrip('/') + '/'
+				self.rearmExports(
+					exporters, self._file_modes,
+					rebuilt=lambda o: o.path.startswith(inside) and (
+						o.path[len(inside):].split('/')[0] not in pre_existing))
+				if dest.allowCooking:
+					# dest too: a parameter of its own read while it stood
+					# empty (a save, the frames before a rebuild at open)
 					still_erroring = self.recookStaleErrors(
-						created, restored_shells)
+						[dest.path] + created, restored_shells)
 				unapplied = self._settleUnapplied(retry=dest.allowCooking)
 
 			# Warn about locked non-DATs this import created, only now that
@@ -3077,6 +3113,12 @@ class TDXNExt:
 				result['extensions_failed'] = extensions_failed
 			if unapplied:
 				result['unapplied_parameters'] = unapplied
+			if _tdxn_seen is None and self._notCreated:
+				result['not_created'] = list(self._notCreated)
+			if exporters:
+				# a caller that imports COMP by COMP binds them once more
+				# when every COMP is back (rearmExports)
+				result['exporters'] = exporters
 			return result
 
 		except Exception as e:
@@ -3095,7 +3137,12 @@ class TDXNExt:
 		finally:
 			self._import_rebase = prev_import_rebase
 			self._spawned_docks = prev_spawned_docks
+			self._import_writer = prev_import_writer
 			self._unapplied = prev_unapplied
+			self._exporters = prev_exporters
+			self._notCreated = prev_not_created
+			self._file_modes = prev_file_modes
+			self._late_wires = prev_late_wires
 			# the creation probes an import asks for (_resetSpawnedFlags)
 			self._cleanupScanWorkspace()
 
@@ -3174,9 +3221,12 @@ class TDXNExt:
 		(measured 2025.33230; field 2026-10-24, issue #209).
 
 		Only what the import created or refilled (`created` paths, the
-		contents of `shells`), never a COMP (that cooks its whole network),
-		never an operator with no input and no expression (its error is its
-		own: a device, a missing file). The second pass runs only when the
+		contents of `shells`), never an operator with no input and no
+		expression (its error is its own: a device, a missing file). A COMP
+		too: an error on one of its parameters (read while the module it
+		imports did not compile) stays when the module is fine again, and
+		its own cook runs none of its network (measured 2025.33230; issue
+		#209, the Pathtracer's Samples). The second pass runs only when the
 		first cleared something: an operator that recooked ahead of its
 		upstream. Returns the paths still in error: a caller that imports
 		COMP by COMP (project open, the save's restore) passes them back
@@ -3191,7 +3241,7 @@ class TDXNExt:
 				if shell is not None:
 					built.extend(shell.findChildren())
 			stale = [c for c in built
-					 if c is not None and not c.isCOMP and c.errors()
+					 if c is not None and c.errors()
 					 and (c.inputs or any(
 						 p.mode != ParMode.CONSTANT for p in c.pars()))]
 			for _ in range(2):
@@ -3207,6 +3257,106 @@ class TDXNExt:
 		except Exception as e:
 			self._log(f'Post-import recook failed: {e}', 'WARNING')
 		return [c.path for c in stale if c.valid]
+
+	def exportingCHOPs(self) -> list:
+		"""Every CHOP whose export flag is on. The save's strip reads them
+		once for all the COMPs it empties: walking the project for each
+		was 0.27 ms a COMP at 211 CHOPs, and grows with both (measured
+		2026-12-05)."""
+		return [c for c in root.findChildren(type=CHOP) if c.export]
+
+	def exportersInto(self, comp: 'COMP',
+					  chops: Optional[list] = None) -> list:
+		"""Paths of the CHOPs outside `comp` that drive a parameter inside
+		it: emptying or rebuilding comp destroys what they drive, and they
+		have to be told to bind again (rearmExports). `chops` is an earlier
+		exportingCHOPs(); one destroyed since is passed over."""
+		inside = comp.path + '/'
+		found = []
+		for chop in (self.exportingCHOPs() if chops is None else chops):
+			if not chop.valid or chop.path.startswith(inside):
+				continue
+			if any(p.owner.path.startswith(inside)
+					for p in self._exportTargets(chop)):
+				found.append(chop.path)
+		return found
+
+	@staticmethod
+	def _exportTargets(chop) -> list:
+		"""The parameters chop's exports take. A channel lists what it
+		drives; an export table row that matches no channel takes its
+		parameter all the same, and only the parameter knows (exportOP;
+		TD's teapotExample, measured 2025.33230). TD reads a row's path
+		as a sibling of the CHOP, '..' as its parent: neither op() call
+		does both, so both are asked and a parameter another CHOP takes
+		is not chop's."""
+		targets = {}
+		for chan in chop.chans():
+			for p in chan.exports:
+				targets[(p.owner.id, p.name)] = p
+		if chop.par.exportmethod.eval() in ('datname', 'datindex'):
+			table = chop.par.exporttable.eval()
+			if table is not None and table.isDAT and table.numRows > 1:
+				head = [c.val for c in table.row(0)]
+				for r in range(1, table.numRows):
+					row = dict(zip(head, (c.val for c in table.row(r))))
+					if row.get('enable', '1') == '0':
+						continue
+					path = row.get('path') or ''
+					for owner in (chop.parent().op(path), chop.op(path)):
+						p = getattr(owner.par, row.get('parameter') or '',
+									None) if owner is not None else None
+						if p is not None and p.exportOP == chop:
+							targets[(p.owner.id, p.name)] = p
+							break
+		return list(targets.values())
+
+	def rearmExports(self, paths: list,
+					 authored: Optional[dict] = None,
+					 rebuilt: Optional[Callable] = None) -> None:
+		"""Turn each CHOP's export flag on, off first where it is on: the
+		CHOPs an import built (_deferExport) and the ones outside it that
+		drive what it rebuilt (exportersInto).
+
+		TD binds a CHOP's exports only as the flag turns on. A table that
+		fills or an operator that is built afterwards is never picked up,
+		and a recook does not help (measured 2025.33230; issue #209, field
+		2026-12-05). Off hands a driven parameter back the mode it had, on
+		takes it again. A DAT's export flag binds by itself.
+
+		On also takes a parameter whose author set an expression or a
+		constant over the export (TD's Widget menus). Those get their mode
+		back: the ones live right now, and the ones the import's file set
+		(`authored`, _file_modes), which a file never does for a parameter
+		left to its export. An operator `rebuilt` says the import built is
+		not read live: a table row takes a new parameter (exportOP) before
+		the flag binds it, so it looks set over the export when it is not.
+		"""
+		for path in dict.fromkeys(paths):
+			chop = op(path)
+			if chop is None or not chop.isCHOP:
+				continue
+			try:
+				live = {}
+				if chop.export:
+					live = {(p.owner.id, p.name): p.mode
+							for p in self._exportTargets(chop)
+							if p.mode != ParMode.EXPORT
+							and not (rebuilt and rebuilt(p.owner))}
+				chop.export = False
+				chop.export = True
+				if not (live or authored):
+					continue
+				for p in self._exportTargets(chop):
+					key = (p.owner.id, p.name)
+					mode = live.get(key)
+					if mode is None and authored:
+						mode = authored.get(key)
+					if mode is not None and p.mode != mode:
+						p.mode = mode
+			except Exception as e:
+				self._log(f'Could not bind the exports of {path} again: {e}',
+						  'WARNING')
 
 	def importNetworkFromFile(self, file_path: str, target_path: str = '/',
 							   clear_first: bool = False) -> dict[str, Any]:
@@ -3288,7 +3438,7 @@ class TDXNExt:
 			if base == name or base not in sibling_map:
 				continue
 			sibling = sibling_map[base]
-			if sibling.OPType != child.OPType:
+			if sibling.opType != child.opType:
 				continue
 			if (child.dock is not None and sibling.dock is not None
 					and child.dock.path == sibling.dock.path):
@@ -3414,7 +3564,10 @@ class TDXNExt:
 		self._export_root_path = options.get('root_path', self._export_root_path)
 		data = {
 			'name': target.name,
-			'type': target.OPType,
+			# opType everywhere, never OPType: TD lets a promoted extension
+			# member of that name replace it (T3D set 'noiseT3D', and the
+			# COMP could not be created again; issue #209)
+			'type': target.opType,
 		}
 
 		# Parameters (built-in, non-default only)
@@ -3571,7 +3724,8 @@ class TDXNExt:
 					if children or self._creationState(
 							target)['spawns'] is not False:
 						data['children'] = children
-					comp_annotations = self._exportAnnotations(target)
+					comp_annotations = self._exportAnnotations(
+						target, options.get('include_storage', True))
 					if comp_annotations:
 						data['annotations'] = comp_annotations
 			elif (target.path in options.get('inline_comps', ())
@@ -3754,20 +3908,22 @@ class TDXNExt:
 		operators inside it, read straight after create() (of 41 COMP types
 		on 2025.33230 only the Time COMP fills later, and it is a /sys
 		clone, black-boxed). All three None when there is no probe.
+		'docks': {name suffix: (OPType, {par: value})} of the DATs TD docks
+		to it, the constants that are not at par.default (_spawnedExplicit).
 		Cached for the extension lifetime. A probe that raised falls back
 		to DEFAULT_FLAGS and nothing else, and is retried once, at the next
 		export, so one bad moment cannot flip a file for the session.
 		create() alone opens no device and binds no port: 48 device and
 		network types stayed at totalCooks 0 (measured 2026-12-02, 2025.33230).
 		"""
-		op_type = target.OPType
+		op_type = target.opType
 		cached = self._creation_state_cache.get(op_type)
 		if cached is not None:
 			return cached
 
 		state = {'flags': dict(DEFAULT_FLAGS), 'explicit': frozenset(),
 				 'values': {}, 'color': None, 'size': None, 'spawns': None,
-				 'read_only': frozenset()}
+				 'read_only': frozenset(), 'docks': {}}
 		try:
 			import td as _td
 			cls = getattr(_td, op_type, None)
@@ -3809,6 +3965,12 @@ class TDXNExt:
 					state['color'] = tuple(temp.color)
 					state['size'] = (temp.nodeWidth, temp.nodeHeight)
 					state['spawns'] = bool(temp.isCOMP and temp.children)
+					state['docks'] = {
+						d.name[len(temp.name):]: (d.opType, {
+							p.name: p.val for p in d.pars()
+							if not p.isCustom and p.mode == ParMode.CONSTANT
+							and p.val != p.default})
+						for d in temp.docked if d.name.startswith(temp.name)}
 				finally:
 					temp.destroy()
 		except Exception as e:
@@ -3820,6 +3982,25 @@ class TDXNExt:
 
 		self._creation_state_cache[op_type] = state
 		return state
+
+	def _spawnedExplicit(self, target) -> frozenset:
+		"""Built-in pars of a companion DAT that TD spawns away from the
+		default an export compares with (a GLSL TOP's pixel DAT has
+		Edit/View Extension at 'frag'). Written even at that default: left
+		out, the rebuild kept TD's value (issue #209). Empty for anything
+		that is not `<host><suffix>` docked to the host that spawns it."""
+		host = target.dock
+		if host is None or not target.name.startswith(host.name):
+			return frozenset()
+		spawned = self._creationState(host)['docks'].get(
+			target.name[len(host.name):])
+		if not spawned or spawned[0] != target.opType:
+			return frozenset()
+		defaults = self._defaults_cache[target.opType]
+		return frozenset(
+			name for name, value in spawned[1].items()
+			if name in defaults
+			and self._valuesDiffer(value, defaults[name]))
 
 	def _scanWorkspace(self) -> 'COMP':
 		"""The throwaway COMP the creation probes build in, made on demand."""
@@ -3851,6 +4032,7 @@ class TDXNExt:
 		"""
 		self._defaults_cache.clear()
 		self._exportable_cache.clear()
+		self._seen_pars_cache.clear()
 		self._omit_warned.clear()
 		self._clone_children_cache.clear()
 		retry = self._creation_probe_failed - self._creation_probe_retried
@@ -3968,26 +4150,31 @@ class TDXNExt:
 		TD's p.default doesn't match the actual creation value (e.g.
 		cameraCOMP tz: p.default=0 but creation value is 5).
 		"""
-		op_type = target.OPType
-		divergent = self._getDivergentDefaults(op_type)
-		probed = self._creationState(target)['values']
-		exportable = {}
-		defaults = {}
+		op_type = target.opType
+		self._exportable_cache[op_type] = {}
+		self._defaults_cache[op_type] = {}
+		self._seen_pars_cache[op_type] = set()
 		for p in target.pars():
-			if p.isCustom:
-				continue
-			if p.sequence is not None:
-				continue
-			if p.name in SKIP_PARAMS:
-				continue
-			style = p.style
-			if style in SKIP_BUILTIN_STYLES:
-				continue
-			exportable[p.name] = style in ACTION_STYLES
-			defaults[p.name] = probed.get(
-				p.name, divergent.get(p.name, p.default))
-		self._exportable_cache[op_type] = exportable
-		self._defaults_cache[op_type] = defaults
+			self._cachePar(target, p)
+
+	def _cachePar(self, target, p) -> None:
+		"""Classify one parameter of target's type into the
+		caches. Also for a name the type's first operator lacked: a plugin
+		operator's parameters are its plugin's, one Audio VST CHOP's are
+		not another's (issue #209, TD's audioAnalysis)."""
+		op_type = target.opType
+		self._seen_pars_cache[op_type].add(p.name)
+		# custom on an operator no page can be added to: a plugin's, which
+		# _exportCustomPars never writes (TD's audioAnalysis)
+		if ((p.isCustom and hasattr(target, 'appendCustomPage'))
+				or p.sequence is not None or p.name in SKIP_PARAMS
+				or p.style in SKIP_BUILTIN_STYLES):
+			return
+		probed = self._creationState(target)['values']
+		divergent = self._getDivergentDefaults(op_type)
+		self._exportable_cache[op_type][p.name] = p.style in ACTION_STYLES
+		self._defaults_cache[op_type][p.name] = probed.get(
+			p.name, divergent.get(p.name, p.default))
 
 	def _exportBuiltinParams(self, target):
 		"""Export non-default built-in parameter values.
@@ -3996,19 +4183,27 @@ class TDXNExt:
 		isCustom, readOnly, style, and default on every parameter. For 412
 		operators with ~100 params each, this eliminates ~160,000 bridge calls.
 		"""
-		op_type = target.OPType
+		op_type = target.opType
 		if op_type not in self._exportable_cache:
 			self._buildParCache(target)
 
 		exportable = self._exportable_cache[op_type]
 		defaults = self._defaults_cache[op_type]
-		explicit = self._creationState(target)['explicit']
+		explicit = (self._creationState(target)['explicit']
+					| self._spawnedExplicit(target))
 		params = {}
 		omit = self._tagOmittedParNames(target)
 
+		seen = self._seen_pars_cache[op_type]
 		for p in target.pars():
 			name = p.name
+			if name not in seen:
+				self._cachePar(target, p)
 			if name not in exportable:
+				continue
+			# Embody's link on a COMP it tracks: the table row is its record
+			if name == 'externaltox' and (
+					self._hasTOXTag(target) or self._hasTDXNTag(target)):
 				continue
 
 			try:
@@ -4016,7 +4211,7 @@ class TDXNExt:
 				if mode == ParMode.EXPRESSION:
 					params[name] = '=' + p.expr
 				elif mode == ParMode.BIND:
-					params[name] = '~' + p.bindExpr
+					params[name] = self._getParRef(p)
 				elif mode == ParMode.CONSTANT:
 					# An action par ships no constant (see
 					# _exportCustomParGroup).
@@ -4027,8 +4222,11 @@ class TDXNExt:
 					# Written even at par.default, or the import leaves
 					# the creation expression or name in place (issue
 					# #209; see _creationState).
+					# and under a CHOP's export, where no entry means the
+					# export has the parameter (rearmExports)
 					if (name in explicit
-							or self._valuesDiffer(current, default)):
+							or self._valuesDiffer(current, default)
+							or p.exportOP is not None):
 						params[name] = self._serializeValue(current)
 				# Skip EXPORT mode (set by the exporter op, not importable)
 			except Exception as e:
@@ -4173,7 +4371,7 @@ class TDXNExt:
 						default = fresh[p.name]
 					else:
 						default = self._serializeValue(
-							self._getCreationDefault(target.OPType, p.name, p))
+							self._getCreationDefault(target.opType, p.name, p))
 					if self._valuesDiffer(value, default):
 						block_data[base_name] = value
 						has_any_nondefault = True
@@ -4214,7 +4412,7 @@ class TDXNExt:
 		compares with par.default. One probe fills every sequence of the type
 		at its creation count; kept for the session.
 		"""
-		op_type = target.OPType
+		op_type = target.opType
 		key = (op_type, seq.name, n)
 		if key in self._seq_fresh_cache:
 			return self._seq_fresh_cache[key]
@@ -4270,7 +4468,7 @@ class TDXNExt:
 		the probe cannot run. The old hardcoded 1 exported [{}]*N for
 		any all-default sequence above 1 block (field 2026-08-24).
 		"""
-		cache_key = (target.OPType, seq.name)
+		cache_key = (target.opType, seq.name)
 		if cache_key not in self._seq_default_blocks_cache:
 			self._probeSequenceDefaults(target)
 		return self._seq_default_blocks_cache.get(cache_key, 1)
@@ -4283,7 +4481,7 @@ class TDXNExt:
 		per OPType per session; on failure (engine/license-gated
 		types) each live sequence falls back to 1.
 		"""
-		op_type = target.OPType
+		op_type = target.opType
 		throwaway = None
 		try:
 			throwaway = self.ownerComp.create(op_type)
@@ -4323,7 +4521,10 @@ class TDXNExt:
 		original capitalized form, e.g. `Itemlabel` instead of `Items0itemlabel`)
 		so import can call `page.appendStr('Itemlabel')` correctly.
 		"""
-		if not hasattr(target, 'customPages'):
+		# only where a page can be authored (COMPs, Script operators): TD
+		# calls a POP's point page custom once the operator came from a
+		# .toe or .tox, and the entry then changed with how it was made
+		if not hasattr(target, 'appendCustomPage'):
 			return {}
 
 		# Runtime-status scrub (A-50), scoped by global OP shortcut (user
@@ -4378,7 +4579,11 @@ class TDXNExt:
 					# base form (strip "{seqName}0" prefix). The base name
 					# must start with an uppercase letter for appendStr/etc.
 					if sb is not None and sb.index == 0 and p.sequence is not None:
-						base = self._getSequenceBaseName(p, p.sequence)
+						# the group's name, not its first component's: a
+						# tuplet written as 'Cameratx' came back Cameratxx
+						# (issue #209)
+						base = par_def['name'][
+							len(p.sequence.name):].lstrip('0123456789')
 						# Capitalize first letter to satisfy TD's naming
 						if base:
 							base = base[0].upper() + base[1:]
@@ -4590,7 +4795,9 @@ class TDXNExt:
 			val = self._getParValue(first_par)
 			if val is not None:
 				default_val = self._serializeValue(first_par.default)
-				if self._valuesDiffer(val, default_val):
+				# under a CHOP's export too: see _exportBuiltinParams
+				if (self._valuesDiffer(val, default_val)
+						or first_par.exportOP is not None):
 					par_def['value'] = val
 		else:
 			values = []
@@ -4600,7 +4807,7 @@ class TDXNExt:
 				values.append(v)
 				if v is not None:
 					d = self._serializeValue(gp.default)
-					if self._valuesDiffer(v, d):
+					if self._valuesDiffer(v, d) or gp.exportOP is not None:
 						has_non_default = True
 			if has_non_default:
 				par_def['values'] = values
@@ -4678,7 +4885,8 @@ class TDXNExt:
 		if mode == ParMode.EXPRESSION:
 			return '=' + p.expr
 		if mode == ParMode.BIND:
-			return '~' + p.bindExpr
+			# None on a bind with no expression (measured 2025.33230)
+			return '~' + (p.bindExpr or '')
 		return None
 
 	def _getParValue(self, p):
@@ -4687,7 +4895,7 @@ class TDXNExt:
 			if p.mode == ParMode.EXPRESSION:
 				return '=' + p.expr
 			elif p.mode == ParMode.BIND:
-				return '~' + p.bindExpr
+				return self._getParRef(p)
 			elif p.mode == ParMode.CONSTANT:
 				if p.isOP:
 					# p.val, never p.eval(): the resolved OP's str() is an
@@ -4943,10 +5151,11 @@ class TDXNExt:
 				# caller's catch and aborted the WHOLE export for one
 				# value (TDXN review 2026-08-30). Skip it like nan.
 				raise ValueError('non-finite float')
-			rounded = round(float(value), 10)
-			if rounded == int(rounded) and abs(rounded) < 2**53:
-				return int(rounded)
-			return rounded
+			# as stored: rounding to ten places and writing a whole float
+			# as an int turned a matrix a hair off identity into ints, and
+			# 1.0 came back 1 (issue #209). A parameter's value may round;
+			# this is the user's data.
+			return float(value)
 		if isinstance(value, str):
 			# str.__str__, not str(): a (str, Enum) member's str() is its
 			# qualified name, not its value.
@@ -4977,6 +5186,16 @@ class TDXNExt:
 				'$type': 'bytes',
 				'$value': base64.b64encode(value).decode('ascii')
 			}
+		# what TD's own components keep in storage (a camera's transform,
+		# a value its readers depend on): each was named in the log and
+		# gone after a rebuild (issue #209)
+		if isinstance(value, tdu.Dependency):
+			return {
+				'$type': 'Dependency',
+				'$value': self._serializeStorageValue(value.peekVal)
+			}
+		if isinstance(value, tdu.Matrix):
+			return {'$type': 'Matrix', '$value': [float(v) for v in value.vals]}
 		raise TypeError(f'Cannot serialize {type(value).__name__}')
 
 	def _deserializeStorageValue(self, value):
@@ -5007,6 +5226,10 @@ class TDXNExt:
 				elif type_name == 'bytes':
 					import base64
 					return base64.b64decode(raw)
+				elif type_name == 'Dependency':
+					return tdu.Dependency(self._deserializeStorageValue(raw))
+				elif type_name == 'Matrix':
+					return tdu.Matrix(list(raw))
 				else:
 					self._log(
 						f'Unknown $type "{type_name}" in storage, '
@@ -5017,7 +5240,7 @@ class TDXNExt:
 			}
 		return value
 
-	def _exportAnnotations(self, parent_op):
+	def _exportAnnotations(self, parent_op, storage: bool = True):
 		"""Export annotations (comment, networkbox, annotate) from a COMP.
 
 		Returns a list of annotation dicts. Only non-default properties
@@ -5071,7 +5294,7 @@ class TDXNExt:
 				ann.par.Backcolorb.eval(),
 			)
 			data['color'] = [round(c, 4) for c in color]
-			self._exportAnnotationState(ann, data)
+			self._exportAnnotationState(ann, data, storage)
 
 			opacity = ann.par.Opacity.eval()
 			if abs(opacity - 1.0) > 1e-6:
@@ -5118,8 +5341,8 @@ class TDXNExt:
 	_ANNOTATION_PROBE = 'annotation'  # its key among the failed probes
 
 	def _annotationCreation(self) -> dict:
-		"""{'pars': {custom par: serialized state}, 'color': node colour} of
-		a new annotation, probed once. Empty when the probe failed: one
+		"""{'pars': {custom par: serialized state}, 'color': node colour,
+		'storage': its storage block} of a new annotation, probed once. Empty when the probe failed: one
 		WARNING, then one retry, at the next export (_beginExport).
 		new_annotation, never create(): that takes the keyboard."""
 		if self._annotation_creation is None:
@@ -5133,7 +5356,8 @@ class TDXNExt:
 					self._annotation_creation = {
 						'pars': {p.name: self._getParValue(p)
 								 for p in temp.customPars},
-						'color': tuple(temp.color)}
+						'color': tuple(temp.color),
+						'storage': self._exportStorage(temp)}
 				finally:
 					temp.destroy()
 			except Exception as e:
@@ -5152,10 +5376,12 @@ class TDXNExt:
 					ann, par_name, color[i] if master is None
 					else self._getParValue(master.par[par_name]))
 
-	def _exportAnnotationState(self, ann, data: dict) -> None:
+	def _exportAnnotationState(self, ann, data: dict,
+							   storage: bool = True) -> None:
 		"""What the nine summary keys cannot say: utility, tags, comment,
-		whether the background follows the node colour, and every custom
-		par that differs from a new annotation's (the probe)."""
+		whether the background follows the node colour, every custom par
+		that differs from a new annotation's (the probe), and with
+		`storage` its storage where that differs too."""
 		if not ann.utility:
 			data['utility'] = False
 		tags = sorted(ann.tags)
@@ -5197,6 +5423,10 @@ class TDXNExt:
 				extra[p.name] = value
 		if extra:
 			data['parameters'] = extra
+		if storage:
+			held = self._exportStorage(ann)
+			if held != created.get('storage'):
+				data['storage'] = held
 		key = (ann.path, 'annotation_pars')
 		if added and key not in self._omit_warned:
 			self._omit_warned.add(key)
@@ -5597,7 +5827,7 @@ class TDXNExt:
 				if (target.family == 'DAT' and target.dock is not None
 						and target.name == f'{target.dock.name}_compute'
 						and text == self._defaultComputeShaderText(
-							target.dock.OPType)):
+							target.dock.opType)):
 					return None  # omit; TD recreates this exact default on glsl create
 				if text:
 					# v2.0: store the plain string; YAML's literal block scalar (|)
@@ -5657,6 +5887,17 @@ class TDXNExt:
 			# import started (i.e. it was auto-created by a sibling's
 			# create() earlier in this same import pass).
 			existing = parent.op(name)
+			if (existing is not None and name not in pre_existing
+					and existing.opType != op_type):
+				# its author replaced the companion with another type (a
+				# Ramp TOP's keys as a Script DAT): build the entry's
+				try:
+					existing.dock = None  # see _undockChildren
+					existing.destroy()
+					existing = None
+				except Exception as e:
+					self._log(f'Could not replace {existing.path} with a '
+							  f'{op_type}: {e}', 'WARNING')
 			if existing is not None and name not in pre_existing:
 				created.append(existing.path)
 				op_def['_created_op'] = existing
@@ -5683,6 +5924,10 @@ class TDXNExt:
 			except Exception as e:
 				self._log(
 					f'Failed to create {op_type} "{name}": {e}', 'WARNING')
+				if self._notCreated is not None:
+					self._notCreated.append({
+						'path': f"{parent.path.rstrip('/')}/{name}",
+						'type': op_type, 'error': str(e)})
 				continue
 			self._noteSpawnedDocks(
 				new_op, op_def.get('parameters') or (), pre_existing)
@@ -5740,6 +5985,31 @@ class TDXNExt:
 					except Exception:
 						pass
 				self._createOps(new_op, children, created)
+		self._seedScriptCallbacks(op_defs)
+
+	@staticmethod
+	def _seedScriptCallbacks(op_defs) -> None:
+		"""Give the DATs docked to each Script operator their text now,
+		ahead of Phase 6. Reading a Script operator's data cooks it, with
+		cooking off too, and a cook under TD's template callbacks runs the
+		template's setup: Valuea and Valueb on an operator whose own setup
+		adds nothing (measured 2025.33230; issue #209, TD's splitter)."""
+		texts = {d.get('name'): d.get('dat_content') for d in op_defs
+				 if d.get('dat_content_format', 'text') == 'text'
+				 and not d.get('dat_read_only')}
+		for op_def in op_defs:
+			host = op_def.get('_created_op')
+			if host is None or not host.opType.startswith('script'):
+				continue
+			for dat in host.docked:
+				text = texts.get(dat.name)
+				if isinstance(text, list):  # v1.5 wrote a list of lines
+					text = '\n'.join(text)
+				if isinstance(text, str) and dat.isDAT:
+					try:
+						dat.text = text
+					except Exception:
+						pass  # Phase 6 writes it again, and reports
 
 	def _undockChildren(self, comp, keep=()) -> None:
 		"""Clear every dock inside comp that points at a child about to be
@@ -5770,7 +6040,10 @@ class TDXNExt:
 				if isinstance(p.val, str) and p.val in names:
 					named.setdefault(p.val, []).append(p.name)
 			naming = {n for pars in named.values() for n in pars}
-			spoken = bool(naming) and naming.issubset(written)
+			# with nothing to write the entry has said all it can: of 690
+			# types on 2025.33230 only a Sync Out CHOP and a DirectX Out
+			# TOP, whose one companion is an info DAT no parameter names
+			spoken = naming.issubset(written)
 			for dock in docks:
 				self._spawned_docks.append((
 					host.path, dock.path, named.get(dock.name, []), spoken))
@@ -5869,8 +6142,14 @@ class TDXNExt:
 			if not target:
 				continue
 
+			# A Script operator too (the only other operators with custom
+			# pages): its callbacks build them on a cook that finds none,
+			# after Phase 3 had nowhere to put the file's values, and with
+			# the pages there TD runs no setup (measured 2025.33230; issue
+			# #209, field 2026-12-05).
 			custom_pars = op_def.get('custom_pars', {})
-			if custom_pars and target.isCOMP:
+			if custom_pars and hasattr(target, 'appendCustomPage'):
+				self._pythonOffFirst(target, op_def.get('flags'))
 				# Palette clones already have their custom parameters from
 				# the clone source. Replacing them with appendXXX(replace=True)
 				# destroys the internal parameter bindings that the clone's
@@ -5885,6 +6164,20 @@ class TDXNExt:
 			children = op_def.get('children', [])
 			if children and target.isCOMP:
 				self._createCustomPars(target, children)
+
+	@staticmethod
+	def _pythonOffFirst(target, flags) -> None:
+		"""Turn target's Python flag off, when its entry does, before its
+		custom parameters are made: turned off afterwards (Phase 4), TD
+		flips every Menu's default mode to EXPRESSION (measured
+		2025.33230; TD's own imageSearch, issue #209)."""
+		off = ('-python' in flags if isinstance(flags, list)
+			   else isinstance(flags, dict) and flags.get('python') is False)
+		if off:
+			try:
+				target.python = False
+			except Exception:
+				pass  # Phase 4 sets it and says why it could not
 
 	@staticmethod
 	def _ensureCustomPages(target, custom_pars) -> None:
@@ -6077,8 +6370,16 @@ class TDXNExt:
 			# suffix -- use it as-is. (An older blanket heuristic
 			# stripped a trailing suffix letter, mangling legitimate
 			# base names like 'Labelbgcolor' -> 'Labelbgcolo' + r/g/b.)
-			actual_par_name = par_name
 			suffixes = STYLE_SUFFIXES.get(style, [])
+			if belongs_to_seq and () < self._import_writer < (6, 3, 15):
+				# through 6.3.14 a tuplet in a custom sequence was written
+				# under its first component ('Cameratx', 'Points1') and came
+				# back Cameratxx, Points11 (issue #209)
+				first = suffixes[0] if suffixes else (
+					'1' if (par_def.get('size') or 1) > 1 else '')
+				if first and par_name.endswith(first):
+					par_name = par_name[:-len(first)]
+			actual_par_name = par_name
 			if suffixes:
 				actual_par_name, comp_count = self._customParGroupBase(
 					par_def, par_name, suffixes)
@@ -6127,6 +6428,9 @@ class TDXNExt:
 				if not group_pars:
 					continue
 				par = group_pars[0]
+				if label == '':
+					# append*(label='') labels it with its name
+					self._applyGroupAttr(group_pars, 'label', '')
 
 				# Numeric range
 				for attr in ('min', 'max', 'clampMin', 'clampMax',
@@ -6139,6 +6443,11 @@ class TDXNExt:
 				if 'default' in par_def and not par.isPulse:
 					self._applyGroupAttr(
 						group_pars, 'default', par_def['default'])
+					if belongs_to_seq:
+						# block 0, seeded here: blockSize renames it (Points1
+						# to Screens0points1) before _setCustomParValues looks
+						for p in group_pars:
+							p.val = p.default
 
 				# Menu entries
 				if par.isMenu:
@@ -6222,6 +6531,9 @@ class TDXNExt:
 				self._log(
 					f'Failed to create custom par "{par_name}": {e}',
 					'WARNING')
+				# into the import's result: a name from before TD's naming
+				# rule (PaneIndex, value0x) cannot be made again
+				self._noteUnapplied(target, par_name, 'definition', None)
 
 		# After all custom pars are created, set blockSize for each
 		# custom sequence so its template is fully formed before
@@ -6573,7 +6885,11 @@ class TDXNExt:
 			if par is None or par.isPulse:
 				continue
 			try:
-				par.val = par.default if own else d
+				want = par.default if own else d
+				par.val = want
+				if par.isMenu and par.menuSource and par.val != want:
+					# as a value is in _setParValue: _settleUnapplied
+					self._noteUnapplied(target, name, 'menu', want)
 			except Exception as e:
 				self._log(
 					f'Could not seed {name} from its default on '
@@ -6586,6 +6902,11 @@ class TDXNExt:
 		strings starting with '~' are bind expressions. Use '==' or '~~'
 		to escape a literal leading '=' or '~'.
 		"""
+		# Embody's link on a COMP it tracks: no file sets it, as none Embody
+		# writes carries it (_exportBuiltinParams)
+		if par_name == 'externaltox' and (
+				self._hasTOXTag(target) or self._hasTDXNTag(target)):
+			return
 		par = getattr(target.par, par_name, None)
 		if par is None:
 			self._noteUnapplied(target, par_name, 'value', value)
@@ -6617,6 +6938,10 @@ class TDXNExt:
 						par.mode = ParMode.BIND
 				else:
 					par.val = self._rebaseImportedOPValue(par, value)
+					if (par.isCustom and par.isMenu and par.menuSource
+							and par.val != value):
+						# its source listed nothing yet: _settleUnapplied
+						self._noteUnapplied(target, par_name, 'menu', value)
 			elif isinstance(value, dict):
 				# Legacy v1.0 format support
 				if 'expr' in value:
@@ -6627,6 +6952,8 @@ class TDXNExt:
 					par.mode = ParMode.BIND
 			else:
 				par.val = value
+			if self._file_modes is not None:
+				self._file_modes[(target.id, par.name)] = par.mode
 		except Exception as e:
 			self._log(
 				f'Failed to set {par_name} on {target.path}: {e}', 'WARNING')
@@ -6668,19 +6995,36 @@ class TDXNExt:
 					  'WARNING')
 
 	def _noteUnapplied(self, target, par_name: str, kind: str, value) -> None:
-		"""Remember a parameter the file sets ('value') or locks ('lock')
-		and the operator lacks, for _settleUnapplied. Nothing outside an
-		import."""
+		"""Remember a parameter the file sets ('value'), locks ('lock') or
+		defines ('definition') and the operator lacks, or a menu value
+		its source did not list yet ('menu'), for _settleUnapplied.
+		Nothing outside an import."""
 		if self._unapplied is not None:
 			self._unapplied.setdefault(target.path, {}).setdefault(
 				par_name, {})[kind] = value
 
+	def _readBinds(self) -> None:
+		"""Read each parameter the import's file bound. A master knows its
+		bind references, and a menu that lists what they list (TD's
+		recorder) has entries, only once the bound parameter was read;
+		nothing reads it during an import (measured 2025.33230, #209)."""
+		for (op_id, name), mode in (self._file_modes or {}).items():
+			if mode != ParMode.BIND:
+				continue
+			try:
+				getattr(op(op_id).par, name).eval()
+			except Exception:
+				pass  # gone, or a bind that does not resolve: TD shows it
+
 	# operators named one by one before the rest are counted
 	_UNAPPLIED_WARN_LIMIT = 10
+	# types whose parameters are their plugin's, there once it loaded
+	_PLUGIN_TYPES = ('cplusplus', 'audiovst')
 
 	def _settleUnapplied(self, retry: bool) -> dict:
 		"""Report the parameters this import set and an operator does not
-		have, which used to vanish without a word; {path: [names]}.
+		have, which used to vanish without a word, and the menus that never
+		listed the value they were given; {path: [names]}.
 
 		A C++ operator's parameters are its plugin's and exist only once it
 		has loaded, so with `retry` one is cooked and asked again first
@@ -6689,17 +7033,20 @@ class TDXNExt:
 		parameter this TD build does not have.
 		"""
 		left = {}
+		if any('menu' in state for entries in (self._unapplied or {}).values()
+			   for state in entries.values()):
+			self._readBinds()
 		for path, entries in (self._unapplied or {}).items():
 			target = op(path)
 			if target is None:
 				continue
-			plugin = target.OPType.startswith('cplusplus')
+			plugin = target.opType.startswith(self._PLUGIN_TYPES)
 			if retry and plugin:
 				try:
 					target.cook(force=True)
 				except Exception as e:
 					self._log(f'Could not cook {path}: {e}', 'DEBUG')
-			missing = []
+			missing, unlisted = [], []
 			for name, state in entries.items():
 				par = getattr(target.par, name, None)
 				if par is None:
@@ -6707,16 +7054,36 @@ class TDXNExt:
 					continue
 				if 'value' in state:
 					self._setParValue(target, name, state['value'])
+				if 'menu' in state:
+					# a menu filled from an operator made or filled after
+					# it: a COMP that is not cooking keeps the empty answer,
+					# and the same source assigned again does nothing;
+					# cleared first, it asks (measured 2025.33230)
+					source = par.menuSource
+					par.menuSource = ''
+					par.menuSource = source
+					try:
+						par.val = state['menu']
+					except Exception as e:
+						self._log(f'Could not set {name} on {path}: {e}',
+								  'DEBUG')
+					if par.val != state['menu']:
+						unlisted.append(name)
 				if 'lock' in state:
 					par.readOnly = state['lock']
-			if not missing:
+			if not (missing or unlisted):
 				continue
-			left[path] = missing
-			if len(left) <= self._UNAPPLIED_WARN_LIMIT:
+			left[path] = missing + unlisted
+			if unlisted and len(left) <= self._UNAPPLIED_WARN_LIMIT:
+				self._log(
+					f'{path}: the menu of {", ".join(unlisted)} does not '
+					f'list the value the file sets, which was not applied',
+					'WARNING')
+			if missing and len(left) <= self._UNAPPLIED_WARN_LIMIT:
 				self._log(
 					f'{path} has no parameter named {", ".join(missing)}: '
 					f'what the file sets there was not applied'
-					+ (' (a C++ operator gets its parameters from its '
+					+ (' (a C++ or VST operator gets them from its '
 					   'plugin; import again once it has loaded)'
 					   if plugin else ''), 'WARNING')
 		if len(left) > self._UNAPPLIED_WARN_LIMIT:
@@ -6762,6 +7129,22 @@ class TDXNExt:
 				except Exception as e:
 					self._log(f'Clone re-sync failed on {target.path}: {e}', 'WARNING')
 
+	def _deferExport(self, target, flag_name: str) -> bool:
+		"""True for a CHOP's export flag: the import turns it on at the end
+		instead (rearmExports).
+
+		TD binds as the flag turns on, so here it would bind before what it
+		drives is built, and it cooks the CHOP: a Script CHOP then ran the
+		setup of TD's template callbacks, Phase 6 not having written its
+		own yet, and kept the template's Valuea and Valueb (measured
+		2025.33230; issue #209, field 2026-12-05).
+		"""
+		if (flag_name != 'export' or not target.isCHOP
+				or self._exporters is None):
+			return False
+		self._exporters.append(target.path)
+		return True
+
 	def _setFlags(self, parent, op_defs):
 		"""Phase 4: Set operator flags.
 
@@ -6788,7 +7171,7 @@ class TDXNExt:
 					try:
 						if entry.startswith('-'):
 							setattr(target, entry[1:], False)
-						else:
+						elif not self._deferExport(target, entry):
 							setattr(target, entry, True)
 					except Exception as e:
 						self._log(f'Failed to set flag {entry} on {target.path}: {e}', 'DEBUG')
@@ -6798,7 +7181,8 @@ class TDXNExt:
 					if not _flagApplies(target, flag_name):
 						continue
 					try:
-						setattr(target, flag_name, value)
+						if not (value and self._deferExport(target, flag_name)):
+							setattr(target, flag_name, value)
 					except Exception as e:
 						self._log(f'Failed to set flag {flag_name} on {target.path}: {e}', 'DEBUG')
 
@@ -6899,6 +7283,10 @@ class TDXNExt:
 						# cycle runs. Fall back to COMP connectors.
 						src_conns[out_index].connect(
 							target.inputCOMPConnectors[dest_index])
+					elif not src_conns and self._late_wires is not None:
+						self._late_wires.append((parent.path, target.path, {
+							'index': dest_index, 'source': source_ref,
+							'out': out_index}))
 					else:
 						self._log(
 							f'No connector available: {source_ref} -> '
@@ -6910,6 +7298,17 @@ class TDXNExt:
 				self._log(
 					f'Failed to connect {kind}{source_ref} -> '
 					f'{target.name}[{dest_index}]: {e}', 'WARNING')
+
+	def _wireLate(self) -> None:
+		"""Make the wires Phase 5 found no output for, once: a clone that
+		reads its master's name off a table is filled, and has its
+		outputs, only after the table has its rows (issue #209, TD's
+		quadReproject). One still without an output is logged here."""
+		pending, self._late_wires = self._late_wires or [], None
+		for parent_path, target_path, entry in pending:
+			parent, target = op(parent_path), op(target_path)
+			if parent is not None and target is not None:
+				self._wireConnectionList(parent, target, [entry])
 
 	def _setDATContent(self, parent, op_defs):
 		"""Phase 6: Set DAT text/table content."""
@@ -6967,6 +7366,24 @@ class TDXNExt:
 			if children and target.isCOMP:
 				self._setDATContent(target, children)
 
+	def _applyStorage(self, target, storage) -> None:
+		"""Store a `storage` block on target. SKIP_STORAGE_KEYS are left
+		out here as on export: a runtime key that reached a file before it
+		was skip-listed would otherwise come back and be written again, for
+		good."""
+		for key, value in (storage or {}).items():
+			if key in SKIP_STORAGE_KEYS:
+				continue
+			if key == _DEPEND_KEY:
+				self._restoreDependStorage(target, value)
+				continue
+			try:
+				target.store(key, self._deserializeStorageValue(value))
+			except Exception as e:
+				self._log(
+					f'Failed to restore storage key "{key}" '
+					f'on {target.path}: {e}', 'WARNING')
+
 	def _restoreStorage(self, parent, op_defs):
 		"""Phase 6a: Restore operator storage from TDXN data."""
 		for op_def in op_defs:
@@ -6974,25 +7391,7 @@ class TDXNExt:
 			if not target:
 				continue
 
-			storage = op_def.get('storage', {})
-			if storage:
-				for key, value in storage.items():
-					# Mirror the export filter -- see the root-storage
-					# restore above. Runtime keys must not survive a
-					# round-trip, or a single leaked value ratchets back
-					# into every subsequent export.
-					if key in SKIP_STORAGE_KEYS:
-						continue
-					if key == _DEPEND_KEY:
-						self._restoreDependStorage(target, value)
-						continue
-					try:
-						deserialized = self._deserializeStorageValue(value)
-						target.store(key, deserialized)
-					except Exception as e:
-						self._log(
-							f'Failed to restore storage key "{key}" '
-							f'on {target.path}: {e}', 'WARNING')
+			self._applyStorage(target, op_def.get('storage'))
 
 			startup_storage = op_def.get('startup_storage', {})
 			if startup_storage:
@@ -7145,9 +7544,9 @@ class TDXNExt:
 				mode = ann_def.get('mode', 'annotate')
 				ann.par.Mode = mode
 
-				title = ann_def.get('title', '')
-				if title:
-					ann.par.Titletext = title
+				# no title is an empty one: a new annotation has TD's
+				# 'Annotate' there, and kept it (issue #209)
+				ann.par.Titletext = ann_def.get('title', '')
 
 				text = ann_def.get('text', '')
 				if text:
@@ -7210,6 +7609,7 @@ class TDXNExt:
 					ann.tags.add(tag)
 				if 'comment' in ann_def:
 					ann.comment = ann_def['comment']
+				self._applyStorage(ann, ann_def.get('storage'))
 
 				created.append(ann.path)
 			except Exception as e:
@@ -7664,7 +8064,7 @@ class TDXNExt:
 			embody = self.ownerComp.ext.Embody
 			choice = embody._messageBox(
 				'Embody - Palette Component Detected',
-				f'Palette component "{target.name}" ({target.OPType}) found '
+				f'Palette component "{target.name}" ({target.opType}) found '
 				f'in TDXN export at {target.path}.\n\n'
 				f'- Black Box: reference the palette only; internals are '
 				f're-dropped on import. Recommended for stock palette COMPs.\n'
@@ -7764,7 +8164,7 @@ class TDXNExt:
 				else:
 					expected_type = entry
 					min_children = 0
-				if target.OPType == expected_type:
+				if target.opType == expected_type:
 					# Child count floor: reject user COMPs with same name that
 					# have far fewer children than the real palette component.
 					# Threshold is half the scanned count (tolerates user mods).
@@ -7909,7 +8309,7 @@ class TDXNExt:
 		is sufficient -- these DATs are never nested deeper inside the COMP.
 		"""
 		p = target.parent()
-		return p is not None and p.OPType == 'animationCOMP'
+		return p is not None and p.opType == 'animationCOMP'
 
 	def _getCloneSourceDiffs(self, target):
 		"""Find params that differ from the clone source but match p.default.
@@ -7933,7 +8333,7 @@ class TDXNExt:
 		except Exception:
 			return {}
 
-		op_type = target.OPType
+		op_type = target.opType
 		if op_type not in self._exportable_cache:
 			self._buildParCache(target)
 		exportable = self._exportable_cache[op_type]
@@ -8445,10 +8845,12 @@ class TDXNExt:
 		return current != default
 
 	def _colorsDiffer(self, c1, c2):
-		"""Check if two RGB tuples differ beyond tolerance."""
+		"""Whether two colours differ in the four places a file holds: a
+		0.01 tolerance called a Button COMP at 0.56 the type's 0.55, left
+		it out, and it came back 0.55 (issue #209)."""
 		if len(c1) != len(c2):
 			return True
-		return any(abs(a - b) > COLOR_TOLERANCE for a, b in zip(c1, c2))
+		return any(round(a, 4) != round(b, 4) for a, b in zip(c1, c2))
 
 	def _getGroupBaseName(self, first_par, group):
 		"""Determine the base name of a parameter group."""
@@ -9893,6 +10295,104 @@ class TDXNExt:
 			pass  # Fallback below handles this -- avoid recursion in logger
 		# Fallback if Embody ext unavailable
 		print(f'[TDXN][{level}] {message}')
+
+	# =========================================================================
+	# ROUND-TRIP SELF-CHECK -- the differ and its report are in tdxn_verify.
+	# =========================================================================
+
+	def VerifyRoundTrip(self, comp_path: str) -> dict[str, Any]:
+		"""Export a COMP, rebuild it from that document in a throwaway COMP
+		and report what the rebuild lost or changed.
+
+		The COMP itself is only read. The document is whole (embed_all, DAT
+		text embedded), so nothing is read from another file, and the
+		rebuild does not cook: tdxn_verify.report lists what that leaves
+		unchecked.
+
+		Returns:
+			dict with 'operators', 'total', 'differences' ({path, what,
+			before, after}, the first 200), 'not_compared' and, when the
+			import could not create an operator or a parameter,
+			'not_created' / 'unapplied_parameters'; or 'error'
+		"""
+		comp = op(comp_path)
+		if comp is None or not comp.isCOMP:
+			return {'error': f'{comp_path} is not a COMP'}
+		own = self.ownerComp.path + '/'
+		prefix = comp.path.rstrip('/') + '/'
+		if own.startswith(prefix) or prefix.startswith(own):
+			return {'error': f'{comp.path} holds Embody or is inside it: '
+							 f'Embody does not rebuild its own COMP'}
+		storage = comp.fetch('embed_storage_in_tdn', None, search=False)
+		if storage is None:
+			storage = self.ownerComp.par.Embedstorageintdxns.eval()
+		prev = getattr(self, '_tdxn_suppress_palette_prompt', False)
+		self._tdxn_suppress_palette_prompt = True
+		try:
+			exported = self.ExportNetwork(
+				root_path=comp.path, output_file=None,
+				include_dat_content=True, include_storage=bool(storage),
+				embed_all=True, interactive=False)
+		finally:
+			self._tdxn_suppress_palette_prompt = prev
+		if not exported.get('success'):
+			return {'error': f"export failed: {exported.get('error')}"}
+		# no second DAT synced to a file of the original's
+		TDXNExt._dropFileLinksWithContent(
+			exported['tdn'].get('operators') or [])
+		# through the serializer and the parser, as a file goes
+		doc = tdxn_load(tdxn_dump(exported['tdn']))
+		holder = self.ownerComp.create(baseCOMP, '_verify_workspace')
+		try:
+			holder.viewer = False
+			holder.allowCooking = False
+			rebuilt = holder.create(comp.opType, 'rebuilt')
+			# its own flag too: the import's closing pass reads it, and
+			# would initialise the copy's extensions beside the original's
+			rebuilt.allowCooking = False
+			imported = self.ImportNetwork(
+				target_path=rebuilt.path, tdn=doc, clear_first=True)
+			if not imported.get('success'):
+				return {'error': f"import failed: {imported.get('error')}"}
+			verify = self.ownerComp.op('tdxn_verify').module
+			result = verify.report(
+				comp, rebuilt, holder, ignore=self._embodyOwned(comp),
+				storage=bool(storage))
+			if imported.get('not_created'):
+				result['not_created'] = [
+					dict(n, path=n['path'].replace(rebuilt.path, comp.path, 1))
+					for n in imported['not_created']]
+			if imported.get('unapplied_parameters'):
+				result['unapplied_parameters'] = {
+					path.replace(rebuilt.path, comp.path, 1): names
+					for path, names in
+					imported['unapplied_parameters'].items()}
+			return result
+		finally:
+			holder.destroy()
+
+	def _embodyOwned(self, comp: 'COMP') -> set:
+		"""(relative path, what) VerifyRoundTrip does not hold against a
+		rebuild: Embody's stamps, link and storage keys, which come back
+		from the table and never from the .tdxn, and every DAT's file link,
+		which the throwaway is not given (_dropFileLinksWithContent)."""
+		embody = self.ownerComp.ext.Embody
+		tags = set(embody.getTags())
+		owned = set()
+		for o in [comp] + comp.findChildren(includeUtility=True):
+			path = '.' if o == comp else comp.relativePath(o)
+			for p in o.customPars:
+				if embody.isStamp(p):
+					owned.update({(path, f'pars {p.name}'),
+								  (path, f'defs {p.name}'),
+								  (path, f'pages {p.page.name}')})
+			if o.isDAT:
+				owned.update({(path, 'pars file'), (path, 'pars syncfile')})
+			elif tags & set(o.tags):
+				owned.add((path, 'pars externaltox'))
+			owned.update((path, f'storage {key}') for key in o.storage
+						 if key in SKIP_STORAGE_KEYS)
+		return owned
 
 	# =========================================================================
 	# CLIPBOARD -- copy/paste networks as portable _embody_tdn envelopes.

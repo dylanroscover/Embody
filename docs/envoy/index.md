@@ -6,7 +6,7 @@
 
 TouchDesigner has no external API. A `.toe` file has no access surface — nothing outside TD can read it, write to it, or interact with what's running inside it. AI assistants hitting this wall have two options: describe what a network *might* look like and hope you can implement it, or stop. Neither is useful when you're mid-session with a half-built network in front of you.
 
-Envoy exists to change that. It runs an HTTP server embedded in your `.toe` as a COMP extension, exposes 70 MCP tools that map to live TD operations, and auto-configures your AI client to connect to it on startup. The moment Envoy starts, your AI assistant gains full access to everything running in your session.
+Envoy exists to change that. It runs an HTTP server embedded in your `.toe` as a COMP extension, exposes 71 MCP tools that map to live TD operations, and auto-configures your AI client to connect to it on startup. The moment Envoy starts, your AI assistant gains full access to everything running in your session.
 
 ## Key Design Principles
 
@@ -45,7 +45,7 @@ The bridge handles the MCP protocol handshake locally and keeps bridge meta-tool
 
 ## Capabilities
 
-Envoy exposes **70 MCP tools** across 17 categories, plus 24 bridge meta-tools that run on the local STDIO bridge -- 6 TD-lifecycle tools and 18 `convoy_*` LAN work-relay tools (see the [Convoy guide](../convoy/index.md)).
+Envoy exposes **71 MCP tools** across 17 categories, plus 24 bridge meta-tools that run on the local STDIO bridge -- 6 TD-lifecycle tools and 18 `convoy_*` LAN work-relay tools (see the [Convoy guide](../convoy/index.md)).
 
 ### Operator Management
 
@@ -186,6 +186,7 @@ Read any COMP's live network as `.tdxn` (no disk I/O), export it to disk, or imp
 | `export_network` | Write a `.tdxn` file to disk. Same payload as `read_tdxn` |
 | `import_network` | Recreate a network from `.tdxn` |
 | `diff_tdxn` | Diff a live network against its on-disk `.tdxn` — the *unsaved* changes git cannot see. One COMP, or a whole-project summary |
+| `verify_roundtrip` | Check that a COMP survives a TDXN round trip: rebuild it from its own export and list what was lost or changed |
 
 ### Capture
 
