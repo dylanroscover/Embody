@@ -1,6 +1,6 @@
 # Testing
 
-Embody includes a comprehensive automated test suite with **173 test suites** and **6,114 tests** (the three agent-tier suites run only on request) covering core externalization, MCP tools, TDXN format, the community/Collection safe-import path, the auto-save checkpoint engine, Envoy server/session coordination, launch/config generation, install/uninstall paths, and palette catalogs. Tests run inside TouchDesigner using a custom test runner with sandbox isolation; the pure-Python suites also run under pytest, and about twenty run only there.
+Embody includes a comprehensive automated test suite with **174 test suites** and **6,158 tests** (the three agent-tier suites run only on request) covering core externalization, MCP tools, TDXN format, the community/Collection safe-import path, the auto-save checkpoint engine, Envoy server/session coordination, launch/config generation, install/uninstall paths, and palette catalogs. Tests run inside TouchDesigner using a custom test runner with sandbox isolation; the pure-Python suites also run under pytest, and about twenty run only there.
 
 ## Running Tests
 
@@ -116,12 +116,12 @@ Exit codes: **0** every verdict PASS, **1** a verdict failed, **2** the smoke
 could not run (no TouchDesigner, bad manifest, no flag by the deadline). 2 is
 deliberately not 0 -- a run that never happened must never read as green.
 
-#### Release legs: `--legs wizard,upgrade,faults,uninstall`
+#### Release legs: `--legs wizard,roundtrip,upgrade,faults,uninstall`
 
 After the fresh-install verdict and the MCP probe, `--legs` runs extra legs --
 always in this order, whatever the flag lists
 (`dev/release_testing/smoke_legs/`, one module per leg; the contract is its
-`__init__.py` docstring). The release gate is all four:
+`__init__.py` docstring). The release gate is all five:
 
 - **`wizard`** -- a first-time drag-in, in a second virgin TD of its own on
   the build under test (its own run directory beside the smoke's, Convoy
@@ -132,6 +132,32 @@ always in this order, whatever the flag lists
   and Unlink cleared every one. v6.3.4 opened that dialog before the wizard,
   the first thing a new user saw. The leg leaves `wizard_check.json` and a
   picture of the step, `wizard_toxdrop.png`, in its run directory.
+- **`roundtrip`** -- every TouchDesigner palette component and every committed
+  specimen through `op.Embody.VerifyRoundTrip`, in a third virgin TD on the
+  build under test. A palette component is loaded from its `.tox` into a COMP
+  that does not cook; a specimen exists only as its `.tdxn`, so its check is
+  import, export, import. Palette components the catalog scan also skips
+  (ones that open a dialog, force the frame rate or wedge TD) are skipped and
+  listed. Each difference is keyed by item, operator path and what changed,
+  never its value, and judged against
+  `dev/release_testing/roundtrip_baseline.json`, which lists the differences
+  that may stand, each with a reason: TD cannot recreate it from Python
+  (`td_limit`), a parameter named before TD's naming rule (`legacy_name`),
+  missing hardware (`hardware`), state the component only has once it cooks
+  or runs (`runtime`), or a known Embody bug with its issue in the note
+  (`bug`). An entry's item, path and what may be wildcard patterns
+  (`*/docsHelper`), so one entry covers a class of differences, and an entry
+  may name the `platforms` it holds on. The leg fails on a difference the
+  baseline does not list, on any item that errored or was not reached, and on
+  a sweep of the wrong build. It also fails when a `td_limit`, `legacy_name` or
+  `bug` entry no longer reproduces on the platform and TD build it was
+  recorded on: delete it, the baseline only shrinks. A `hardware` or `runtime`
+  entry that stops reproducing is reported, not failed, since what is plugged
+  in or running decides it. The leg leaves `roundtrip.jsonl` in its run
+  directory. To refresh the baseline from a run:
+  `python dev/release_testing/smoke_legs/roundtrip.py <run_dir>/roundtrip.jsonl`
+  (kept entries keep their reason and gain or lose this platform, new ones
+  arrive `UNCLASSIFIED` and fail the leg until a person gives them one).
 - **`upgrade`** -- the run first installs the PREVIOUS release (the asset
   extracted from git history by tag, or `--upgrade-from <tag|tox>`), then the
   leg drives that build's own self-updater to the build under test: a real
@@ -210,7 +236,7 @@ unattended run can never fall through to a blocking modal.
 
 ## Test Coverage
 
-The tables below cover 169 suites. The remaining three are the
+The tables below cover 170 suites. The remaining three are the
 AI-client connectivity tier, listed separately under
 [Agent Tier](#agent-tier-ai-client-connectivity-tests).
 
@@ -292,7 +318,7 @@ AI-client connectivity tier, listed separately under
 | `test_shader_diagnostics` | 16 | GLSL compile failures surfaced on `get_op_errors` (TD only warns; the details live in the Info DAT) |
 | `test_mcp_describe_op_type` | 10 | `describe_op_type`: the parameter catalog for an operator type |
 
-### TDXN Format (26 suites, 1090 tests)
+### TDXN Format (26 suites, 1105 tests)
 
 | Suite | Tests | Coverage |
 |-------|-------|----------|
@@ -300,8 +326,8 @@ AI-client connectivity tier, listed separately under
 | `test_tdxn_file_io` | 109 | TDXN file output, per-comp splitting, tdn_ref / tox_ref pointers, the save cycle |
 | `test_tdxn_helpers` | 120 | TDXN serialization utility functions, locked-content source classification and Switch to TOX |
 | `test_tdxn_export_import` | 68 | Network export/import + storage round-trip |
-| `test_tdxn_roundtrip_fidelity` | 130 | Round trips judged by the live network before and after, not by re-export: parameter modes, creation state, clones, storage values, stale errors, exports, menus, plugin parameters |
-| `test_tdxn_verify` | 34 | The round-trip differ behind `verify_roundtrip`: what it compares, what it leaves out, and losses it must report |
+| `test_tdxn_roundtrip_fidelity` | 141 | Round trips judged by the live network before and after, not by re-export: parameter modes, creation state, clones, storage values, stale errors, exports, menus, plugin parameters, late wires, legacy field text, locked viewers |
+| `test_tdxn_verify` | 37 | The round-trip differ behind `verify_roundtrip`: what it compares, what it leaves out, and losses it must report |
 | `test_tdxn_crash_safety` | 50 | Atomic writes, backup rotation, validation |
 | `test_tdxn_sequences` | 31 | Parameter / operator sequence round-trip |
 | `test_tdxn_diff_engine` | 25 | TDXN structural diff engine |
@@ -317,7 +343,7 @@ AI-client connectivity tier, listed separately under
 | `test_tdxn_annotation_export` | 10 | Annotation-only `.tdxn` export (annotateCOMP not double-captured) |
 | `test_tdxn_external_connections` | 6 | External wire capture/restore across strip |
 | `test_tdxn_export_progress` | 7 | Chunked TDXN export progress dialog + cancellation (and that it leaves no transient state behind) |
-| `test_tdxn_roundtrip_invariant` | 6 | Writer/reader contract: the exporter must never emit a document its own importer rejects (no empty sequence lists, no sequence silently dropped from an uncooked POP) |
+| `test_tdxn_roundtrip_invariant` | 7 | Writer/reader contract: the exporter must never emit a document its own importer rejects (no empty sequence lists, no sequence silently dropped from an uncooked POP) |
 | `test_tdxn_migration` | 18 | The v6.1 migration of existing `.tdn` files (`migrateToTDXN`), the one path that moves user files, on a full three-level project |
 | `test_tdxn_par_key_migration` | 7 | `config.json` key migration for the renamed TDXN parameters, so a stored setting survives the rename |
 | `test_tdxn_schema` | 2 | Every committed TDXN document validates against the shipped `docs/tdxn.schema.yaml` (contract C7) |
@@ -377,7 +403,7 @@ The LAN work relay: the node-side reconciler, the host-app client and installer,
 | `test_convoy_forget_ux` | 5 | The Forget Offline Nodes daemon -> panel contract |
 | `test_convoy_machine_rows` | 33 | The Convoy Machines page and project auto-join |
 
-### Install, Uninstall & Release (27 suites, 1067 tests)
+### Install, Uninstall & Release (28 suites, 1096 tests)
 
 | Suite | Tests | Coverage |
 |-------|-------|----------|
@@ -396,6 +422,7 @@ The LAN work relay: the node-side reconciler, the host-app client and installer,
 | `test_smoke_run` | 106 | The fresh-install smoke orchestrator and the pure helpers of its in-TD bootstrap: manifest-driven `.tox` selection, seeded-dialog parity + sentinel, sidecar/flag directory, flag parsing (PENDING vs SKIP), staging, the MCP probe with an injected transport (identity check, fail-closed replies, delete verification, budget), the pid ownership guard and the quit ladder, exit codes |
 | `test_smoke_leg_upgrade` | 55 | The `upgrade` smoke leg on a scripted TD: staged asset, `ApplyUpdate` driven through the product API, the port re-read across a swap, identity/health/rollback failure modes, a busy updater, a foreign project on the port |
 | `test_smoke_leg_wizard` | 23 | The `wizard` smoke leg on recorded results: each claim has a broken result that turns it red, and a failed leg halts no other |
+| `test_smoke_leg_roundtrip` | 29 | The `roundtrip` smoke leg and its committed baseline: an unlisted or stale difference turns it red, wildcard entries, errored or unfinished sweeps, the refresh that keeps reasons |
 | `test_smoke_leg_faults` | 103 | The `faults` smoke leg on a fake TD (fake clock, fake ports, a real temp run dir): each of the four recoveries is a switch a test flips off, deferred-only kills, the target gate, the probe kit |
 | `test_smoke_leg_uninstall` | 84 | The `uninstall` smoke leg on a fake TD with a real run directory: the manifest-derived plan, planted user content that must survive, the summary handed back through a file once Envoy dies, the run-dir and plan-root gates, and the repo-checkout fence |
 | `test_pyenv_context` | 36 | TD pre-cook venv context authoring -- render/classify/status/refresh, the foreign-context hands-off contract, gitignore + manifest footprint helpers |
