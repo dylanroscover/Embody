@@ -219,8 +219,9 @@ class TestRefresh(_Case):
         res[1]['differences'] = []
         base = copy.deepcopy(BASELINE)
         base['entries'][0]['platforms'] = ['win32']
+        base['entries'][0]['reason'] = 'td_limit'
         new = rt.refresh(rt.parse(_lines(res)), base, 'win32')
-        got = {(e['item'], e['path'], e['what']): e for e in new['entries']}
+        got ={(e['item'], e['path'], e['what']): e for e in new['entries']}
         self.assertNotIn((VST, './vstHost/vst1', 'pars Plugin'), got)
         added = got[(TEAPOT, './teapotExample/geo1', 'pars tx')]
         self.assertEqual(added['reason'], rt.UNCLASSIFIED)
@@ -229,10 +230,24 @@ class TestRefresh(_Case):
     def test_a_shared_entry_loses_only_this_platform(self):
         res = copy.deepcopy(CLEAN)
         res[1]['differences'] = []
-        new = rt.refresh(rt.parse(_lines(res)), BASELINE, 'win32')
+        base = copy.deepcopy(BASELINE)
+        base['entries'][0]['reason'] = 'td_limit'
+        new = rt.refresh(rt.parse(_lines(res)), base, 'win32')
         self.assertEqual(len(new['entries']), 1)
         self.assertEqual(new['entries'][0]['platforms'], ['darwin'])
-        self.assertEqual(new['entries'][0]['reason'], 'hardware')
+        self.assertEqual(new['entries'][0]['reason'], 'td_limit')
+
+    def test_a_hardware_or_runtime_entry_keeps_its_platforms(self):
+        """The gate never fails these for not reproducing, and runtime ones
+        come and go between sweeps: narrowing one after a quiet run makes
+        its next appearance on that platform an unlisted difference."""
+        res = copy.deepcopy(CLEAN)
+        res[1]['differences'] = []
+        for reason in ('hardware', 'runtime'):
+            base = copy.deepcopy(BASELINE)
+            base['entries'][0]['reason'] = reason
+            new = rt.refresh(rt.parse(_lines(res)), base, 'win32')
+            self.assertEqual(new['entries'], base['entries'])
 
     def test_an_entry_another_platform_has_gains_this_one(self):
         """The Mac's first refresh must not copy every shared entry into a

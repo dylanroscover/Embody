@@ -4,6 +4,10 @@
   "win32": {
    "td_build": "2025.33230",
    "version": "6.3.15"
+  },
+  "darwin": {
+   "td_build": "2025.33230",
+   "version": "6.3.15"
   }
  },
  "entries": [
@@ -314,6 +318,16 @@
    "what": "pars point*",
    "reason": "td_limit",
    "note": "the saved .tox has the export flag on but nothing bound; TouchDesigner binds exports as the flag is set, so a rebuild binds them"
+  },
+  {
+   "item": "palette/TDVR/System Components/xboxForWindows.tox",
+   "path": ".",
+   "what": "pars Source",
+   "reason": "hardware",
+   "note": "a Windows-only Xbox controller component: on macOS its Source menu has no 'player1controller', so TouchDesigner refuses the value and the rebuild reports it unapplied",
+   "platforms": [
+    "darwin"
+   ]
   }
  ]
 }

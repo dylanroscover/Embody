@@ -251,8 +251,8 @@ def _withPlatforms(entry, platforms):
 
 def refresh(run, baseline, platform):
     """The baseline after one run on `platform`. An entry this run still
-    matches keeps its reason; one it swept and no longer matches loses
-    this platform (dropped when no other has it); an entry another
+    matches keeps its reason; a ratcheted one it swept and no longer
+    matches loses this platform (dropped when no other has it); an entry another
     platform has that this run matches gains this one; a difference no
     entry matches arrives UNCLASSIFIED. Items not swept are left alone."""
     begin = run['begin'] or {}
@@ -263,7 +263,10 @@ def refresh(run, baseline, platform):
         seen = _reproduces(e, found, swept)
         if seen is True and platform not in on:
             e = _withPlatforms(e, on + [platform])
-        elif seen is False and platform in on:
+        # only a ratcheted entry narrows: hardware and runtime ones come and
+        # go between runs, and the gate never fails them for it
+        elif (seen is False and platform in on
+              and e.get('reason') in RATCHETED):
             e = _withPlatforms(e, [p for p in on if p != platform])
         if e is not None:
             entries.append(e)
