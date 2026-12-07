@@ -53,7 +53,7 @@ DEFAULT_REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(DEFAULT_REPO, 'dev', 'embody'))
 sys.path.insert(0, HERE)
 import envoy_bridge  # noqa: E402  (stdlib-only; TD discovery, pids, quit)
-import smoke_legs  # noqa: E402  (the extra legs: wizard, upgrade, faults, uninstall)
+import smoke_legs  # noqa: E402  (the extra legs: see LEG_ORDER)
 
 # The bootstrap self-polls Envoy for up to 240 x 1 s before it writes
 # ready.flag, on top of TD's own boot; the Convoy leg then polls for up to
@@ -231,7 +231,7 @@ def check_out_dir(out, repo):
 BASE_TIMEOUT_S = 900.0
 LEG_TIMEOUT_S = 500.0
 # legs that boot a TD of their own and only wait for its flag
-SHORT_LEG_TIMEOUT_S = {'wizard': 240.0}
+SHORT_LEG_TIMEOUT_S = {'wizard': 240.0, 'roundtrip': 2460.0}
 
 
 def run_timeout(explicit, legs):
@@ -1116,14 +1116,14 @@ def main(argv=None):
                     help='where run directories go (never inside the repo)')
     ap.add_argument('--timeout', type=float, default=None,
                     help='overall ceiling in seconds (default: 900, '
-                         'plus 500 per --legs leg, 240 for wizard)')
+                         'plus 500 per --legs leg, 240 for wizard, 2460 for roundtrip)')
     ap.add_argument('--no-mcp', action='store_true',
                     help='skip the MCP probe')
     ap.add_argument('--keep-td', action='store_true',
                     help='leave the smoke TouchDesigner running')
     ap.add_argument('--legs', default='',
                     help='extra legs after the fresh-install verdict, comma '
-                         'separated: wizard, upgrade, faults, uninstall (run '
+                         'separated: wizard, roundtrip, upgrade, faults, uninstall (run '
                          'in that order; see smoke_legs/__init__.py)')
     ap.add_argument('--isolate-convoy', action='store_true',
                     help='point the smoke TD at a throwaway Convoy data '

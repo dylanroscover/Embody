@@ -296,7 +296,7 @@ class TestLegOrder(_Case):
 
     def test_a_failed_upgrade_still_halts_the_rest(self):
         ran, _ = self._ran('upgrade')
-        self.assertEqual(ran, ['wizard', 'upgrade'])
+        self.assertEqual(ran, ['wizard', 'roundtrip', 'upgrade'])
 
 
 class TestNamesAreTheProducts(_Case):

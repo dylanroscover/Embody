@@ -2,7 +2,7 @@
 Extra release-smoke legs, run by smoke_run.py after the fresh-install verdict
 (ready PASS, features 7/7, MCP probe ok) and before teardown:
 
-    python dev/release_testing/smoke_run.py --legs wizard,upgrade,faults,uninstall
+    python dev/release_testing/smoke_run.py --legs wizard,roundtrip,upgrade,faults,uninstall
 
 Each leg is a module in this package exposing
 
@@ -12,7 +12,8 @@ and NEVER raises out of run(): a leg that cannot run returns ok=False with
 the reason in 'error'. Legs run in the fixed order below whatever the
 caller listed, because `uninstall` removes the Embody COMP (nothing can
 follow it) and `upgrade` must see the freshly installed OLD build first.
-`wizard` boots a virgin TD of its own (fresh_td), so it touches neither.
+`wizard` and `roundtrip` boot a virgin TD of their own (fresh_td), so they
+touch neither.
 
 `ctx` (all keys always present):
     run_dir      the run directory (project.folder of the smoke TD)
@@ -60,7 +61,7 @@ import importlib
 import time
 
 # Fixed execution order; also the set of valid names.
-LEG_ORDER = ('wizard', 'upgrade', 'faults', 'uninstall')
+LEG_ORDER = ('wizard', 'roundtrip', 'upgrade', 'faults', 'uninstall')
 # a failure here leaves the smoke project in an unknown state
 _HALTS_ON_FAILURE = ('upgrade', 'faults')
 

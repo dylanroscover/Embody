@@ -156,6 +156,26 @@ class TestTDXNVerify(EmbodyTestCase):
         seq.numBlocks = 3
         self.assertIn(('./const', 'sequences const'), self._whats(a, b))
 
+    def test_a_snapshot_cooks_nothing_without_a_sequence(self):
+        """Reading o.seq cooks o, and a first cook runs what it drives: a
+        legacy field's callbacks rewrote TD's kantanMapper mid-check."""
+        c = self.sandbox.create(baseCOMP, 'uncooked')
+        c.allowCooking = False
+        tx = c.create(textTOP, 'tx')
+        self.verify.snapshot(c, self.sandbox)
+        self.assertEqual(tx.totalCooks, 0)
+
+    def test_a_panel_value_is_compared(self):
+        """A .tox keeps a legacy field's text, which no parameter holds."""
+        made = []
+        for name in ('pa', 'pb'):
+            c = self.sandbox.create(baseCOMP, name)
+            c.create(fieldCOMP, 'fld')
+            made.append(c)
+        a, b = made
+        b.op('fld').panel.field = 'typed'
+        self.assertEqual(self._whats(a, b), [('./fld', 'panel field')])
+
     def test_a_comp_connector_is_compared(self):
         a, b = self._pair()
         b.op('geo2').inputCOMPConnectors[0].connect(b.op('geo1'))
@@ -251,6 +271,28 @@ class TestTDXNVerify(EmbodyTestCase):
             self.assertEqual(self._stored(before, after), [],
                              repr((before, after)))
         self.assertEqual(self._stored(moved, tdu.Matrix()), ['storage v'])
+
+    def test_an_operator_in_storage_is_compared_by_where_it_sits(self):
+        """A rebuild in a throwaway points the same reference at its own
+        copy: compared by absolute path it read as a difference
+        (tdBitwigPackage's timer_op, palette sweep 2026-12-06)."""
+        import TDStoreTools
+        a, b = self._pair()
+        for root in (a, b):
+            k = root.op('k')
+            t = root.create(timerCHOP, 'timer1')
+            k.store('timer_op', t)
+            k.store('nested', {'ops': [t, k]})
+            k.store('outside', self.sandbox)
+            k.store('managed', TDStoreTools.DependDict({'comp': t}))
+            # nested, as multiMix's uniforms hold theirs
+            k.store('dep', tdu.Dependency(tdu.Dependency([[0.0, 1.0]])))
+        self.assertEqual(self._whats(a, b), [])
+        b.op('k').store('timer_op', b.op('k'))
+        self.assertEqual(self._whats(a, b), [('./k', 'storage timer_op')])
+        b.op('k').store('timer_op', b.op('timer1'))
+        b.op('k').store('outside', b)
+        self.assertEqual(self._whats(a, b), [('./k', 'storage outside')])
 
     def test_a_number_is_compared_as_td_uses_it(self):
         """.val can sit under a clamp set after it; eval() and the file hold

@@ -6,7 +6,7 @@
 
 **create at the speed of thought.**
 
-[![Version](https://img.shields.io/badge/version-6.3.15-6ee668?style=flat-square&labelColor=181e1e)](https://github.com/dylanroscover/Embody/releases/latest)
+[![Version](https://img.shields.io/badge/version-6.3.16-6ee668?style=flat-square&labelColor=181e1e)](https://github.com/dylanroscover/Embody/releases/latest)
 [![TouchDesigner](https://img.shields.io/badge/TouchDesigner-2025-6ee668?style=flat-square&labelColor=181e1e)](https://derivative.ca/)
 [![MCP Tools](https://img.shields.io/badge/MCP_tools-71-6ee668?style=flat-square&labelColor=181e1e)](https://modelcontextprotocol.io/)
 [![License](https://img.shields.io/badge/license-MIT-6ee668?style=flat-square&labelColor=181e1e)](LICENSE)
@@ -184,7 +184,7 @@ op.Embody.Error('Something broke')
 <details>
 <summary><strong>Testing</strong></summary>
 
-Embody includes **173 test suites** (6,114 tests) covering core externalization, MCP tools, TDXN format, the Envoy server/bridge, launch/config generation, install/uninstall paths, self-update, release hooks, the status readout, and palette catalogs. Tests run inside TouchDesigner using a custom test runner with sandbox isolation. Destructive whole-project suites are segregated and run only via the save-gated `RunDestructiveTests`.
+Embody includes **174 test suites** (6,162 tests) covering core externalization, MCP tools, TDXN format, the Envoy server/bridge, launch/config generation, install/uninstall paths, self-update, release hooks, the status readout, and palette catalogs. Tests run inside TouchDesigner using a custom test runner with sandbox isolation. Destructive whole-project suites are segregated and run only via the save-gated `RunDestructiveTests`.
 
 ```python
 op.unit_tests.RunTests()                              # All tests (non-blocking)
@@ -213,6 +213,7 @@ For more, see [Troubleshooting](https://dylanroscover.github.io/Embody/embody/tr
 
 Every release is documented in the [full changelog](https://dylanroscover.github.io/Embody/changelog/). Highlights:
 
+- **6.3.16** — fields keep their text and run no callbacks after a rebuild, locked viewers leave panel sizes alone, the clipboard watcher ignores a moment when another app holds the clipboard, and every release now checks the round trip of every palette component and specimen (issue #209, fifth pass)
 - **6.3.15** — `verify_roundtrip` checks that a COMP survives a TDXN round trip; exports through a table or from outside a rebuilt COMP bind again, and menus, script callbacks, sequence defaults and VST plugin parameters round-trip (issue #209, fourth pass)
 - **6.3.14** — a copy of an externalized COMP keeps its contents after a rebuild, the CHOP export flag and a Set Size table's size round-trip, an extension that failed during a rebuild is initialized again, and `StorageManager` storage is kept (issue #209, third pass)
 - **6.3.13** — an emptied COMP and a deleted or undocked companion DAT stay that way after a rebuild, a `Build`, `Date` or `Touchbuild` parameter of your own is left alone, colors near the old gray and annotation settings round-trip, and a background `run_tests` is followed to its end (issue #209 follow-up)

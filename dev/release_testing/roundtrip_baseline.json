@@ -1,0 +1,333 @@
+{
+ "schema": 1,
+ "recorded": {
+  "win32": {
+   "td_build": "2025.33230",
+   "version": "6.3.15"
+  },
+  "darwin": {
+   "td_build": "2025.33230",
+   "version": "6.3.15"
+  }
+ },
+ "entries": [
+  {
+   "item": "*",
+   "path": "*/audiovst*",
+   "what": "pars vst*",
+   "reason": "hardware",
+   "note": "VST parameters exist once the plugin loads; this machine has none of these plugins"
+  },
+  {
+   "item": "*",
+   "path": "*/colDefine",
+   "what": "text",
+   "reason": "runtime",
+   "note": "a clone of TouchDesigner's own master: a rebuilt clone takes the master's current values (the lister config)"
+  },
+  {
+   "item": "*",
+   "path": "*/docsHelper",
+   "what": "pars Experimental",
+   "reason": "runtime",
+   "note": "a clone of TouchDesigner's own master: a rebuilt clone takes the master's current values"
+  },
+  {
+   "item": "*",
+   "path": "*/docsHelper",
+   "what": "pars Version",
+   "reason": "runtime",
+   "note": "a clone of TouchDesigner's own master: a rebuilt clone takes the master's current values"
+  },
+  {
+   "item": "*",
+   "path": "*/logger",
+   "what": "pars Toxsavebuild",
+   "reason": "runtime",
+   "note": "a clone of TouchDesigner's own master: a rebuilt clone takes the master's current values"
+  },
+  {
+   "item": "*",
+   "path": "*/logger",
+   "what": "pars Version",
+   "reason": "runtime",
+   "note": "a clone of TouchDesigner's own master: a rebuilt clone takes the master's current values"
+  },
+  {
+   "item": "*",
+   "path": "*/popMenu",
+   "what": "pars Toxsavebuild",
+   "reason": "runtime",
+   "note": "a clone of TouchDesigner's own master: a rebuilt clone takes the master's current values"
+  },
+  {
+   "item": "*",
+   "path": "*/popMenu",
+   "what": "pars Version",
+   "reason": "runtime",
+   "note": "a clone of TouchDesigner's own master: a rebuilt clone takes the master's current values"
+  },
+  {
+   "item": "*",
+   "path": "*/popMenu*",
+   "what": "defs *attach*",
+   "reason": "runtime",
+   "note": "a clone of TouchDesigner's own master: a rebuilt clone takes the master's current values"
+  },
+  {
+   "item": "*",
+   "path": "*/web[12]",
+   "what": "operator",
+   "reason": "td_limit",
+   "note": "an operator type TouchDesigner still loads from an old .tox but can no longer create (Web DAT)"
+  },
+  {
+   "item": "*",
+   "path": "./contextPath",
+   "what": "pars Value0",
+   "reason": "runtime",
+   "note": "the widget fills its value from where it sits as it starts"
+  },
+  {
+   "item": "*",
+   "path": "./operatorPath",
+   "what": "pars Value0",
+   "reason": "runtime",
+   "note": "the widget fills its value from where it sits as it starts"
+  },
+  {
+   "item": "*/TDBitwig/*",
+   "path": "*/script6_callbacks",
+   "what": "storage *",
+   "reason": "runtime",
+   "note": "the callback records its play state and timer while it runs; the saved values are from the author's session"
+  },
+  {
+   "item": "*/cppParsTemplateGen.tox",
+   "path": "./cppParsTemplateGen",
+   "what": "pars Path",
+   "reason": "runtime",
+   "note": "its extension sets Path to the project folder as it starts"
+  },
+  {
+   "item": "*/gal.tox",
+   "path": "./gal/string/field/string",
+   "what": "text",
+   "reason": "runtime",
+   "note": "the field writes its value into this DAT as it runs"
+  },
+  {
+   "item": "*/gestureCapture.tox",
+   "path": "*/comment2",
+   "what": "pars opviewer",
+   "reason": "td_limit",
+   "note": "a read-only built-in TouchDesigner sets on every annotation: the palette's points at an operator that is not there (./annotation1), a new annotation's at its own ./annotation"
+  },
+  {
+   "item": "*/imageSearch.tox",
+   "path": "./imageSearch/search/imgUrl",
+   "what": "inputs",
+   "reason": "td_limit",
+   "note": "its source is the Web DAT that cannot be created"
+  },
+  {
+   "item": "*/kantanMapper.tox",
+   "path": "*/freeform/material",
+   "what": "pars sampler0*",
+   "reason": "td_limit",
+   "note": "the saved .tox has the export flag on but nothing bound; TouchDesigner binds exports as the flag is set, so a rebuild binds them"
+  },
+  {
+   "item": "*/kinectPointcloud.tox",
+   "path": "*/kinect*",
+   "what": "pars camerares",
+   "reason": "hardware",
+   "note": "no Kinect on this machine"
+  },
+  {
+   "item": "*/metaQuest.tox",
+   "path": "*/script",
+   "what": "[dp]* [sv][ta][rl]*",
+   "reason": "runtime",
+   "note": "a Script operator builds these pages in its own cook callback"
+  },
+  {
+   "item": "*/metaQuest.tox",
+   "path": "*/script",
+   "what": "pages [FS]*",
+   "reason": "runtime",
+   "note": "a Script operator builds these pages in its own cook callback"
+  },
+  {
+   "item": "*/motionSense.tox",
+   "path": "*",
+   "what": "pars Device",
+   "reason": "hardware",
+   "note": "no motion sensor on this machine"
+  },
+  {
+   "item": "*/opBrowser.tox",
+   "path": "*/opFindTreeLister",
+   "what": "pars Selectedrows",
+   "reason": "runtime",
+   "note": "the selection of the session that saved it"
+  },
+  {
+   "item": "*/opBrowser.tox",
+   "path": "./opBrowser/treePanel/config/define",
+   "what": "text",
+   "reason": "runtime",
+   "note": "a clone of TouchDesigner's own master: a rebuilt clone takes the master's current values (the tree lister config)"
+  },
+  {
+   "item": "*/opBrowser.tox",
+   "path": "./opBrowser/treePanel/fastOpFind/expanded*",
+   "what": "position",
+   "reason": "runtime",
+   "note": "a replicator places its replicants as it cooks"
+  },
+  {
+   "item": "*/pointRender.tox",
+   "path": "*/merge*",
+   "what": "pars input*",
+   "reason": "runtime",
+   "note": "the parameters of those sequence blocks"
+  },
+  {
+   "item": "*/pointRender.tox",
+   "path": "*/merge*",
+   "what": "sequences input",
+   "reason": "runtime",
+   "note": "a Merge POP sizes its input sequence to what is wired as it cooks"
+  },
+  {
+   "item": "*/pointRender.tox",
+   "path": "./pointRender/cameraViewport",
+   "what": "storage CameraExtStored presetIndex",
+   "reason": "runtime",
+   "note": "its extension adds the key as it starts"
+  },
+  {
+   "item": "*/pointillize.tox",
+   "path": "*/pattern2",
+   "what": "pars phasesteppercycle*",
+   "reason": "runtime",
+   "note": "the Pattern CHOP adds these as it cooks"
+  },
+  {
+   "item": "*/probe.tox",
+   "path": "./probe/multiLayer/network",
+   "what": "operator",
+   "reason": "td_limit",
+   "note": "an operator type TouchDesigner still loads from an old .tox but can no longer create (Network COMP)"
+  },
+  {
+   "item": "*/search.tox",
+   "path": "*/script1",
+   "what": "[dp]* Value[AB]",
+   "reason": "runtime",
+   "note": "a Script operator builds these pages in its own cook callback"
+  },
+  {
+   "item": "*/search.tox",
+   "path": "*/script1",
+   "what": "pages Custom",
+   "reason": "runtime",
+   "note": "a Script operator builds these pages in its own cook callback"
+  },
+  {
+   "item": "*/sickEngine.tox",
+   "path": "./sickEngine/out1",
+   "what": "inputs",
+   "reason": "runtime",
+   "note": "an Engine COMP has outputs only once its engine loads (~10 s); the import wires it then (6.3.16), which a check that never cooks cannot see"
+  },
+  {
+   "item": "*/stoner.tox",
+   "path": "*/rowCol",
+   "what": "[dp]* [sv][ta][rl]*",
+   "reason": "runtime",
+   "note": "a Script operator builds these pages in its own cook callback"
+  },
+  {
+   "item": "*/stoner.tox",
+   "path": "*/rowCol",
+   "what": "pages [FS]*",
+   "reason": "runtime",
+   "note": "a Script operator builds these pages in its own cook callback"
+  },
+  {
+   "item": "*/stoner.tox",
+   "path": "./stoner",
+   "what": "storage StonerStored Projectpath projectComp",
+   "reason": "td_limit",
+   "note": "a stored reference to an operator in the author's project; there is nothing here to point it at"
+  },
+  {
+   "item": "*/tdPyEnvManager.tox",
+   "path": "./tdPyEnvManager",
+   "what": "pars Status",
+   "reason": "runtime",
+   "note": "its extension checks this project's Python environment as it starts and reports what it finds"
+  },
+  {
+   "item": "*/tdSynchroPackage.tox",
+   "path": "*/synchroVideoOut",
+   "what": "pars Device",
+   "reason": "hardware",
+   "note": "no Synchro device on this machine"
+  },
+  {
+   "item": "*/teapotExample.tox",
+   "path": "./questionMark/extrude1",
+   "what": "inputs",
+   "reason": "td_limit",
+   "note": "its source is the Font SOP that cannot be created"
+  },
+  {
+   "item": "*/teapotExample.tox",
+   "path": "./questionMark/font1",
+   "what": "operator",
+   "reason": "td_limit",
+   "note": "an operator type TouchDesigner still loads from an old .tox but can no longer create (Font SOP)"
+  },
+  {
+   "item": "*/threadsMonitor.tox",
+   "path": "*/autoColDefineDefaults",
+   "what": "text",
+   "reason": "runtime",
+   "note": "a clone of TouchDesigner's own master: a rebuilt clone takes the master's current values (the lister config)"
+  },
+  {
+   "item": "*/threadsMonitor.tox",
+   "path": "./threadsMonitor/data*",
+   "what": "pars [rc]o[wl]s",
+   "reason": "runtime",
+   "note": "the size of that live table"
+  },
+  {
+   "item": "*/threadsMonitor.tox",
+   "path": "./threadsMonitor/data*",
+   "what": "text",
+   "reason": "runtime",
+   "note": "the live thread ids and task queue of the session that runs it"
+  },
+  {
+   "item": "*/viveSimple.tox",
+   "path": "./viveSimple/add1",
+   "what": "pars point*",
+   "reason": "td_limit",
+   "note": "the saved .tox has the export flag on but nothing bound; TouchDesigner binds exports as the flag is set, so a rebuild binds them"
+  },
+  {
+   "item": "palette/TDVR/System Components/xboxForWindows.tox",
+   "path": ".",
+   "what": "pars Source",
+   "reason": "hardware",
+   "note": "Source's menu is its Joystick CHOP's device list (menuSource op('./joystick').par.source); on Windows it holds the XInput player slots, on macOS it has no 'player1controller', so TouchDesigner refuses the value and the rebuild reports it unapplied",
+   "platforms": [
+    "darwin"
+   ]
+  }
+ ]
+}

@@ -1265,18 +1265,19 @@ class TestTDXNRoundtripFidelity(EmbodyTestCase):
         self.assertEqual(holder.fetch('by_key', None, search=False), {'k': 1})
 
     def test_an_unrepresentable_storage_value_costs_only_its_own_key(self):
-        """An ndarray or an operator reference is skipped; its neighbours on
-        the same operator and the rest of the COMP still export."""
+        """An ndarray or an object of no known type is skipped; its
+        neighbours on the same operator and the rest of the COMP still
+        export."""
         import numpy as np
         holder = self._storage_roundtrip({
-            'array': np.array([1.0, 2.0]), 'an_op': self.sandbox,
+            'array': np.array([1.0, 2.0]), 'an_obj': object(),
             'when': np.datetime64('2026-01-01T00:00:00.000000001'),
             'one_by_one': np.matrix([[5.0]]),
             'good': 'kept'})
         self.assertEqual(holder.fetch('good', None, search=False), 'kept')
         # .item() would hand back an int for the datetime and a float for the
         # matrix: a different type than was stored, so they are skipped too.
-        for key in ('array', 'an_op', 'when', 'one_by_one'):
+        for key in ('array', 'an_obj', 'when', 'one_by_one'):
             self.assertIsNone(holder.fetch(key, None, search=False), key)
 
     def test_a_storage_key_the_file_cannot_hold_costs_only_itself(self):
@@ -1689,13 +1690,14 @@ class TestTDXNRoundtripFidelity(EmbodyTestCase):
         self._assert_kept(dst.op('host'))
 
     def test_a_value_no_file_can_carry_is_left_out_and_named(self):
-        """An operator in storage cannot be written. It was dropped at
-        DEBUG; so was the junk key an older build leaves for the above."""
+        """An object of no type a file knows cannot be written. It was
+        dropped at DEBUG; so was the junk key an older build leaves for
+        the above."""
         c = self.sandbox.create(baseCOMP, 'unwritable')
-        c.store('ref', c)
+        c.store('ref', object())
         c.store('$depend', {'left': 'by an older build'})
         c.store('plain', 1)
-        seen = ('ref', type(c).__name__)
+        seen = ('ref', 'object')
         self.tdn._storage_skip_warned.discard(seen)
         self.assertEqual(self.tdn._exportStorage(c), {'plain': 1})
         self.assertIn(seen, self.tdn._storage_skip_warned)
@@ -2472,6 +2474,54 @@ class TestTDXNRoundtripFidelity(EmbodyTestCase):
         self.assertEqual(list(cam.vals), list(m.vals))
         self.assertEqual(type(got.fetch('nested')['m']).__name__, 'Matrix')
 
+    def test_td_vectors_and_colors_in_storage_round_trip(self):
+        """A camera's pivot is a tdu.Vector: not in the file, then zero after
+        a rebuild (cameraViewport, palette sweep 2026-12-06)."""
+        src = self.sandbox.create(baseCOMP, 'vec_src')
+        k = src.create(baseCOMP, 'k')
+        stored = {'Pivot': tdu.Vector(-0.7733719, 0.4960715, -0.9089224),
+                  'Pos': tdu.Position(1, 2.5, -3),
+                  'Tint': tdu.Color(0.1, 0.2, 0.3, 0.5),
+                  'Turn': tdu.Quaternion(0.1, 0.2, 0.3, 0.9)}
+        for key, value in stored.items():
+            k.store(key, value)
+        k.store('nested', {'v': [tdu.Vector(1, 0, 0)]})
+        dst = self._roundtrip(src, 'vec_dst')
+        got = dst.op('k')
+
+        def parts(v):
+            names = ('x', 'y', 'z', 'w') if hasattr(v, 'w') else (
+                ('r', 'g', 'b', 'a') if hasattr(v, 'r') else ('x', 'y', 'z'))
+            return [getattr(v, n) for n in names]
+        for key, value in stored.items():
+            back = got.fetch(key)
+            self.assertEqual(type(back).__name__, type(value).__name__, key)
+            self.assertEqual(parts(back), parts(value), key)
+        inner = got.fetch('nested')['v'][0]
+        self.assertEqual(type(inner).__name__, 'Vector')
+        self.assertEqual(parts(inner), [1.0, 0.0, 0.0])
+        self._assert_same_network(src, dst)
+
+    def test_an_operator_in_storage_round_trips_as_the_rebuilt_one(self):
+        """stoner keeps its project COMP in a StorageManager item and
+        bitwigSong a timer in a script's storage: neither was in the file,
+        so both were gone after a rebuild (palette sweep 2026-12-06)."""
+        import TDStoreTools
+        src = self.sandbox.create(baseCOMP, 'opstore_src')
+        k = src.create(baseCOMP, 'k')
+        t = src.create(timerCHOP, 'timer1')
+        inner = k.create(nullCHOP, 'inner')
+        k.store('timer_op', t)
+        k.store('nested', {'ops': [t, k, inner]})
+        k.store('managed', TDStoreTools.DependDict({'comp': t}))
+        dst = self._roundtrip(src, 'opstore_dst')
+        got = dst.op('k')
+        self.assertEqual(got.fetch('timer_op'), dst.op('timer1'))
+        self.assertEqual(got.fetch('nested')['ops'],
+                         [dst.op('timer1'), got, got.op('inner')])
+        self.assertEqual(got.fetch('managed')['comp'], dst.op('timer1'))
+        self._assert_same_network(src, dst)
+
     def test_an_annotation_keeps_an_empty_title_and_its_storage(self):
         """An empty title was not written and came back as TD's 'Annotate';
         an annotation's storage (whether it moves what it encloses) was not
@@ -2488,6 +2538,23 @@ class TestTDXNRoundtripFidelity(EmbodyTestCase):
         self.assertEqual(got.par.Titletext.eval(), '')
         self.assertEqual(got.par.Bodytext.eval(), '')
         self.assertIs(got.storage['AnnotateExtStored']['EncloseOPs'], False)
+
+    def test_an_annotation_keeps_its_locked_parameters(self):
+        """vstHost's annotations lock Layer Zone; a rebuilt one had it
+        unlocked (palette sweep 2026-12-06)."""
+        src = self.sandbox.create(baseCOMP, 'ann_lock_src')
+        note = self.embody.op('envoy_layout').module.new_annotation(
+            src, 'note')
+        self.assertFalse(note.par.layerzone.readOnly,
+                         'test setup: a new annotation has it unlocked')
+        note.par.layerzone.readOnly = True
+        dst = self._roundtrip(src, 'ann_lock_dst')
+        got = [c for c in dst.findChildren(depth=1, includeUtility=True)
+               if c.name == 'note'][0]
+        self.assertTrue(got.par.layerzone.readOnly)
+        self.assertEqual(
+            [p.name for p in got.pars() if p.readOnly and not p.isCustom],
+            [p.name for p in note.pars() if p.readOnly and not p.isCustom])
 
     def test_a_companion_set_back_to_a_default_td_does_not_create_it_with(self):
         """TD makes a GLSL TOP's pixel DAT with its extension at 'frag'. Set
@@ -2553,6 +2620,9 @@ class TestTDXNRoundtripFidelity(EmbodyTestCase):
         script = src.create(scriptDAT, 'ramp_keys')
         script.dock = ramp
         ramp.par.dat = 'ramp_keys'
+        # its template's pages, as a saved one has: the export's read of
+        # its text is its first cook, after its pages were written
+        script.cook(force=True)
         dst = self._roundtrip(src, 'retyped_dst')
         self.assertEqual(dst.op('ramp_keys').opType, 'scriptDAT')
         self.assertEqual(dst.op('ramp_keys').dock, dst.op('ramp'))
@@ -2574,6 +2644,209 @@ class TestTDXNRoundtripFidelity(EmbodyTestCase):
         dst.allowCooking = False
         self.tdn.ImportNetwork(target_path=dst.path, tdn=doc, clear_first=True)
         self.assertEqual([c.name for c in dst.children], ['syncout1'])
+
+    def _late_wire_import(self, name):
+        """feed -> out, imported from a file that holds feed without the Out
+        TOP that gives it its output: like an Engine COMP before its engine
+        loads. Returns dst and the [(pending, tries)] the import scheduled."""
+        src = self.sandbox.create(baseCOMP, name + '_src')
+        feed = src.create(baseCOMP, 'feed')
+        feed.create(outTOP, 'out1')
+        out = src.create(nullTOP, 'out')
+        out.nodeX = 400
+        out.inputConnectors[0].connect(feed.outputConnectors[0])
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False)['tdn']
+        [d for d in doc['operators'] if d['name'] == 'feed'][0].pop(
+            'children', None)
+        scheduled = []
+        self.tdn._scheduleLateWires = (
+            lambda pending, tries: scheduled.append((pending, tries)))
+        try:
+            dst = self.sandbox.create(baseCOMP, name + '_dst')
+            self.tdn.ImportNetwork(
+                target_path=dst.path, tdn=doc, clear_first=True)
+        finally:
+            del self.tdn._scheduleLateWires
+        return dst, scheduled
+
+    def test_a_wire_from_an_operator_with_no_output_yet_is_made_once_it_has_one(self):
+        """An Engine COMP has no outputs until its engine loads (~10 s): the
+        import wired once, found none, and TD's sickEngine lost its out1
+        wire for good (palette sweep 2026-12-06)."""
+        dst, scheduled = self._late_wire_import('late')
+        self.assertEqual(dst.op('out').inputs, [])
+        self.assertEqual(len(scheduled), 1)
+        pending, tries = scheduled[0]
+        self.assertGreater(tries, 0)
+        dst.op('feed').create(outTOP, 'out1')
+        self.tdn._retryLateWires(pending, tries)
+        self.assertEqual(
+            [c.owner.name for c in
+             dst.op('out').inputConnectors[0].connections], ['feed'])
+
+    def test_a_late_wire_leaves_an_input_wired_meanwhile_and_gives_up(self):
+        """A retry never wires over what the user wired in the meantime, and
+        the last one stops trying."""
+        dst, scheduled = self._late_wire_import('late2')
+        pending, tries = scheduled[0]
+        mine = dst.create(nullTOP, 'mine')
+        dst.op('out').inputConnectors[0].connect(mine)
+        dst.op('feed').create(outTOP, 'out1')
+        self.tdn._retryLateWires(pending, tries)
+        self.assertEqual([o.name for o in dst.op('out').inputs], ['mine'])
+        dst.op('out').inputConnectors[0].disconnect()
+        dst.op('feed').op('out1').destroy()
+        again = []
+        self.tdn._scheduleLateWires = (
+            lambda p, t: again.append((p, t)))
+        try:
+            self.tdn._retryLateWires(pending, 0)
+        finally:
+            del self.tdn._scheduleLateWires
+        self.assertEqual(again, [])
+        self.assertEqual(dst.op('out').inputs, [])
+
+    def test_a_field_takes_its_text_without_running_its_callbacks(self):
+        """A legacy Field COMP takes its text from its Text TOP on that
+        TOP's first cook, which a .tox load skips. The rebuild's first cook
+        ran the Panel Execute DAT watching it as if the text were typed:
+        TD's kantanMapper rewrote a pivot (palette sweep 2026-12-06)."""
+        src = self.sandbox.create(baseCOMP, 'fld_src')
+        fld = src.create(fieldCOMP, 'fld')
+        fld.op('string').clear()
+        fld.op('string').appendRow(['-288'])
+        fld.panel.field = '-288'
+        fld.op('text').par.text = '-29'  # stale, as TD's own fields hold
+        src.create(tableDAT, 'calls').clear()
+        pe = src.create(panelexecuteDAT, 'pe')
+        pe.par.panels = 'fld'
+        pe.par.panelvalue = 'field'
+        pe.par.valuechange = True
+        pe.text = ("def onValueChange(panelValue, prev):\n"
+                   "\top('calls').appendRow([panelValue.val])\n")
+        # the source's own first cook, long past in a saved project
+        fld.op('text').cook(force=True)
+        src.op('calls').clear()
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False,
+            include_dat_content=True)['tdn']
+        self.assertEqual(src.op('calls').numRows, 0, 'test setup')
+        dst = self.sandbox.create(baseCOMP, 'fld_dst')
+        dst.allowCooking = False
+        self.tdn.ImportNetwork(target_path=dst.path, tdn=doc, clear_first=True)
+        self.assertEqual(dst.op('fld').panel.field.val, '-288')
+        dst.op('fld/text').cook(force=True)
+        self.assertEqual(dst.op('fld').panel.field.val, '-288')
+        self.assertEqual(dst.op('calls').numRows, 0, dst.op('calls').text)
+
+    def test_an_export_cooks_nothing_without_a_sequence(self):
+        """Enumerating o.seq cooks o: the export of a network that had never
+        cooked ran its legacy fields' callbacks."""
+        src = self.sandbox.create(baseCOMP, 'nocook_src')
+        src.allowCooking = False
+        tx = src.create(textTOP, 'tx')
+        # a field's Text TOP: its first cook syncs the field (the callbacks);
+        # reading the field and its table cooks only those two
+        fld = src.create(fieldCOMP, 'fld')
+        self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False)
+        self.assertEqual([tx.totalCooks, fld.op('text').totalCooks], [0, 0])
+
+    def test_a_field_with_no_table_keeps_its_text(self):
+        """A Field COMP with no string table holds its text only in its
+        panel, which a .tox keeps: TD's contextPath widget came back with ''
+        where it held 'fred' (palette sweep 2026-12-06)."""
+        src = self.sandbox.create(baseCOMP, 'fldnt_src')
+        fld = src.create(fieldCOMP, 'fld')
+        for c in list(fld.children):
+            c.destroy()
+        fld.panel.field = 'fred'
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False,
+            include_dat_content=True)['tdn']
+        self.assertEqual(doc['operators'][0].get('panel'), {'field': 'fred'})
+        dst = self.sandbox.create(baseCOMP, 'fldnt_dst')
+        self.tdn.ImportNetwork(target_path=dst.path, tdn=doc, clear_first=True)
+        self.assertEqual(dst.op('fld').panel.field.val, 'fred')
+
+    def test_a_float_field_keeps_its_text_disabled_and_quiet(self):
+        """A float field's first cook rewrites '0.00' as '0.0', and TD refuses
+        to set a disabled field: TD's tuikslider came back '0.0' (palette
+        sweep 2026-12-06). Restoring the text runs no callback."""
+        src = self.sandbox.create(baseCOMP, 'fldf_src')
+        fld = src.create(fieldCOMP, 'fld')
+        fld.par.fieldtype = 'float'
+        fld.op('text').par.dat = ''
+        fld.op('text').par.text = '0.00'
+        fld.op('string').clear()
+        fld.op('string').appendRow(['0.46'])
+        fld.op('text').cook(force=True)
+        fld.panel.field = '0.00'
+        fld.par.enable.expr = "me.par.fieldtype == 'string'"
+        src.create(tableDAT, 'calls').clear()
+        pe = src.create(panelexecuteDAT, 'pe')
+        pe.par.panels = 'fld'
+        pe.par.panelvalue = 'field'
+        pe.par.valuechange = True
+        pe.text = ("def onValueChange(panelValue, prev):\n"
+                   "\top('calls').appendRow([panelValue.val])\n")
+        src.op('calls').clear()
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False,
+            include_dat_content=True)['tdn']
+        dst = self.sandbox.create(baseCOMP, 'fldf_dst')  # cooking
+        self.tdn.ImportNetwork(target_path=dst.path, tdn=doc, clear_first=True)
+        out = dst.op('fld')
+        out.cook(force=True)  # not its Text TOP: forced, it rewrites both
+        self.assertEqual(out.panel.field.val, '0.00')
+        self.assertEqual(out.op('string').text.strip(), '0.46')
+        self.assertEqual(dst.op('calls').numRows, 0, dst.op('calls').text)
+        # once it has cooked disabled, TD refuses a plain set
+        with self.assertRaises(Exception):
+            out.panel.field = '1.00'
+        self.tdn._setFieldText(out, '1.00')
+        self.assertEqual(out.panel.field.val, '1.00')
+        self.assertEqual(out.par.enable.mode, self.modes.EXPRESSION)
+        self.assertEqual(out.par.enable.expr, "me.par.fieldtype == 'string'")
+
+    def test_a_field_that_matches_its_table_writes_no_text(self):
+        """The table already carries a stock field's text: nothing more is
+        written for it."""
+        src = self.sandbox.create(baseCOMP, 'fldm_src')
+        fld = src.create(fieldCOMP, 'fld')
+        fld.op('string').clear()
+        fld.op('string').appendRow(['abc'])
+        fld.op('text').cook(force=True)
+        self.assertEqual(fld.panel.field.val, 'abc', 'test setup')
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False,
+            include_dat_content=True)['tdn']
+        self.assertNotIn('panel', doc['operators'][0])
+
+    def test_a_locked_viewer_leaves_the_panel_it_views_its_size(self):
+        """A locked OP Viewer TOP was locked after it was pointed at its
+        panel, so TD rendered the panel to capture it, and a Size from
+        Window panel took the viewer's size: TD's kantanMapper came back
+        320x180 instead of 1280x720 (palette sweep 2026-12-06)."""
+        src = self.sandbox.create(baseCOMP, 'vw_src')
+        src.allowCooking = False  # a viewer that has never rendered
+        pnl = src.create(containerCOMP, 'pnl')
+        pnl.par.w, pnl.par.h = 1280, 720
+        pnl.par.sizefromwindow = True
+        icon = src.create(opviewerTOP, 'icon')
+        icon.lock = True
+        icon.par.opviewer = 'pnl'
+        icon.par.outputresolution = 'quarter'
+        doc = self.tdn.ExportNetwork(
+            root_path=src.path, output_file=None, interactive=False)['tdn']
+        dst = self.sandbox.create(baseCOMP, 'vw_dst')
+        self.tdn.ImportNetwork(target_path=dst.path, tdn=doc, clear_first=True)
+        dst.op('icon').cook(force=True)
+        self.assertTrue(dst.op('icon').lock)
+        self.assertEqual(dst.op('icon').par.opviewer.eval(), dst.op('pnl'))
+        self.assertEqual((dst.op('pnl').par.w.eval(),
+                          dst.op('pnl').par.h.eval()), (1280, 720))
 
     def test_a_custom_sequence_keeps_the_names_of_its_tuplets(self):
         """A block's XYZ, WH or sized Int was written under its first

@@ -109,6 +109,18 @@ class TestClipboardWatch(EmbodyTestCase):
         """
         self.seedClipboard(text)
 
+    def _pollUntilPrompted(self, calls):
+        """Poll as the live watcher's ticks would. A read that loses the
+        clipboard to another process comes back empty and records nothing,
+        so the next tick tries again (2026-12-06, every full run). It masks
+        no gate: once a real read is recorded, further polls debounce."""
+        import time
+        for _ in range(self.CLIPBOARD_ATTEMPTS):
+            op.Embody.ext.TDXN._clipboardWatchPoll()
+            if calls:
+                return
+            time.sleep(self.CLIPBOARD_BACKOFF_S)
+
     def test_param_exists(self):
         # The Clipboardautopaste toggle must be a real (persisted) custom par.
         self.assertTrue(hasattr(op.Embody.par, 'Clipboardautopaste'))
@@ -166,7 +178,7 @@ class TestClipboardWatch(EmbodyTestCase):
         op.Embody.ext.Embody._messageBox = lambda *a, **k: (calls.append(a[0]), 1)[1]
         op.Embody.par.Clipboardautopaste = 1
         op.Embody.ext.TDXN._clip_last_sig = None
-        op.Embody.ext.TDXN._clipboardWatchPoll()
+        self._pollUntilPrompted(calls)
         self.assertEqual(len(calls), 1, 'new envelope -> one prompt')
         self.assertIn('TDXN', calls[0])
         op.Embody.ext.TDXN._clipboardWatchPoll()          # same clipboard
@@ -195,7 +207,7 @@ class TestClipboardWatch(EmbodyTestCase):
         self.assertEqual(len(calls), 0, 'inactive window -> no prompt')
         self.assertIsNone(op.Embody.ext.TDXN._clip_last_sig, 'inactive -> sig left unrecorded')
         op.Embody.ext.TDXN._tdWindowActive = lambda: True       # user returns to TD
-        op.Embody.ext.TDXN._clipboardWatchPoll()
+        self._pollUntilPrompted(calls)
         # Report every gate _clipboardWatchPoll checks. A bare "0 != 1" here
         # says nothing about WHICH gate closed, and cost two wrong hypotheses
         # (a clipboard-seed race, then the pane gate) before the real cause --
@@ -233,6 +245,24 @@ class TestClipboardWatch(EmbodyTestCase):
         self.assertEqual(len(calls), 0,
                          'outbound copy -> watcher must not prompt to re-import')
 
+    def test_an_empty_read_keeps_the_outbound_signature(self):
+        """A read that comes back empty (another process holding the
+        clipboard) must not wipe the signature: the next poll would then
+        offer our own outbound copy back as if it were inbound."""
+        self._put_envelope()                                   # outbound copy
+        sig = op.Embody.ext.TDXN._clip_last_sig
+        envelope = ui.clipboard
+        calls = []
+        op.Embody.ext.Embody._messageBox = lambda *a, **k: (calls.append(1), 1)[1]
+        op.Embody.par.Clipboardautopaste = 1
+        self._set_clipboard('')
+        op.Embody.ext.TDXN._clipboardWatchPoll()                # the empty read
+        self.assertEqual(op.Embody.ext.TDXN._clip_last_sig, sig)
+        self._set_clipboard(envelope)
+        op.Embody.ext.TDXN._clipboardWatchPoll()
+        self.assertEqual(len(calls), 0,
+                         'our own outbound copy is never offered back')
+
     def test_inbound_after_outbound_still_prompts(self):
         # Suppression is content-specific, not a blanket mute: after an outbound copy
         # (sig = our export), a DIFFERENT TDXN landing on the clipboard (the web
@@ -248,6 +278,16 @@ class TestClipboardWatch(EmbodyTestCase):
         calls = []
         op.Embody.ext.Embody._messageBox = lambda *a, **k: (calls.append(a[0]), 1)[1]
         op.Embody.par.Clipboardautopaste = 1
-        op.Embody.ext.TDXN._clipboardWatchPoll()
-        self.assertEqual(len(calls), 1,
-                         'a different (inbound) TDXN after an outbound copy still prompts')
+        self._pollUntilPrompted(calls)
+        pane = ui.panes.current
+        owner = pane.owner if pane else None
+        raw = ui.clipboard or ''
+        self.assertEqual(
+            len(calls), 1,
+            'a different (inbound) TDXN after an outbound copy still prompts; '
+            'gates: performmode=%s clip_len=%d unwraps=%s last_sig=%r '
+            'pane_owner=%r owner_isCOMP=%s'
+            % (op.Embody.par.Performmode.eval(), len(raw),
+               m.unwrap_clipboard(raw) is not None,
+               op.Embody.ext.TDXN._clip_last_sig,
+               owner.path if owner else None, bool(owner and owner.isCOMP)))

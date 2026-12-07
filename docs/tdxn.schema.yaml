@@ -627,6 +627,10 @@ $defs:
         description: Parameters on the annotation's own pages that differ from a new annotation's,
           and any summary parameter held by an expression or bind. A name that is not one of the
           annotation's own parameters is ignored on import.
+      read_only:
+        $ref: '#/$defs/readOnly'
+        description: Built-in parameters locked, or unlocked, as against a new annotation. Same
+          format as operator-level read_only. Added in Embody v6.3.16.
       tags:
         type: array
         items:
@@ -712,6 +716,15 @@ $defs:
         - $ref: '#/$defs/legacyFlags'
         description: 'Operator flags. Preferred format: string array. Legacy format: object with boolean
           values.'
+      panel:
+        type: object
+        properties:
+          field:
+            type: string
+        additionalProperties: false
+        description: A Field COMP's text where its string table does not carry it (no table, or a
+          first cook that rewrites it). Set after the field's first cook, with Panel Execute DATs off.
+          Added in Embody v6.3.16.
       storage:
         type: object
         additionalProperties:

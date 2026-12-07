@@ -102,6 +102,9 @@ class _FakeTD:
         self.watchdog_branch = 'socket dead'
         self.clobber_wedge_at = None
         self.wedge_reasserts = (3.0, 5.0, 7.0, 9.0)
+        self.kill_at = 2.0
+        self.watchdog_at = 12.0
+        self.revive_in = 2.0
         self.fix_registry = True
         self.write_registry(port)
         self.write_mcp(self.venv_python)
@@ -111,9 +114,14 @@ class _FakeTD:
         return self.now
 
     def sleep(self, dt):
-        self.now += max(float(dt), 0.001)
-        while self.queue and self.queue[0][0] <= self.now:
-            self.queue.pop(0)[1]()
+        # each event runs at its own time, so what it schedules lands
+        # inside this step rather than after it
+        end = self.now + max(float(dt), 0.001)
+        while self.queue and self.queue[0][0] <= end:
+            due, fn = self.queue.pop(0)
+            self.now = max(self.now, due)
+            fn()
+        self.now = end
 
     def at(self, delay, fn):
         self.queue.append((self.now + delay, fn))
@@ -289,8 +297,8 @@ class _FakeTD:
         script (macOS CI 2026-09-20): envoy_running goes False and the
         status reads 'Disabled', which the watchdog refuses to revive. The
         leg's re-assertions have to put the wedge back before its tick."""
-        self.stop(2.0)
-        self.at(2.0, self._wedge)
+        self.stop(self.kill_at)
+        self.at(self.kill_at, self._wedge)
         if self.clobber_wedge_at is not None:
             self.at(self.clobber_wedge_at, self._clobber_wedge)
         for at in self.wedge_reasserts:
@@ -299,7 +307,7 @@ class _FakeTD:
             return
         # The watchdog only revives an enabled server whose status has not
         # been turned off under it.
-        self.at(12.0, self._watchdog_tick)
+        self.at(self.watchdog_at, self._watchdog_tick)
 
     def _clobber_wedge(self):
         self.running_flag = False
@@ -320,7 +328,7 @@ class _FakeTD:
         if self.watchdog_logs:
             self._watchdog_logs()
         self.status = 'Reviving (watchdog)...'
-        self.start(2.0)
+        self.start(self.revive_in)
 
     def _watchdog_logs(self):
         """Both lines the product writes: the branch that noticed, then
@@ -919,6 +927,25 @@ class TestWatchdogFault(_Case):
         self.assertStepOk('watchdog.revive')
         self.assertStepOk('watchdog.enable_flag')
         self.assertStepOk('watchdog.running')
+
+    def test_a_revive_between_two_polls_still_counts(self):
+        """The watchdog's 4s tick can land just after the kill and rebind
+        before the next 1s poll, so the closed port is never seen (macOS CI
+        2026-12-06, revived 6 frames after Stop). Its own log line proves
+        the socket was dead."""
+        self.td.kill_at, self.td.watchdog_at, self.td.revive_in = 1.3, 1.4, 0.3
+        self.assertTrue(faults._fault_watchdog(self.ctx, self.rec, self.sm,
+                                               self.st))
+        self.assertStepOk('watchdog.kill')
+        self.assertStepOk('watchdog.revive')
+
+    def test_a_kill_that_never_lands_fails(self):
+        """No closed port and no watchdog line: nothing was killed."""
+        self.td.stop = lambda delay=2.0: None
+        self.td.watchdog = False
+        self.assertFalse(faults._fault_watchdog(self.ctx, self.rec, self.sm,
+                                                self.st))
+        self.assertStepFailed('watchdog.kill')
 
     def test_a_watchdog_that_never_revives_fails(self):
         self.td.watchdog = False
