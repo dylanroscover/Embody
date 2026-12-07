@@ -323,6 +323,23 @@ SYSTEM_PATHS = ('/local', '/sys', '/perform', '/ui')
 # `storage` so the Collection scanner and safe import already cover it.
 _DEPEND_KEY = '$depend'
 _DEPEND_TYPES = ('DependDict', 'DependList', 'DependSet')
+# tdu value types a storage value may be, by the components each is rebuilt
+# from (its constructor's argument order); unrelated classes, no common base
+_TDU_VECTOR_KINDS = (('Vector', 'xyz'), ('Position', 'xyz'),
+					 ('Quaternion', 'xyzw'), ('Color', 'rgba'))
+
+
+def _pathFrom(owner, target) -> str:
+	"""target's path as owner.op() resolves it: '.', './child', '../sib'.
+	Not OP.relativePath, which answers a sibling from owner's parent and
+	a child from owner itself."""
+	a = [p for p in owner.path.split('/') if p]
+	b = [p for p in target.path.split('/') if p]
+	n = 0
+	while n < min(len(a), len(b)) and a[n] == b[n]:
+		n += 1
+	ups = len(a) - n
+	return '/'.join((['..'] * ups if ups else ['.']) + b[n:])
 
 SKIP_STORAGE_KEYS = {
 	'_tdn_stripped_paths', '_tdn_restore_extras', '_tdn_pane_restore',
@@ -2852,6 +2869,9 @@ class TDXNExt:
 			# sequence block is in
 			self._setReadOnly(dest, op_defs)
 
+			# Phase 6c: legacy Field COMPs take their text, with no callback
+			self._syncFieldsQuietly(dest, op_defs, created)
+
 			# Phase 7: Set positions (last)
 			self._setPositions(dest, op_defs)
 
@@ -3594,6 +3614,10 @@ class TDXNExt:
 		if flags:
 			data['flags'] = flags
 
+		text = self._fieldText(target)
+		if text is not None:
+			data['panel'] = {'field': text}
+
 		# Position (omit if at origin [0, 0])
 		if target.nodeX != 0 or target.nodeY != 0:
 			data['position'] = [target.nodeX, target.nodeY]
@@ -3910,7 +3934,8 @@ class TDXNExt:
 		clone, black-boxed). All three None when there is no probe.
 		'docks': {name suffix: (OPType, {par: value})} of the DATs TD docks
 		to it, the constants that are not at par.default (_spawnedExplicit).
-		Cached for the extension lifetime. A probe that raised falls back
+		'sequences': whether the type has a built-in sequence at all (True
+		without a probe). Cached for the extension lifetime. A probe that raised falls back
 		to DEFAULT_FLAGS and nothing else, and is retried once, at the next
 		export, so one bad moment cannot flip a file for the session.
 		create() alone opens no device and binds no port: 48 device and
@@ -3923,7 +3948,7 @@ class TDXNExt:
 
 		state = {'flags': dict(DEFAULT_FLAGS), 'explicit': frozenset(),
 				 'values': {}, 'color': None, 'size': None, 'spawns': None,
-				 'read_only': frozenset(), 'docks': {}}
+				 'read_only': frozenset(), 'docks': {}, 'sequences': True}
 		try:
 			import td as _td
 			cls = getattr(_td, op_type, None)
@@ -3962,6 +3987,7 @@ class TDXNExt:
 							pass  # one unreadable par must not cost the type
 					state['explicit'] = frozenset(explicit)
 					state['read_only'] = frozenset(read_only)
+					state['sequences'] = bool(list(temp.seq))
 					state['color'] = tuple(temp.color)
 					state['size'] = (temp.nodeWidth, temp.nodeHeight)
 					state['spawns'] = bool(temp.isCOMP and temp.children)
@@ -4283,6 +4309,10 @@ class TDXNExt:
 		"""
 		sequences = {}
 		seen = set()
+		# enumerating target.seq cooks target, and a first cook runs what
+		# it drives (a legacy field's callbacks): only where there is one
+		if not self._creationState(target)['sequences']:
+			return sequences
 
 		# Runtime-status sequences (A-50): same registry the custom-par
 		# exporter consults, scoped by the comp's global OP shortcut.
@@ -5049,7 +5079,7 @@ class TDXNExt:
 						and hasattr(value, 'getRaw')):
 					depend[name] = self._serializeDepend(target, name, value)
 				else:
-					result[name] = self._serializeStorageValue(value)
+					result[name] = self._serializeStorageValue(value, target)
 			except Exception as e:
 				# Any failure costs this key only, never the COMP's export.
 				self._warnStorageSkip(target, key, value, e)
@@ -5067,13 +5097,14 @@ class TDXNExt:
 		kind = type(value).__name__
 		raw = value.getRaw()
 		if kind != 'DependDict':
-			return {'$type': kind, '$value': self._serializeStorageValue(raw)}
+			return {'$type': kind,
+					'$value': self._serializeStorageValue(raw, target)}
 		items = {}
 		for k, v in sorted(raw.items(), key=lambda kv: str(kv[0])):
 			try:
 				if not isinstance(k, str):
 					raise TypeError('non-string key')
-				items[str.__str__(k)] = self._serializeStorageValue(v)
+				items[str.__str__(k)] = self._serializeStorageValue(v, target)
 			except Exception as e:
 				self._warnStorageSkip(target, f'{name}.{k}', v, e)
 		return {'$type': kind, '$value': items}
@@ -5105,7 +5136,7 @@ class TDXNExt:
 				kind = wrapped['$type']
 				if kind not in _DEPEND_TYPES:
 					raise TypeError(f'unknown container {kind!r}')
-				value = self._deserializeStorageValue(wrapped['$value'])
+				value = self._deserializeStorageValue(wrapped['$value'], target)
 				existing = target.storage.get(key)
 				if (kind == 'DependDict'
 						and type(existing).__name__ == 'DependDict'):
@@ -5118,12 +5149,14 @@ class TDXNExt:
 					f'Failed to restore storage key "{key}" '
 					f'on {target.path}: {e}', 'WARNING')
 
-	def _serializeStorageValue(self, value):
+	def _serializeStorageValue(self, value, owner=None):
 		"""Convert a storage value to a JSON-safe representation.
 
 		Primitive types (str, int, float, bool, None) are stored directly.
 		Collections (list, dict) are recursed. Non-JSON types (tuple, set,
-		bytes) use a $type/$value wrapper. Unserializable types raise TypeError.
+		bytes) use a $type/$value wrapper. An operator is its path relative
+		to `owner`, the operator whose storage holds it. Unserializable types
+		raise TypeError.
 
 		CONTRACT: every scalar returned is an EXACT bool/int/float/str. The
 		YAML dumper represents by exact type, so a subclass that passes
@@ -5161,24 +5194,24 @@ class TDXNExt:
 			# qualified name, not its value.
 			return str.__str__(value)
 		if isinstance(value, list):
-			return [self._serializeStorageValue(v) for v in value]
+			return [self._serializeStorageValue(v, owner) for v in value]
 		if isinstance(value, dict):
 			result = {}
 			for k, v in value.items():
 				if not isinstance(k, str):
 					raise TypeError(f'Non-string dict key: {type(k).__name__}')
-				result[str.__str__(k)] = self._serializeStorageValue(v)
+				result[str.__str__(k)] = self._serializeStorageValue(v, owner)
 			return result
 		if isinstance(value, tuple):
 			return {
 				'$type': 'tuple',
-				'$value': [self._serializeStorageValue(v) for v in value]
+				'$value': [self._serializeStorageValue(v, owner) for v in value]
 			}
 		if isinstance(value, set):
 			items = sorted(value, key=lambda x: (type(x).__name__, x))
 			return {
 				'$type': 'set',
-				'$value': [self._serializeStorageValue(v) for v in items]
+				'$value': [self._serializeStorageValue(v, owner) for v in items]
 			}
 		if isinstance(value, bytes):
 			import base64
@@ -5192,16 +5225,26 @@ class TDXNExt:
 		if isinstance(value, tdu.Dependency):
 			return {
 				'$type': 'Dependency',
-				'$value': self._serializeStorageValue(value.peekVal)
+				'$value': self._serializeStorageValue(value.peekVal, owner)
 			}
 		if isinstance(value, tdu.Matrix):
 			return {'$type': 'Matrix', '$value': [float(v) for v in value.vals]}
+		# a camera component's pivot is a Vector (palette sweep 2026-12-06)
+		for kind, comps in _TDU_VECTOR_KINDS:
+			if isinstance(value, getattr(tdu, kind)):
+				return {'$type': kind,
+						'$value': [float(getattr(value, c)) for c in comps]}
+		# stoner's project COMP, bitwigSong's timer (palette sweep
+		# 2026-12-06); TD remaps one the same way when it copies a COMP
+		if isinstance(value, OP) and owner is not None:
+			return {'$type': 'OP', '$value': _pathFrom(owner, value)}
 		raise TypeError(f'Cannot serialize {type(value).__name__}')
 
-	def _deserializeStorageValue(self, value):
+	def _deserializeStorageValue(self, value, owner=None):
 		"""Convert a JSON storage value back to a Python object.
 
-		Handles $type/$value wrappers for tuple, set, and bytes.
+		Handles the $type/$value wrappers _serializeStorageValue writes; an
+		operator resolves from `owner`, and is None where it is missing.
 		"""
 		if value is None:
 			return None
@@ -5212,30 +5255,42 @@ class TDXNExt:
 		if isinstance(value, str):
 			return value
 		if isinstance(value, list):
-			return [self._deserializeStorageValue(v) for v in value]
+			return [self._deserializeStorageValue(v, owner) for v in value]
 		if isinstance(value, dict):
 			if '$type' in value and '$value' in value and len(value) == 2:
 				type_name = value['$type']
 				raw = value['$value']
 				if type_name == 'tuple':
 					return tuple(
-						self._deserializeStorageValue(v) for v in raw)
+						self._deserializeStorageValue(v, owner) for v in raw)
 				elif type_name == 'set':
 					return set(
-						self._deserializeStorageValue(v) for v in raw)
+						self._deserializeStorageValue(v, owner) for v in raw)
 				elif type_name == 'bytes':
 					import base64
 					return base64.b64decode(raw)
 				elif type_name == 'Dependency':
-					return tdu.Dependency(self._deserializeStorageValue(raw))
+					return tdu.Dependency(
+						self._deserializeStorageValue(raw, owner))
 				elif type_name == 'Matrix':
 					return tdu.Matrix(list(raw))
+				elif type_name in dict(_TDU_VECTOR_KINDS):
+					return getattr(tdu, type_name)(*raw)
+				elif type_name == 'OP':
+					found = owner.op(raw) if (
+						owner is not None and isinstance(raw, str)) else None
+					if found is None:
+						self._log(
+							f'Storage on {getattr(owner, "path", "?")} names '
+							f'operator {raw!r}, which is not there: None in '
+							f'its place', 'WARNING')
+					return found
 				else:
 					self._log(
 						f'Unknown $type "{type_name}" in storage, '
 						f'treating as plain dict', 'WARNING')
 			return {
-				k: self._deserializeStorageValue(v)
+				k: self._deserializeStorageValue(v, owner)
 				for k, v in value.items()
 			}
 		return value
@@ -5342,7 +5397,8 @@ class TDXNExt:
 
 	def _annotationCreation(self) -> dict:
 		"""{'pars': {custom par: serialized state}, 'color': node colour,
-		'storage': its storage block} of a new annotation, probed once. Empty when the probe failed: one
+		'storage': its storage block, 'read_only': its locked built-ins} of
+		a new annotation, probed once. Empty when the probe failed: one
 		WARNING, then one retry, at the next export (_beginExport).
 		new_annotation, never create(): that takes the keyboard."""
 		if self._annotation_creation is None:
@@ -5357,7 +5413,9 @@ class TDXNExt:
 						'pars': {p.name: self._getParValue(p)
 								 for p in temp.customPars},
 						'color': tuple(temp.color),
-						'storage': self._exportStorage(temp)}
+						'storage': self._exportStorage(temp),
+						'read_only': {p.name for p in temp.pars()
+									  if p.readOnly and not p.isCustom}}
 				finally:
 					temp.destroy()
 			except Exception as e:
@@ -5423,6 +5481,13 @@ class TDXNExt:
 				extra[p.name] = value
 		if extra:
 			data['parameters'] = extra
+		# built-in locks as against a new annotation's, as an operator's
+		# read_only (vstHost's Layer Zone, palette sweep 2026-12-06)
+		locked = {p.name for p in ann.pars() if p.readOnly and not p.isCustom}
+		was = created['read_only']
+		if locked != was:
+			data['read_only'] = (sorted(locked - was)
+								 + ['-' + n for n in sorted(was - locked)])
 		if storage:
 			held = self._exportStorage(ann)
 			if held != created.get('storage'):
@@ -5931,6 +5996,11 @@ class TDXNExt:
 				continue
 			self._noteSpawnedDocks(
 				new_op, op_def.get('parameters') or (), pre_existing)
+			# locked before it views anything: locked in Phase 4, TD renders
+			# what it views to capture it, and a Size from Window panel takes
+			# the viewer's size (TD's kantanMapper, measured 2025.33230)
+			if new_op.opType == 'opviewerTOP' and self._lockedIn(op_def):
+				new_op.lock = True
 
 			# NOTE on ENABLED clones with diverged children (e.g. a lister
 			# whose config diverges from its /sys master): TD fires a
@@ -6010,6 +6080,106 @@ class TDXNExt:
 						dat.text = text
 					except Exception:
 						pass  # Phase 6 writes it again, and reports
+
+	@staticmethod
+	def _lockedIn(op_def: dict) -> bool:
+		"""True when the entry's flags lock the operator (list or the
+		legacy dict form, as _setFlags reads them)."""
+		flags = op_def.get('flags') or []
+		if isinstance(flags, dict):
+			return bool(flags.get('lock'))
+		return 'lock' in flags
+
+	@staticmethod
+	def _fieldText(target) -> Optional[str]:
+		"""A Field COMP's text where its string table does not carry it, else
+		None. A .tox keeps the text in the panel and no parameter holds it:
+		a field with no table, or one whose first cook rewrites it (a float
+		field turns '0.00' into '0.0'; TD's contextPath and tuikslider)."""
+		if target.opType != 'fieldCOMP':
+			return None
+		text = target.panel.field.val
+		s = target.op('string')
+		held = (s[0, 0].val if s is not None and s.isTable
+				and s.numRows and s.numCols else '')
+		return None if text == held else text
+
+	def _fieldTexts(self, parent, op_defs, out: list) -> list:
+		"""[(Field COMP, text)] for every entry with a `panel` field."""
+		for op_def in op_defs:
+			text = (op_def.get('panel') or {}).get('field')
+			children = op_def.get('children')
+			if text is None and not children:
+				continue
+			target = self._resolveOp(parent, op_def)
+			if not target:
+				continue
+			if text is not None and target.opType == 'fieldCOMP':
+				out.append((target, str(text)))
+			if children and target.isCOMP:
+				self._fieldTexts(target, children, out)
+		return out
+
+	def _setFieldText(self, fld, text: str) -> None:
+		"""Set a field's text. TD refuses it on a field that cooked disabled;
+		enabled for one cook it takes it, and keeps it once disabled again."""
+		try:
+			fld.panel.field = text
+			return
+		except Exception as e:
+			if 'disabled' not in str(e):
+				self._log(f'Could not set the text of {fld.path}: {e}', 'DEBUG')
+				return
+		p = fld.par.enable
+		mode, expr, val = p.mode, p.expr, p.val
+		if mode not in (ParMode.CONSTANT, ParMode.EXPRESSION):
+			self._log(f'Could not set the text of {fld.path}: disabled', 'DEBUG')
+			return
+		try:
+			p.val = True
+			fld.cook(force=True)
+			fld.panel.field = text
+		except Exception as e:
+			self._log(f'Could not set the text of {fld.path}: {e}', 'DEBUG')
+		finally:
+			try:
+				p.val = val
+				if mode == ParMode.EXPRESSION:
+					p.expr = expr
+			except Exception as e:
+				self._log(f'Could not put back Enable on {fld.path}: {e}',
+						  'WARNING')
+
+	def _syncFieldsQuietly(self, dest, op_defs, created: list) -> None:
+		"""Phase 6c: cook every Text TOP that renders a Field COMP, then set
+		the text each `panel` entry holds, with the imported Panel Execute
+		DATs off. A legacy field takes its text (its string
+		table's, written in Phase 6) from that TOP on its first cook, which a
+		.tox load skips; in a rebuild that cook ran the callbacks as if the
+		text were typed (TD's kantanMapper rewrote a pivot, measured
+		2025.33230)."""
+		ops = [o for o in (op(p) for p in created) if o is not None]
+		tops = [o for o in ops if o.opType == 'textTOP'
+				and o.par.field.eval()]
+		texts = self._fieldTexts(dest, op_defs, [])
+		if not tops and not texts:
+			return
+		quiet = [o for o in ops if o.opType == 'panelexecuteDAT'
+				 and o.par.active.mode == ParMode.CONSTANT
+				 and o.par.active.eval()]
+		for o in quiet:
+			o.par.active = False
+		try:
+			for top in tops:
+				try:
+					top.cook(force=True)
+				except Exception as e:
+					self._log(f'Could not cook {top.path}: {e}', 'DEBUG')
+			for fld, text in texts:
+				self._setFieldText(fld, text)
+		finally:
+			for o in quiet:
+				o.par.active = True
 
 	def _undockChildren(self, comp, keep=()) -> None:
 		"""Clear every dock inside comp that points at a child about to be
@@ -7299,16 +7469,50 @@ class TDXNExt:
 					f'Failed to connect {kind}{source_ref} -> '
 					f'{target.name}[{dest_index}]: {e}', 'WARNING')
 
+	# an Engine COMP has no outputs until its engine loads, ~10 s (measured
+	# 2025.33230, TD's sickEngine): a minute of tries, one every 30 frames
+	_LATE_WIRE_TRIES = 120
+	_LATE_WIRE_FRAMES = 30
+
 	def _wireLate(self) -> None:
-		"""Make the wires Phase 5 found no output for, once: a clone that
-		reads its master's name off a table is filled, and has its
-		outputs, only after the table has its rows (issue #209, TD's
-		quadReproject). One still without an output is logged here."""
+		"""Make the wires Phase 5 found no output for: a clone that reads its
+		master's name off a table is filled, and has its outputs, only after
+		the table has its rows (issue #209, TD's quadReproject); an Engine
+		COMP only once its engine loads. Tried now, then again on later
+		frames (_retryLateWires)."""
 		pending, self._late_wires = self._late_wires or [], None
-		for parent_path, target_path, entry in pending:
-			parent, target = op(parent_path), op(target_path)
-			if parent is not None and target is not None:
+		self._retryLateWires(pending, self._LATE_WIRE_TRIES)
+
+	def _retryLateWires(self, pending, tries: int) -> None:
+		"""Wire each pending (parent path, target path, entry) whose source
+		has an output now. The rest are tried again while tries remain, and
+		logged on the last. An input wired meanwhile is left as it is, and
+		one whose operators are gone is dropped."""
+		waiting = []
+		prev, self._late_wires = self._late_wires, (waiting if tries > 0 else None)
+		try:
+			for parent_path, target_path, entry in pending:
+				parent, target = op(parent_path), op(target_path)
+				if parent is None or target is None:
+					continue
+				conns = target.inputConnectors
+				i = entry.get('index', 0)
+				if i < len(conns) and conns[i].connections:
+					continue
 				self._wireConnectionList(parent, target, [entry])
+		finally:
+			self._late_wires = prev
+		if waiting:
+			if tries == self._LATE_WIRE_TRIES:
+				self._log('Not wired yet, no output to wire from (tried again '
+						  'every 30 frames for about a minute): ' + ', '.join(
+							f"{e['source']} -> {t.rsplit('/', 1)[-1]}[{e['index']}]"
+							for _, t, e in waiting), 'WARNING')
+			self._scheduleLateWires(waiting, tries - 1)
+
+	def _scheduleLateWires(self, pending, tries: int) -> None:
+		run(self._retryLateWires, pending, tries,
+			delayFrames=self._LATE_WIRE_FRAMES)
 
 	def _setDATContent(self, parent, op_defs):
 		"""Phase 6: Set DAT text/table content."""
@@ -7378,7 +7582,7 @@ class TDXNExt:
 				self._restoreDependStorage(target, value)
 				continue
 			try:
-				target.store(key, self._deserializeStorageValue(value))
+				target.store(key, self._deserializeStorageValue(value, target))
 			except Exception as e:
 				self._log(
 					f'Failed to restore storage key "{key}" '
@@ -7399,7 +7603,8 @@ class TDXNExt:
 					if key in SKIP_STORAGE_KEYS:
 						continue
 					try:
-						deserialized = self._deserializeStorageValue(value)
+						deserialized = self._deserializeStorageValue(
+							value, target)
 						target.storeStartupValue(key, deserialized)
 					except Exception as e:
 						self._log(
@@ -7605,6 +7810,8 @@ class TDXNExt:
 						f'Annotation "{name}" in {parent.path}: ignored '
 						f'{", ".join(foreign[:5])} (not an annotation '
 						f'parameter)', 'WARNING')
+				if ann_def.get('read_only'):
+					self._applyReadOnly(ann, ann_def['read_only'])
 				for tag in ann_def.get('tags', ()):
 					ann.tags.add(tag)
 				if 'comment' in ann_def:

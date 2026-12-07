@@ -16,6 +16,10 @@ UI_FLAGS = {'current', 'selected', 'activeViewer'}
 UI_PARS = {'pageindex'}
 # DAT types whose text is authored (others compute theirs)
 TEXT_TYPES = ('textDAT', 'tableDAT')
+# a panel value a .tox keeps that no parameter holds: a legacy field's text
+# (a slider's u and a button's state mirror the last click; the value is
+# its Value parameters)
+PANEL_VALUES = {'fieldCOMP': ('field',)}
 # Embot, the mascot Envoy draws on the operator it works on
 EMBOT_PREFIX = 'envoy_bot_'
 
@@ -71,6 +75,28 @@ def flagNames(o, scratch) -> list:
             probe.destroy()
         _flag_names[o.opType] = names
     return names
+
+
+_has_seq = {}
+
+
+def _sequences(o, scratch) -> dict:
+    """{name: numBlocks} of o's built-in sequences. Reading o.seq cooks o,
+    and a first cook runs what it drives (a legacy field's callbacks, TD's
+    kantanMapper): read only on a type a throwaway shows has one."""
+    has = _has_seq.get(o.opType)
+    if has is None:
+        try:
+            probe = scratch.create(o.opType, 'verify_seq_probe')
+        except Exception:
+            has = True  # a type this build no longer creates: read it
+        else:
+            try:
+                has = bool(list(probe.seq))
+            finally:
+                probe.destroy()
+        _has_seq[o.opType] = has
+    return {s.name: s.numBlocks for s in o.seq} if has else {}
 
 
 def _rel(root, x):
@@ -158,11 +184,13 @@ def _opState(root, o, scratch) -> dict:
         'size': (o.nodeWidth, o.nodeHeight),
         'color': tuple(round(c, 3) for c in o.color),
         'comment': o.comment,
-        'storage': dict(o.storage),
+        'storage': _relocate(dict(o.storage), root),
         'pages': {page.name: [p.name for p in page.pars]
                   for page in o.customPages} if authored else {},
         'defs': customDefs(o) if authored else {},
-        'sequences': {s.name: s.numBlocks for s in o.seq},
+        'sequences': _sequences(o, scratch),
+        'panel': {n: _attr(getattr(o.panel, n), 'val')
+                  for n in PANEL_VALUES.get(o.opType, ())},
     }
     if o.isCOMP:
         state['comp_inputs'] = [
@@ -209,12 +237,50 @@ def snapshot(root, scratch, own: bool = False, health: bool = False) -> dict:
 
 _CONTAINERS = ('DependDict', 'DependList', 'DependSet')
 _SCALARS = (bool, int, float, str, bytes)  # bool first: it is an int
+_VECTORS = {'Vector': 'xyz', 'Position': 'xyz', 'Quaternion': 'xyzw',
+            'Color': 'rgba'}
+
+
+class _Held:
+    """A storage value _relocate has taken apart: its kind and contents."""
+    __slots__ = ('kind', 'value')
+
+    def __init__(self, kind, value):
+        self.kind, self.value = kind, value
+
+    def __eq__(self, other):
+        return (isinstance(other, _Held) and self.kind == other.kind
+                and _same(self.value, other.value))
+
+    __hash__ = None
+
+    def __repr__(self):
+        return f'{self.kind} {self.value!r}'
+
+
+def _relocate(value, root):
+    """value with every operator in it as where it sits: relative to root
+    inside it, its path outside. A copy or a rebuild holds the copy's own
+    operator, which is the same one (palette sweep 2026-12-06)."""
+    if type(value).__module__ == 'td' and hasattr(value, 'opType'):
+        inside = value == root or value.path.startswith(root.path + '/')
+        return _Held('OP', _rel(root, value) if inside else value.path)
+    kind, plain = _plain(value)
+    if kind in _CONTAINERS or kind == 'Dependency':
+        return _Held(kind, _relocate(plain, root))
+    if isinstance(value, dict):
+        return {k: _relocate(v, root) for k, v in value.items()}
+    if type(value) in (list, tuple):  # not a namedtuple: it would not rebuild
+        return type(value)(_relocate(v, root) for v in value)
+    return value
 
 
 def _plain(value) -> tuple:
     """(kind, value) to compare by: a TDStoreTools container or a
-    tdu.Dependency as what it holds, a tdu.Matrix as its numbers, a numpy
-    scalar as its Python value; kind '' for everything else."""
+    tdu.Dependency as what it holds, a tdu.Matrix or vector as its numbers,
+    a numpy scalar as its Python value; kind '' for everything else."""
+    if isinstance(value, _Held):
+        return value.kind, value.value
     name = type(value).__name__
     try:
         if name in _CONTAINERS:
@@ -223,6 +289,8 @@ def _plain(value) -> tuple:
             return name, value.peekVal
         if name == 'Matrix':
             return name, list(value.vals)
+        if name in _VECTORS and type(value).__module__ == 'tdu':
+            return name, [getattr(value, c) for c in _VECTORS[name]]
         if type(value).__module__ == 'numpy' and value.shape == ():
             return '', value.item()
     except Exception:
