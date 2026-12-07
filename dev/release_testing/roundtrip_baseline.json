@@ -324,7 +324,7 @@
    "path": ".",
    "what": "pars Source",
    "reason": "hardware",
-   "note": "a Windows-only Xbox controller component: on macOS its Source menu has no 'player1controller', so TouchDesigner refuses the value and the rebuild reports it unapplied",
+   "note": "Source's menu is its Joystick CHOP's device list (menuSource op('./joystick').par.source); on Windows it holds the XInput player slots, on macOS it has no 'player1controller', so TouchDesigner refuses the value and the rebuild reports it unapplied",
    "platforms": [
     "darwin"
    ]
