@@ -275,16 +275,19 @@ def _spoil(st, run_dir, path) -> bool:
     return True
 
 
-def _down(ctx, sm, port) -> bool:
+def _down(ctx, sm, port, died=None) -> bool:
     """The deferred kill actually closed the socket we were talking to.
 
     Requires an alive -> dead TRANSITION. Waiting only for 'not alive'
     passes instantly on a port nothing was using, which is how a stale
     port turned a stop that had not happened into a green step.
+    `died` is other proof the socket died, for a revive faster than the
+    1s poll (macOS CI 2026-12-06: the watchdog rebound 6 frames after Stop).
     """
     if not sm['alive'](port):
         return False
-    return bool(P.until(ctx, sm, lambda: not sm['alive'](port), _DOWN_S))
+    return bool(P.until(ctx, sm, lambda: not sm['alive'](port)
+                        or (died is not None and died()), _DOWN_S))
 
 
 def _confirm_target(ctx, rec, sm, quiet=False) -> bool:
@@ -509,7 +512,9 @@ def _fault_watchdog(ctx, rec, sm, st) -> bool:
                         % ready.strip())
     seen = P.log_count(run_dir, _REVIVING)
     P.defer(ctx, _watchdog_kill(old, _bump(st), ctx['run_dir']))
-    if not _down(ctx, sm, old):
+    # the watchdog logs _REVIVING only for a socket it found dead
+    if not _down(ctx, sm, old,
+                 lambda: P.log_count(run_dir, _REVIVING) > seen):
         return rec.fail('watchdog.kill', 'port %d never closed' % old)
     branch_before = {name: P.log_count(run_dir, needle)
                      for name, needle in _BRANCHES}

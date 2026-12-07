@@ -1,6 +1,6 @@
 # Testing
 
-Embody includes a comprehensive automated test suite with **174 test suites** and **6,158 tests** (the three agent-tier suites run only on request) covering core externalization, MCP tools, TDXN format, the community/Collection safe-import path, the auto-save checkpoint engine, Envoy server/session coordination, launch/config generation, install/uninstall paths, and palette catalogs. Tests run inside TouchDesigner using a custom test runner with sandbox isolation; the pure-Python suites also run under pytest, and about twenty run only there.
+Embody includes a comprehensive automated test suite with **174 test suites** and **6,160 tests** (the three agent-tier suites run only on request) covering core externalization, MCP tools, TDXN format, the community/Collection safe-import path, the auto-save checkpoint engine, Envoy server/session coordination, launch/config generation, install/uninstall paths, and palette catalogs. Tests run inside TouchDesigner using a custom test runner with sandbox isolation; the pure-Python suites also run under pytest, and about twenty run only there.
 
 ## Running Tests
 
@@ -403,7 +403,7 @@ The LAN work relay: the node-side reconciler, the host-app client and installer,
 | `test_convoy_forget_ux` | 5 | The Forget Offline Nodes daemon -> panel contract |
 | `test_convoy_machine_rows` | 33 | The Convoy Machines page and project auto-join |
 
-### Install, Uninstall & Release (28 suites, 1096 tests)
+### Install, Uninstall & Release (28 suites, 1098 tests)
 
 | Suite | Tests | Coverage |
 |-------|-------|----------|
@@ -423,7 +423,7 @@ The LAN work relay: the node-side reconciler, the host-app client and installer,
 | `test_smoke_leg_upgrade` | 55 | The `upgrade` smoke leg on a scripted TD: staged asset, `ApplyUpdate` driven through the product API, the port re-read across a swap, identity/health/rollback failure modes, a busy updater, a foreign project on the port |
 | `test_smoke_leg_wizard` | 23 | The `wizard` smoke leg on recorded results: each claim has a broken result that turns it red, and a failed leg halts no other |
 | `test_smoke_leg_roundtrip` | 29 | The `roundtrip` smoke leg and its committed baseline: an unlisted or stale difference turns it red, wildcard entries, errored or unfinished sweeps, the refresh that keeps reasons |
-| `test_smoke_leg_faults` | 103 | The `faults` smoke leg on a fake TD (fake clock, fake ports, a real temp run dir): each of the four recoveries is a switch a test flips off, deferred-only kills, the target gate, the probe kit |
+| `test_smoke_leg_faults` | 105 | The `faults` smoke leg on a fake TD (fake clock, fake ports, a real temp run dir): each of the four recoveries is a switch a test flips off, deferred-only kills, the target gate, the probe kit |
 | `test_smoke_leg_uninstall` | 84 | The `uninstall` smoke leg on a fake TD with a real run directory: the manifest-derived plan, planted user content that must survive, the summary handed back through a file once Envoy dies, the run-dir and plan-root gates, and the repo-checkout fence |
 | `test_pyenv_context` | 36 | TD pre-cook venv context authoring -- render/classify/status/refresh, the foreign-context hands-off contract, gitignore + manifest footprint helpers |
 | `test_wizard_externalize` | 20 | The setup wizard's externalize step, its recovery point, and the already-externalized detection |
