@@ -10931,6 +10931,10 @@ class TDXNExt:
 		if me.par.Performmode.eval():
 			return
 		raw = ui.clipboard or ''
+		# an empty read (often another process holding the clipboard) says
+		# nothing; recording it would forget the outbound or dismissed sig
+		if not raw:
+			return
 		sig = (len(raw), hash(raw))
 		if sig == self._clip_last_sig:
 			return

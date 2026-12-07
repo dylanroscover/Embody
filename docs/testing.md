@@ -1,6 +1,6 @@
 # Testing
 
-Embody includes a comprehensive automated test suite with **174 test suites** and **6,161 tests** (the three agent-tier suites run only on request) covering core externalization, MCP tools, TDXN format, the community/Collection safe-import path, the auto-save checkpoint engine, Envoy server/session coordination, launch/config generation, install/uninstall paths, and palette catalogs. Tests run inside TouchDesigner using a custom test runner with sandbox isolation; the pure-Python suites also run under pytest, and about twenty run only there.
+Embody includes a comprehensive automated test suite with **174 test suites** and **6,162 tests** (the three agent-tier suites run only on request) covering core externalization, MCP tools, TDXN format, the community/Collection safe-import path, the auto-save checkpoint engine, Envoy server/session coordination, launch/config generation, install/uninstall paths, and palette catalogs. Tests run inside TouchDesigner using a custom test runner with sandbox isolation; the pure-Python suites also run under pytest, and about twenty run only there.
 
 ## Running Tests
 
@@ -349,7 +349,7 @@ AI-client connectivity tier, listed separately under
 | `test_tdxn_schema` | 2 | Every committed TDXN document validates against the shipped `docs/tdxn.schema.yaml` (contract C7) |
 | `test_tdxn_op_refs` | 16 | Constant OP references written as authored (sequence blocks, custom pars, unresolved names, patterns); absolute in-root values repaired owner-relative on export and on import; clone re-sync and rename (issue #132) |
 
-### Community & Collection (7 suites, 133 tests)
+### Community & Collection (7 suites, 134 tests)
 
 | Suite | Tests | Coverage |
 |-------|-------|----------|
@@ -358,7 +358,7 @@ AI-client connectivity tier, listed separately under
 | `test_specimen_publish` | 19 | Specimen publish hook |
 | `test_collection_safe_import` | 19 | Safe-import `make_inert` disarming |
 | `test_collection_pure` | 14 | Pure-value-expression preservation (live-if-clean) |
-| `test_clipboard_watch` | 9 | Clipboard watcher poll + gating (incl. outbound-copy suppression) |
+| `test_clipboard_watch` | 10 | Clipboard watcher poll + gating (incl. outbound-copy suppression, empty reads) |
 | `test_scanner_parity` | 5 | Capability-scanner parity between `scanner.py` and `scanner-ts` over the shared fixture corpus (contract C8) |
 
 ### Envoy Server & Bridge (20 suites, 1327 tests)
