@@ -1,5 +1,15 @@
 # Changelog
 
+## v6.3.16
+
+A fifth pass on issue #209, and a round-trip check on every release.
+
+- **Fields keep their text.** A field's text round-trips, a float field and one with no table included, and the rebuild runs none of its Panel Execute callbacks.
+- **Panels keep their size.** A locked OP Viewer never renders into a Size from Window panel and shrinks it, and an export no longer cooks operators to look for sequences.
+- **More comes back.** An operator kept in storage, an annotation's locked parameters, and a wire to an Engine COMP whose outputs appear only after it loads.
+- **The clipboard watcher stays quiet.** A moment when another app holds the clipboard no longer makes Embody offer your own copy back, or ask again about one you dismissed.
+- **Checked every release.** The release smoke rebuilds all palette components and specimens on Windows and macOS against a list of accepted differences. +48 tests.
+
 ## v6.3.15
 
 A fourth pass on issue #209, and a way to check a round trip yourself.
