@@ -1,4 +1,4 @@
-# LED Converter
+# Video Converter
 
 By Tridant (tridant.io). CC BY 4.0: use, change and share it, crediting Tridant.
 
@@ -452,7 +452,7 @@ Delivering into a synced folder (Dropbox, OneDrive) carries each file on as it l
 
 ## Licenses
 
-LED Converter is by Tridant (tridant.io) under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Parts of
+Video Converter is by Tridant (tridant.io) under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Parts of
 `rife60.py` are adapted from vs-rife (MIT, Copyright (c) 2021 HolyWu); the RIFE model is hzwer's Practical-RIFE (MIT,
 Copyright (c) 2021 hzwer). Install downloads, and does not bundle: ffmpeg (gyan.dev full build, GPL v3), PyTorch and
 numpy (BSD), RIFE (MIT). The blue-noise tile was generated in-house (void-and-cluster).

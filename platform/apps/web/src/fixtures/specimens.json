@@ -308,7 +308,7 @@
   },
   {
     "slug": "converter",
-    "name": "LED Converter",
+    "name": "Video Converter",
     "category": "video",
     "level": "advanced",
     "description": "By Tridant (tridant.io). A whole production tool: batch-converts 10-bit video masters and PNG stills into LED-ready NotchLC or ProRes deliveries at 60 fps (RIFE interpolation), through a wide deband for 8-bit banding, an LED sharpen and a blue-noise dither, with frame-by-frame QC and a delivery manifest. Honest note: Windows and NVIDIA only. A paste arrives with its scripts off; imported from the saved file, its Install step downloads and runs ffmpeg, a PyTorch CUDA environment and the RIFE model (about 5 GB, hash-pinned), and it runs subprocesses and moves files into the folders you choose.",

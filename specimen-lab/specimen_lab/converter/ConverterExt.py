@@ -1,6 +1,6 @@
 """ConverterExt: the converter's job system on top of its render path.
 
-LED Converter by Tridant (tridant.io). CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/): use, change and
+Video Converter by Tridant (tridant.io). CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/): use, change and
 share it, crediting Tridant.
 
 
