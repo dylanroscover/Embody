@@ -30,11 +30,11 @@ DELETE FROM specimen_categories WHERE specimen_id IN (SELECT id FROM specimens W
 DELETE FROM specimens WHERE slug IN ('layered-noise-field', 'infinite-zoom-tunnel', 'curl-noise-swarm', 'spectrum-reactor', 'signed-distance-lantern', 'bloom-grade-stack', 'ev', 'clean2', 'ff', 'clean-net', 'evil');
 
 -- Purge any prior copy of these real specimens (clean re-run).
-DELETE FROM scans WHERE version_id IN (SELECT id FROM specimen_versions WHERE specimen_id IN ('sp-murmuration', 'sp-reaction-diffusion', 'sp-kaleidoscope', 'sp-noise-terrain', 'sp-plasma-interference', 'sp-mandelbulb-march', 'sp-prismatic-strata', 'sp-mandala', 'sp-thermite-and-freon', 'sp-tile-zoom-type', 'sp-ember-plume', 'sp-strange-attractor', 'sp-flow-field'));
-DELETE FROM specimen_tags WHERE specimen_id IN ('sp-murmuration', 'sp-reaction-diffusion', 'sp-kaleidoscope', 'sp-noise-terrain', 'sp-plasma-interference', 'sp-mandelbulb-march', 'sp-prismatic-strata', 'sp-mandala', 'sp-thermite-and-freon', 'sp-tile-zoom-type', 'sp-ember-plume', 'sp-strange-attractor', 'sp-flow-field');
-DELETE FROM specimen_versions WHERE specimen_id IN ('sp-murmuration', 'sp-reaction-diffusion', 'sp-kaleidoscope', 'sp-noise-terrain', 'sp-plasma-interference', 'sp-mandelbulb-march', 'sp-prismatic-strata', 'sp-mandala', 'sp-thermite-and-freon', 'sp-tile-zoom-type', 'sp-ember-plume', 'sp-strange-attractor', 'sp-flow-field');
-DELETE FROM specimen_categories WHERE specimen_id IN ('sp-murmuration', 'sp-reaction-diffusion', 'sp-kaleidoscope', 'sp-noise-terrain', 'sp-plasma-interference', 'sp-mandelbulb-march', 'sp-prismatic-strata', 'sp-mandala', 'sp-thermite-and-freon', 'sp-tile-zoom-type', 'sp-ember-plume', 'sp-strange-attractor', 'sp-flow-field');
-DELETE FROM specimens WHERE id IN ('sp-murmuration', 'sp-reaction-diffusion', 'sp-kaleidoscope', 'sp-noise-terrain', 'sp-plasma-interference', 'sp-mandelbulb-march', 'sp-prismatic-strata', 'sp-mandala', 'sp-thermite-and-freon', 'sp-tile-zoom-type', 'sp-ember-plume', 'sp-strange-attractor', 'sp-flow-field');
+DELETE FROM scans WHERE version_id IN (SELECT id FROM specimen_versions WHERE specimen_id IN ('sp-murmuration', 'sp-reaction-diffusion', 'sp-kaleidoscope', 'sp-noise-terrain', 'sp-plasma-interference', 'sp-mandelbulb-march', 'sp-prismatic-strata', 'sp-mandala', 'sp-thermite-and-freon', 'sp-tile-zoom-type', 'sp-ember-plume', 'sp-strange-attractor', 'sp-flow-field', 'sp-converter'));
+DELETE FROM specimen_tags WHERE specimen_id IN ('sp-murmuration', 'sp-reaction-diffusion', 'sp-kaleidoscope', 'sp-noise-terrain', 'sp-plasma-interference', 'sp-mandelbulb-march', 'sp-prismatic-strata', 'sp-mandala', 'sp-thermite-and-freon', 'sp-tile-zoom-type', 'sp-ember-plume', 'sp-strange-attractor', 'sp-flow-field', 'sp-converter');
+DELETE FROM specimen_versions WHERE specimen_id IN ('sp-murmuration', 'sp-reaction-diffusion', 'sp-kaleidoscope', 'sp-noise-terrain', 'sp-plasma-interference', 'sp-mandelbulb-march', 'sp-prismatic-strata', 'sp-mandala', 'sp-thermite-and-freon', 'sp-tile-zoom-type', 'sp-ember-plume', 'sp-strange-attractor', 'sp-flow-field', 'sp-converter');
+DELETE FROM specimen_categories WHERE specimen_id IN ('sp-murmuration', 'sp-reaction-diffusion', 'sp-kaleidoscope', 'sp-noise-terrain', 'sp-plasma-interference', 'sp-mandelbulb-march', 'sp-prismatic-strata', 'sp-mandala', 'sp-thermite-and-freon', 'sp-tile-zoom-type', 'sp-ember-plume', 'sp-strange-attractor', 'sp-flow-field', 'sp-converter');
+DELETE FROM specimens WHERE id IN ('sp-murmuration', 'sp-reaction-diffusion', 'sp-kaleidoscope', 'sp-noise-terrain', 'sp-plasma-interference', 'sp-mandelbulb-march', 'sp-prismatic-strata', 'sp-mandala', 'sp-thermite-and-freon', 'sp-tile-zoom-type', 'sp-ember-plume', 'sp-strange-attractor', 'sp-flow-field', 'sp-converter');
 
 -- Tags (deduped across all specimens).
 INSERT OR REPLACE INTO tags (id, name, slug) VALUES
@@ -79,7 +79,15 @@ INSERT OR REPLACE INTO tags (id, name, slug) VALUES
   ('tag-attractor', 'attractor', 'attractor'),
   ('tag-chaos', 'chaos', 'chaos'),
   ('tag-flow-field', 'flow-field', 'flow-field'),
-  ('tag-trails', 'trails', 'trails');
+  ('tag-trails', 'trails', 'trails'),
+  ('tag-video', 'video', 'video'),
+  ('tag-led', 'led', 'led'),
+  ('tag-notchlc', 'notchlc', 'notchlc'),
+  ('tag-prores', 'prores', 'prores'),
+  ('tag-deband', 'deband', 'deband'),
+  ('tag-dither', 'dither', 'dither'),
+  ('tag-rife', 'rife', 'rife'),
+  ('tag-pipeline', 'pipeline', 'pipeline');
 
 -- Specimens (real first-party metadata from specimens/manifest.json).
 INSERT OR REPLACE INTO specimens (
@@ -385,6 +393,29 @@ INSERT OR REPLACE INTO specimens (
     0,
     0,
     0
+  ),
+  (
+    'sp-converter',
+    'converter',
+    'dev-user',
+    'LED Converter',
+    'By Tridant (tridant.io). A whole production tool: batch-converts 10-bit video masters and PNG stills into LED-ready NotchLC or ProRes deliveries at 60 fps (RIFE interpolation), through a wide deband for 8-bit banding, an LED sharpen and a blue-noise dither, with frame-by-frame QC and a delivery manifest. Honest note: Windows and NVIDIA only. A paste arrives with its scripts off; imported from the saved file, its Install step downloads and runs ffmpeg, a PyTorch CUDA environment and the RIFE model (about 5 GB, hash-pinned), and it runs subprocesses and moves files into the folders you choose.',
+    'video',
+    'advanced',
+    '["Windows only", "NVIDIA GPU (CUDA)", "Internet connection"]',
+    67,
+    'TOP,DAT',
+    'ver-converter',
+    'thumbnails/3c83ff03cad3be6f8078450c016725788c01930b351f0292a3303a7023fc344a',
+    NULL,
+    'CC-BY-4.0',
+    'public',
+    'featured',
+    'clean',
+    '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}',
+    0,
+    0,
+    0
   );
 
 -- Versions (content-addressed: tdn_r2_key = tdn_sha256 = sha256 of the .tdxn bytes).
@@ -400,11 +431,12 @@ INSERT OR REPLACE INTO specimen_versions (
   ('ver-mandelbulb-march', 'sp-mandelbulb-march', 1, 'cc4fb46e629f71827c0904480c48132fc341b8e25cdcf0da43526d8a1d52c8a6', 'cc4fb46e629f71827c0904480c48132fc341b8e25cdcf0da43526d8a1d52c8a6', 10704, 5, 'scan-mandelbulb-march', NULL, 'First-party specimen.'),
   ('ver-prismatic-strata', 'sp-prismatic-strata', 1, '4c5b64ace02cc7135c65aa64c78373b1773c6d05a0ca86dd44509f9fab2f9419', '4c5b64ace02cc7135c65aa64c78373b1773c6d05a0ca86dd44509f9fab2f9419', 31700, 18, 'scan-prismatic-strata', NULL, 'First-party specimen.'),
   ('ver-mandala', 'sp-mandala', 1, 'ca4c113a107750114a1d07551aa932f50acf4210f1f0139ad2f656e671f9695d', 'ca4c113a107750114a1d07551aa932f50acf4210f1f0139ad2f656e671f9695d', 85649, 461, 'scan-mandala', NULL, 'First-party specimen.'),
-  ('ver-thermite-and-freon', 'sp-thermite-and-freon', 1, '1e37cad6c6d93331aa7b75e79238782e3a896bbfae256277a12bfc253b76f97f', '1e37cad6c6d93331aa7b75e79238782e3a896bbfae256277a12bfc253b76f97f', 129617, 111, 'scan-thermite-and-freon', NULL, 'First-party specimen.'),
+  ('ver-thermite-and-freon', 'sp-thermite-and-freon', 1, '457537d1bd4e0e1d866fabcca85d6cc76c1b9f332b827b35ee9bd9f64cdd7f02', '457537d1bd4e0e1d866fabcca85d6cc76c1b9f332b827b35ee9bd9f64cdd7f02', 129784, 111, 'scan-thermite-and-freon', NULL, 'First-party specimen.'),
   ('ver-tile-zoom-type', 'sp-tile-zoom-type', 1, 'e8e060200f79065363de0755fe3d519a490825705267e20fff0cb8e5d95042f1', 'e8e060200f79065363de0755fe3d519a490825705267e20fff0cb8e5d95042f1', 15621, 14, 'scan-tile-zoom-type', NULL, 'First-party specimen.'),
   ('ver-ember-plume', 'sp-ember-plume', 1, 'c376df72d55738586cd51da575da8b5438a2296e3f9c33797022a8bc7a978670', 'c376df72d55738586cd51da575da8b5438a2296e3f9c33797022a8bc7a978670', 7807, 16, 'scan-ember-plume', NULL, 'First-party specimen.'),
   ('ver-strange-attractor', 'sp-strange-attractor', 1, '3224e92f0b4618253129a10a2b76becfa3decfacbd9eda9fe37d4727d9b6ed8f', '3224e92f0b4618253129a10a2b76becfa3decfacbd9eda9fe37d4727d9b6ed8f', 11675, 16, 'scan-strange-attractor', NULL, 'First-party specimen.'),
-  ('ver-flow-field', 'sp-flow-field', 1, '152aacc6a0ae77047a61f9a29959dd4afdb2cf66a71ef8b5127918026103ec9e', '152aacc6a0ae77047a61f9a29959dd4afdb2cf66a71ef8b5127918026103ec9e', 12548, 25, 'scan-flow-field', NULL, 'First-party specimen.');
+  ('ver-flow-field', 'sp-flow-field', 1, '152aacc6a0ae77047a61f9a29959dd4afdb2cf66a71ef8b5127918026103ec9e', '152aacc6a0ae77047a61f9a29959dd4afdb2cf66a71ef8b5127918026103ec9e', 12548, 25, 'scan-flow-field', NULL, 'First-party specimen.'),
+  ('ver-converter', 'sp-converter', 1, '784d50cf3555197667ac81d18152518a60ed375e1403bf395f884062ae7e60b1', '784d50cf3555197667ac81d18152518a60ed375e1403bf395f884062ae7e60b1', 464367, 67, 'scan-converter', NULL, 'First-party specimen.');
 
 -- Scans (clean verdict, empty capability surface).
 INSERT OR REPLACE INTO scans (
@@ -422,7 +454,8 @@ INSERT OR REPLACE INTO scans (
   ('scan-tile-zoom-type', 'ver-tile-zoom-type', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]'),
   ('scan-ember-plume', 'ver-ember-plume', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]'),
   ('scan-strange-attractor', 'ver-strange-attractor', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]'),
-  ('scan-flow-field', 'ver-flow-field', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]');
+  ('scan-flow-field', 'ver-flow-field', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]'),
+  ('scan-converter', 'ver-converter', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]');
 
 -- Specimen <-> tag links.
 INSERT OR IGNORE INTO specimen_tags (specimen_id, tag_id) VALUES
@@ -508,7 +541,16 @@ INSERT OR IGNORE INTO specimen_tags (specimen_id, tag_id) VALUES
   ('sp-flow-field', 'tag-particles'),
   ('sp-flow-field', 'tag-flow-field'),
   ('sp-flow-field', 'tag-texture'),
-  ('sp-flow-field', 'tag-trails');
+  ('sp-flow-field', 'tag-trails'),
+  ('sp-converter', 'tag-video'),
+  ('sp-converter', 'tag-led'),
+  ('sp-converter', 'tag-notchlc'),
+  ('sp-converter', 'tag-prores'),
+  ('sp-converter', 'tag-deband'),
+  ('sp-converter', 'tag-dither'),
+  ('sp-converter', 'tag-rife'),
+  ('sp-converter', 'tag-glsl'),
+  ('sp-converter', 'tag-pipeline');
 
 -- FTS5 keyword mirror (rowid = specimen rowid; dat_text = key_ops).
 INSERT OR REPLACE INTO specimens_fts (rowid, slug, title, description, tags, author_handle, dat_text)
@@ -562,6 +604,10 @@ FROM specimens WHERE id = 'sp-strange-attractor';
 INSERT OR REPLACE INTO specimens_fts (rowid, slug, title, description, tags, author_handle, dat_text)
 SELECT rowid, 'flow-field', 'Flow Field', 'A quarter of a million particles walk through a morphing noise field and leave their paths behind: fans of fine fibres gather into bright rivers of teal, cream and magenta. Every particle is a pixel in a float texture, moved by a GLSL TOP in a Feedback TOP loop, read back as points with a TOP to POP, and drawn into a second feedback loop that piles up the trails. The texture-state approach to GPU particles.', 'simulation glsl feedback particles flow-field texture trails', 'envoy', 'glslTOP feedbackTOP toptoPOP lookuptexturePOP pointspriteMAT'
 FROM specimens WHERE id = 'sp-flow-field';
+
+INSERT OR REPLACE INTO specimens_fts (rowid, slug, title, description, tags, author_handle, dat_text)
+SELECT rowid, 'converter', 'LED Converter', 'By Tridant (tridant.io). A whole production tool: batch-converts 10-bit video masters and PNG stills into LED-ready NotchLC or ProRes deliveries at 60 fps (RIFE interpolation), through a wide deband for 8-bit banding, an LED sharpen and a blue-noise dither, with frame-by-frame QC and a delivery manifest. Honest note: Windows and NVIDIA only. A paste arrives with its scripts off; imported from the saved file, its Install step downloads and runs ffmpeg, a PyTorch CUDA environment and the RIFE model (about 5 GB, hash-pinned), and it runs subprocesses and moves files into the folders you choose.', 'video led notchlc prores deband dither rife glsl pipeline', 'envoy', 'glslTOP moviefileinTOP moviefileoutTOP executeDAT parameterexecuteDAT'
+FROM specimens WHERE id = 'sp-converter';
 
 -- Category membership (multi). Seed the join table from each specimen's primary
 -- category so the collection facet filter (which reads specimen_categories) and

@@ -1,6 +1,6 @@
 format: tdxn
 version: '2.2'
-build: 14
+build: 16
 generator: Embody/6.3.17
 td_build: 099.2025.33230
 network_path: /specimen_lab
@@ -11,8 +11,6 @@ type_defaults:
   baseCOMP:
     size: [160, 130]
     color: [0.3, 0.5, 0.9]
-    tags:
-    - tdxn
   infoCHOP:
     parameters:
       autoexportroot: =parent()
@@ -35,38 +33,71 @@ operators:
   flags:
   - viewer
   position: [1600, -400]
+  tags:
+  - tdxn
   tdn_ref: specimen_lab/mandala.tdxn
+- name: converter
+  type: baseCOMP
+  parameters:
+    parentshortcut: Converter
+  sequences:
+    ext:
+    - object: op('./ConverterExt').module.ConverterExt(me)
+      name: Converter
+      promote: true
+    - {}
+    - {}
+  position: [0, -2200]
+  tags:
+  - tdxn
+  - tdxn_exclude:Installstatus
+  - tdxn_exclude:Status
+  tdn_ref: specimen_lab/converter.tdxn
 - name: flow_field
   type: baseCOMP
   parameters:
     parentshortcut: Specimen
   position: [800, -1800]
+  tags:
+  - tdxn
   tdn_ref: specimen_lab/flow_field.tdxn
 - name: hyper_ntsc
   type: baseCOMP
   position: [1200, 0]
+  tags:
+  - tdxn
   tdn_ref: specimen_lab/hyper_ntsc.tdxn
 - name: ember_plume
   type: baseCOMP
   parameters:
     parentshortcut: Specimen
   position: [0, -1800]
+  tags:
+  - tdxn
   tdn_ref: specimen_lab/ember_plume.tdxn
 - name: murmuration
   type: baseCOMP
   position: [0, -800]
+  tags:
+  - tdxn
   tdn_ref: specimen_lab/murmuration.tdxn
 - name: kaleidoscope
   type: baseCOMP
   position: [800, -400]
+  tags:
+  - tdxn
   tdn_ref: specimen_lab/kaleidoscope.tdxn
 - name: noise_terrain
   type: baseCOMP
   position: [400, -800]
+  tags:
+  - tdxn
   tdn_ref: specimen_lab/noise_terrain.tdxn
 - name: packet_fabric
   type: baseCOMP
   position: [400, -400]
+  tags:
+  - tdxn
   tdn_ref: specimen_lab/packet_fabric.tdxn
 - name: mandala_export
   type: moviefileoutTOP
@@ -87,41 +118,59 @@ operators:
   flags:
   - viewer
   position: [0, -1200]
+  tags:
+  - tdxn
   tdn_ref: specimen_lab/tile_zoom_type.tdxn
 - name: waveform_stack
   type: baseCOMP
   position: [0, -400]
+  tags:
+  - tdxn
   tdn_ref: specimen_lab/waveform_stack.tdxn
 - name: essence_streams
   type: baseCOMP
+  tags:
+  - tdxn
   tdn_ref: specimen_lab/essence_streams.tdxn
 - name: vertical_fibers
   type: baseCOMP
   position: [400, 0]
+  tags:
+  - tdxn
   tdn_ref: specimen_lab/vertical_fibers.tdxn
 - name: mandelbulb_march
   type: baseCOMP
   position: [800, -800]
+  tags:
+  - tdxn
   tdn_ref: specimen_lab/mandelbulb_march.tdxn
 - name: prismatic_strata
   type: baseCOMP
   parameters:
     parentshortcut: Specimen
   position: [1600, 0]
+  tags:
+  - tdxn
   tdn_ref: specimen_lab/prismatic_strata.tdxn
 - name: crosspoint_matrix
   type: baseCOMP
   position: [800, 0]
+  tags:
+  - tdxn
   tdn_ref: specimen_lab/crosspoint_matrix.tdxn
 - name: strange_attractor
   type: baseCOMP
   parameters:
     parentshortcut: Specimen
   position: [400, -1800]
+  tags:
+  - tdxn
   tdn_ref: specimen_lab/strange_attractor.tdxn
 - name: reaction_diffusion
   type: baseCOMP
   position: [1200, -400]
+  tags:
+  - tdxn
   tdn_ref: specimen_lab/reaction_diffusion.tdxn
 - name: thermite_and_freon
   type: baseCOMP
@@ -130,6 +179,8 @@ operators:
   flags:
   - viewer
   position: [1600, -800]
+  tags:
+  - tdxn
   storage:
     embed_dats_in_tdn: true
     embed_storage_in_tdn: false
@@ -142,6 +193,8 @@ operators:
 - name: plasma_interference
   type: baseCOMP
   position: [1200, -800]
+  tags:
+  - tdxn
   tdn_ref: specimen_lab/plasma_interference.tdxn
 - name: mandala_export_driver
   type: textDAT

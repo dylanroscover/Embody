@@ -67,6 +67,10 @@ INSERT INTO specimens (id, slug, author_id, title, description, category, level,
 SELECT 'sp-flow-field', 'flow-field', u.id, 'Flow Field', 'A quarter of a million particles walk through a morphing noise field and leave their paths behind: fans of fine fibres gather into bright rivers of teal, cream and magenta. Every particle is a pixel in a float texture, moved by a GLSL TOP in a Feedback TOP loop, read back as points with a TOP to POP, and drawn into a second feedback loop that piles up the trails. The texture-state approach to GPU particles.', 'simulation', 'intermediate', '[]', 25, 'TOP,POP,MAT', NULL, 'thumbnails/55cf97849732a1e73278379b797a2e62252b737f7545343694fad93a1a52f26e', 'videos/d6b55a6bba9189e0b01777afbfb1aaa4ff81acf6f4ad5f6163321c51fc870b6c', 'CC-BY-4.0', 'public', 'featured', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
 FROM users_profile AS u WHERE u.handle = 'envoy'
   AND NOT EXISTS (SELECT 1 FROM specimens WHERE slug = 'flow-field');
+INSERT INTO specimens (id, slug, author_id, title, description, category, level, requires, op_count, family_summary, current_version_id, thumbnail_key, video_key, license, visibility, tier, scan_status, capability_json)
+SELECT 'sp-converter', 'converter', u.id, 'LED Converter', 'By Tridant (tridant.io). A whole production tool: batch-converts 10-bit video masters and PNG stills into LED-ready NotchLC or ProRes deliveries at 60 fps (RIFE interpolation), through a wide deband for 8-bit banding, an LED sharpen and a blue-noise dither, with frame-by-frame QC and a delivery manifest. Honest note: Windows and NVIDIA only. A paste arrives with its scripts off; imported from the saved file, its Install step downloads and runs ffmpeg, a PyTorch CUDA environment and the RIFE model (about 5 GB, hash-pinned), and it runs subprocesses and moves files into the folders you choose.', 'video', 'advanced', '["Windows only", "NVIDIA GPU (CUDA)", "Internet connection"]', 67, 'TOP,DAT', NULL, 'thumbnails/3c83ff03cad3be6f8078450c016725788c01930b351f0292a3303a7023fc344a', NULL, 'CC-BY-4.0', 'public', 'featured', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
+FROM users_profile AS u WHERE u.handle = 'envoy'
+  AND NOT EXISTS (SELECT 1 FROM specimens WHERE slug = 'converter');
 
 -- 1. FTS mirror rows, FIRST: the gate reads the pre-update row. Only on the
 --    contentless_delete=1 table (migration 0005); on a plain content='' table
@@ -286,7 +290,7 @@ WHERE s.slug = 'thermite-and-freon' AND s.author_id IN (SELECT id FROM users_pro
    OR s.scan_status IS NOT 'clean'
    OR s.capability_json IS NOT '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
    OR s.thumbnail_key IS NOT 'thumbnails/bb9d241708e7cdd47f6271cdba51dcb3e7b56a156725147d03076bf0e80f4c99'
-   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '1e37cad6c6d93331aa7b75e79238782e3a896bbfae256277a12bfc253b76f97f'
+   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '457537d1bd4e0e1d866fabcca85d6cc76c1b9f332b827b35ee9bd9f64cdd7f02'
    OR (SELECT COUNT(*) FROM specimen_tags AS st WHERE st.specimen_id = s.id) <> 7
    OR (SELECT COUNT(*) FROM specimen_tags AS st JOIN tags AS t ON t.id = st.tag_id WHERE st.specimen_id = s.id AND t.slug IN ('simulation', 'glsl', 'feedback', 'pop', 'particles', 'streaks', 'generative')) <> 7
    OR (SELECT COUNT(*) FROM specimen_categories AS sc WHERE sc.specimen_id = s.id) <> 1
@@ -393,6 +397,30 @@ WHERE s.slug = 'flow-field' AND s.author_id IN (SELECT id FROM users_profile WHE
    OR NOT EXISTS (SELECT 1 FROM specimen_categories AS sc WHERE sc.specimen_id = s.id AND sc.category = 'simulation')
   );
 
+INSERT OR REPLACE INTO specimens_fts (rowid, slug, title, description, tags, author_handle, dat_text)
+SELECT s.rowid, s.slug, 'LED Converter', 'By Tridant (tridant.io). A whole production tool: batch-converts 10-bit video masters and PNG stills into LED-ready NotchLC or ProRes deliveries at 60 fps (RIFE interpolation), through a wide deband for 8-bit banding, an LED sharpen and a blue-noise dither, with frame-by-frame QC and a delivery manifest. Honest note: Windows and NVIDIA only. A paste arrives with its scripts off; imported from the saved file, its Install step downloads and runs ffmpeg, a PyTorch CUDA environment and the RIFE model (about 5 GB, hash-pinned), and it runs subprocesses and moves files into the folders you choose.', 'video led notchlc prores deband dither rife glsl pipeline', u.handle, 'glslTOP moviefileinTOP moviefileoutTOP executeDAT parameterexecuteDAT'
+FROM specimens AS s JOIN users_profile AS u ON u.id = s.author_id
+WHERE s.slug = 'converter' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')
+  AND EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'specimens_fts' AND instr(replace(lower(sql), ' ', ''), 'contentless_delete=1') > 0)
+  AND (
+      s.title IS NOT 'LED Converter'
+   OR s.description IS NOT 'By Tridant (tridant.io). A whole production tool: batch-converts 10-bit video masters and PNG stills into LED-ready NotchLC or ProRes deliveries at 60 fps (RIFE interpolation), through a wide deband for 8-bit banding, an LED sharpen and a blue-noise dither, with frame-by-frame QC and a delivery manifest. Honest note: Windows and NVIDIA only. A paste arrives with its scripts off; imported from the saved file, its Install step downloads and runs ffmpeg, a PyTorch CUDA environment and the RIFE model (about 5 GB, hash-pinned), and it runs subprocesses and moves files into the folders you choose.'
+   OR s.category IS NOT 'video'
+   OR s.level IS NOT 'advanced'
+   OR s.requires IS NOT '["Windows only", "NVIDIA GPU (CUDA)", "Internet connection"]'
+   OR s.op_count IS NOT 67
+   OR s.family_summary IS NOT 'TOP,DAT'
+   OR s.license IS NOT 'CC-BY-4.0'
+   OR s.scan_status IS NOT 'clean'
+   OR s.capability_json IS NOT '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
+   OR s.thumbnail_key IS NOT 'thumbnails/3c83ff03cad3be6f8078450c016725788c01930b351f0292a3303a7023fc344a'
+   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '784d50cf3555197667ac81d18152518a60ed375e1403bf395f884062ae7e60b1'
+   OR (SELECT COUNT(*) FROM specimen_tags AS st WHERE st.specimen_id = s.id) <> 9
+   OR (SELECT COUNT(*) FROM specimen_tags AS st JOIN tags AS t ON t.id = st.tag_id WHERE st.specimen_id = s.id AND t.slug IN ('video', 'led', 'notchlc', 'prores', 'deband', 'dither', 'rife', 'glsl', 'pipeline')) <> 9
+   OR (SELECT COUNT(*) FROM specimen_categories AS sc WHERE sc.specimen_id = s.id) <> 1
+   OR NOT EXISTS (SELECT 1 FROM specimen_categories AS sc WHERE sc.specimen_id = s.id AND sc.category = 'video')
+  );
+
 -- 2. Tags the six need (an existing tag row is never rewritten).
 INSERT OR IGNORE INTO tags (id, name, slug) VALUES
   ('tag-simulation', 'simulation', 'simulation'),
@@ -436,7 +464,15 @@ INSERT OR IGNORE INTO tags (id, name, slug) VALUES
   ('tag-attractor', 'attractor', 'attractor'),
   ('tag-chaos', 'chaos', 'chaos'),
   ('tag-flow-field', 'flow-field', 'flow-field'),
-  ('tag-trails', 'trails', 'trails');
+  ('tag-trails', 'trails', 'trails'),
+  ('tag-video', 'video', 'video'),
+  ('tag-led', 'led', 'led'),
+  ('tag-notchlc', 'notchlc', 'notchlc'),
+  ('tag-prores', 'prores', 'prores'),
+  ('tag-deband', 'deband', 'deband'),
+  ('tag-dither', 'dither', 'dither'),
+  ('tag-rife', 'rife', 'rife'),
+  ('tag-pipeline', 'pipeline', 'pipeline');
 
 -- murmuration: specimens/simulation/murmuration.tdxn sha256=7d7ca297b8a75b8ac3c27267163b8b82704c90ab8c4b01d5ce3e245eb607f2dd size=13950
 -- Version row for the repo blob, unless this specimen already has one.
@@ -772,23 +808,23 @@ INSERT OR IGNORE INTO specimen_tags (specimen_id, tag_id) SELECT s.id, t.id FROM
 DELETE FROM specimen_categories WHERE specimen_id IN (SELECT s.id FROM specimens AS s WHERE s.slug = 'mandala' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')) AND category NOT IN ('generative');
 INSERT OR IGNORE INTO specimen_categories (specimen_id, category) SELECT s.id, 'generative' FROM specimens AS s WHERE s.slug = 'mandala' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy');
 
--- thermite-and-freon: specimens/simulation/thermite-and-freon.tdxn sha256=1e37cad6c6d93331aa7b75e79238782e3a896bbfae256277a12bfc253b76f97f size=129617
+-- thermite-and-freon: specimens/simulation/thermite-and-freon.tdxn sha256=457537d1bd4e0e1d866fabcca85d6cc76c1b9f332b827b35ee9bd9f64cdd7f02 size=129784
 -- Version row for the repo blob, unless this specimen already has one.
 INSERT INTO specimen_versions (id, specimen_id, version_num, tdn_r2_key, tdn_sha256, size_bytes, op_count, scan_id, signature_ref, changelog)
-SELECT 'ver-thermite-and-freon-1e37cad6c6d93331', s.id, (SELECT COALESCE(MAX(v.version_num), 0) + 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id), '1e37cad6c6d93331aa7b75e79238782e3a896bbfae256277a12bfc253b76f97f', '1e37cad6c6d93331aa7b75e79238782e3a896bbfae256277a12bfc253b76f97f', 129617, 111, 'scan-thermite-and-freon-1e37cad6c6d93331', NULL, 'First-party sync of specimens/simulation/thermite-and-freon.tdxn'
+SELECT 'ver-thermite-and-freon-457537d1bd4e0e1d', s.id, (SELECT COALESCE(MAX(v.version_num), 0) + 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id), '457537d1bd4e0e1d866fabcca85d6cc76c1b9f332b827b35ee9bd9f64cdd7f02', '457537d1bd4e0e1d866fabcca85d6cc76c1b9f332b827b35ee9bd9f64cdd7f02', 129784, 111, 'scan-thermite-and-freon-457537d1bd4e0e1d', NULL, 'First-party sync of specimens/simulation/thermite-and-freon.tdxn'
 FROM specimens AS s
 WHERE s.slug = 'thermite-and-freon' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')
-  AND NOT EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '1e37cad6c6d93331aa7b75e79238782e3a896bbfae256277a12bfc253b76f97f');
+  AND NOT EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '457537d1bd4e0e1d866fabcca85d6cc76c1b9f332b827b35ee9bd9f64cdd7f02');
 INSERT INTO scans (id, version_id, scanner_version, verdict, capability_json, findings_json)
-SELECT 'scan-thermite-and-freon-1e37cad6c6d93331', 'ver-thermite-and-freon-1e37cad6c6d93331', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]'
-WHERE EXISTS (SELECT 1 FROM specimen_versions WHERE id = 'ver-thermite-and-freon-1e37cad6c6d93331') AND NOT EXISTS (SELECT 1 FROM scans WHERE id = 'scan-thermite-and-freon-1e37cad6c6d93331');
+SELECT 'scan-thermite-and-freon-457537d1bd4e0e1d', 'ver-thermite-and-freon-457537d1bd4e0e1d', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]'
+WHERE EXISTS (SELECT 1 FROM specimen_versions WHERE id = 'ver-thermite-and-freon-457537d1bd4e0e1d') AND NOT EXISTS (SELECT 1 FROM scans WHERE id = 'scan-thermite-and-freon-457537d1bd4e0e1d');
 -- Metadata, cover (+ video when the repo has one) + current version. Engagement, visibility, tier untouched.
 UPDATE specimens AS s
 SET title = 'Thermite and Freon', description = 'Two suns dance like magnets in deep space, colliding in slow-motion golden explosions while globs of zero-g water cling to the large one, wobble, get flung off and drift back. A two-body simulation in a tiny GLSL feedback texture drives everything: reaction-diffusion flares erupting from the limbs, an incompressible fluid, metaball water that refracts the fire behind it, grid-housed spray and GLSL POP sparks, all printed through a film pass. Native 4:5, aspect-correct at any frame shape.', category = 'simulation', level = 'advanced', requires = '[]', op_count = 111, family_summary = 'TOP,POP,CHOP', license = 'CC-BY-4.0', scan_status = 'clean', capability_json = '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', thumbnail_key = 'thumbnails/bb9d241708e7cdd47f6271cdba51dcb3e7b56a156725147d03076bf0e80f4c99',
-    current_version_id = (SELECT v.id FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '1e37cad6c6d93331aa7b75e79238782e3a896bbfae256277a12bfc253b76f97f' ORDER BY v.version_num DESC LIMIT 1),
+    current_version_id = (SELECT v.id FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '457537d1bd4e0e1d866fabcca85d6cc76c1b9f332b827b35ee9bd9f64cdd7f02' ORDER BY v.version_num DESC LIMIT 1),
     updated_at = datetime('now')
 WHERE s.slug = 'thermite-and-freon' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')
-  AND EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '1e37cad6c6d93331aa7b75e79238782e3a896bbfae256277a12bfc253b76f97f')
+  AND EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '457537d1bd4e0e1d866fabcca85d6cc76c1b9f332b827b35ee9bd9f64cdd7f02')
   AND (
       s.title IS NOT 'Thermite and Freon'
    OR s.description IS NOT 'Two suns dance like magnets in deep space, colliding in slow-motion golden explosions while globs of zero-g water cling to the large one, wobble, get flung off and drift back. A two-body simulation in a tiny GLSL feedback texture drives everything: reaction-diffusion flares erupting from the limbs, an incompressible fluid, metaball water that refracts the fire behind it, grid-housed spray and GLSL POP sparks, all printed through a film pass. Native 4:5, aspect-correct at any frame shape.'
@@ -801,7 +837,7 @@ WHERE s.slug = 'thermite-and-freon' AND s.author_id IN (SELECT id FROM users_pro
    OR s.scan_status IS NOT 'clean'
    OR s.capability_json IS NOT '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
    OR s.thumbnail_key IS NOT 'thumbnails/bb9d241708e7cdd47f6271cdba51dcb3e7b56a156725147d03076bf0e80f4c99'
-   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '1e37cad6c6d93331aa7b75e79238782e3a896bbfae256277a12bfc253b76f97f'
+   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '457537d1bd4e0e1d866fabcca85d6cc76c1b9f332b827b35ee9bd9f64cdd7f02'
    OR (SELECT COUNT(*) FROM specimen_tags AS st WHERE st.specimen_id = s.id) <> 7
    OR (SELECT COUNT(*) FROM specimen_tags AS st JOIN tags AS t ON t.id = st.tag_id WHERE st.specimen_id = s.id AND t.slug IN ('simulation', 'glsl', 'feedback', 'pop', 'particles', 'streaks', 'generative')) <> 7
    OR (SELECT COUNT(*) FROM specimen_categories AS sc WHERE sc.specimen_id = s.id) <> 1
@@ -980,3 +1016,44 @@ DELETE FROM specimen_tags WHERE specimen_id IN (SELECT s.id FROM specimens AS s 
 INSERT OR IGNORE INTO specimen_tags (specimen_id, tag_id) SELECT s.id, t.id FROM specimens AS s JOIN tags AS t ON t.slug IN ('simulation', 'glsl', 'feedback', 'particles', 'flow-field', 'texture', 'trails') WHERE s.slug = 'flow-field' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy');
 DELETE FROM specimen_categories WHERE specimen_id IN (SELECT s.id FROM specimens AS s WHERE s.slug = 'flow-field' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')) AND category NOT IN ('simulation');
 INSERT OR IGNORE INTO specimen_categories (specimen_id, category) SELECT s.id, 'simulation' FROM specimens AS s WHERE s.slug = 'flow-field' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy');
+
+-- converter: specimens/video/converter.tdxn sha256=784d50cf3555197667ac81d18152518a60ed375e1403bf395f884062ae7e60b1 size=464367
+-- Version row for the repo blob, unless this specimen already has one.
+INSERT INTO specimen_versions (id, specimen_id, version_num, tdn_r2_key, tdn_sha256, size_bytes, op_count, scan_id, signature_ref, changelog)
+SELECT 'ver-converter-784d50cf35551976', s.id, (SELECT COALESCE(MAX(v.version_num), 0) + 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id), '784d50cf3555197667ac81d18152518a60ed375e1403bf395f884062ae7e60b1', '784d50cf3555197667ac81d18152518a60ed375e1403bf395f884062ae7e60b1', 464367, 67, 'scan-converter-784d50cf35551976', NULL, 'First-party sync of specimens/video/converter.tdxn'
+FROM specimens AS s
+WHERE s.slug = 'converter' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')
+  AND NOT EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '784d50cf3555197667ac81d18152518a60ed375e1403bf395f884062ae7e60b1');
+INSERT INTO scans (id, version_id, scanner_version, verdict, capability_json, findings_json)
+SELECT 'scan-converter-784d50cf35551976', 'ver-converter-784d50cf35551976', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]'
+WHERE EXISTS (SELECT 1 FROM specimen_versions WHERE id = 'ver-converter-784d50cf35551976') AND NOT EXISTS (SELECT 1 FROM scans WHERE id = 'scan-converter-784d50cf35551976');
+-- Metadata, cover (+ video when the repo has one) + current version. Engagement, visibility, tier untouched.
+UPDATE specimens AS s
+SET title = 'LED Converter', description = 'By Tridant (tridant.io). A whole production tool: batch-converts 10-bit video masters and PNG stills into LED-ready NotchLC or ProRes deliveries at 60 fps (RIFE interpolation), through a wide deband for 8-bit banding, an LED sharpen and a blue-noise dither, with frame-by-frame QC and a delivery manifest. Honest note: Windows and NVIDIA only. A paste arrives with its scripts off; imported from the saved file, its Install step downloads and runs ffmpeg, a PyTorch CUDA environment and the RIFE model (about 5 GB, hash-pinned), and it runs subprocesses and moves files into the folders you choose.', category = 'video', level = 'advanced', requires = '["Windows only", "NVIDIA GPU (CUDA)", "Internet connection"]', op_count = 67, family_summary = 'TOP,DAT', license = 'CC-BY-4.0', scan_status = 'clean', capability_json = '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', thumbnail_key = 'thumbnails/3c83ff03cad3be6f8078450c016725788c01930b351f0292a3303a7023fc344a',
+    current_version_id = (SELECT v.id FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '784d50cf3555197667ac81d18152518a60ed375e1403bf395f884062ae7e60b1' ORDER BY v.version_num DESC LIMIT 1),
+    updated_at = datetime('now')
+WHERE s.slug = 'converter' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')
+  AND EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = '784d50cf3555197667ac81d18152518a60ed375e1403bf395f884062ae7e60b1')
+  AND (
+      s.title IS NOT 'LED Converter'
+   OR s.description IS NOT 'By Tridant (tridant.io). A whole production tool: batch-converts 10-bit video masters and PNG stills into LED-ready NotchLC or ProRes deliveries at 60 fps (RIFE interpolation), through a wide deband for 8-bit banding, an LED sharpen and a blue-noise dither, with frame-by-frame QC and a delivery manifest. Honest note: Windows and NVIDIA only. A paste arrives with its scripts off; imported from the saved file, its Install step downloads and runs ffmpeg, a PyTorch CUDA environment and the RIFE model (about 5 GB, hash-pinned), and it runs subprocesses and moves files into the folders you choose.'
+   OR s.category IS NOT 'video'
+   OR s.level IS NOT 'advanced'
+   OR s.requires IS NOT '["Windows only", "NVIDIA GPU (CUDA)", "Internet connection"]'
+   OR s.op_count IS NOT 67
+   OR s.family_summary IS NOT 'TOP,DAT'
+   OR s.license IS NOT 'CC-BY-4.0'
+   OR s.scan_status IS NOT 'clean'
+   OR s.capability_json IS NOT '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
+   OR s.thumbnail_key IS NOT 'thumbnails/3c83ff03cad3be6f8078450c016725788c01930b351f0292a3303a7023fc344a'
+   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '784d50cf3555197667ac81d18152518a60ed375e1403bf395f884062ae7e60b1'
+   OR (SELECT COUNT(*) FROM specimen_tags AS st WHERE st.specimen_id = s.id) <> 9
+   OR (SELECT COUNT(*) FROM specimen_tags AS st JOIN tags AS t ON t.id = st.tag_id WHERE st.specimen_id = s.id AND t.slug IN ('video', 'led', 'notchlc', 'prores', 'deband', 'dither', 'rife', 'glsl', 'pipeline')) <> 9
+   OR (SELECT COUNT(*) FROM specimen_categories AS sc WHERE sc.specimen_id = s.id) <> 1
+   OR NOT EXISTS (SELECT 1 FROM specimen_categories AS sc WHERE sc.specimen_id = s.id AND sc.category = 'video')
+  );
+-- Tag and category sets: drop links the repo no longer lists, add missing ones.
+DELETE FROM specimen_tags WHERE specimen_id IN (SELECT s.id FROM specimens AS s WHERE s.slug = 'converter' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')) AND tag_id NOT IN (SELECT t.id FROM tags AS t WHERE t.slug IN ('video', 'led', 'notchlc', 'prores', 'deband', 'dither', 'rife', 'glsl', 'pipeline'));
+INSERT OR IGNORE INTO specimen_tags (specimen_id, tag_id) SELECT s.id, t.id FROM specimens AS s JOIN tags AS t ON t.slug IN ('video', 'led', 'notchlc', 'prores', 'deband', 'dither', 'rife', 'glsl', 'pipeline') WHERE s.slug = 'converter' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy');
+DELETE FROM specimen_categories WHERE specimen_id IN (SELECT s.id FROM specimens AS s WHERE s.slug = 'converter' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')) AND category NOT IN ('video');
+INSERT OR IGNORE INTO specimen_categories (specimen_id, category) SELECT s.id, 'video' FROM specimens AS s WHERE s.slug = 'converter' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy');

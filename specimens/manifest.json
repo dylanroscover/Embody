@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "specimen_count": 13,
+  "specimen_count": 14,
   "specimens": [
     {
       "slug": "murmuration",
@@ -270,6 +270,26 @@
       "warmup_frames": 600,
       "preview": true,
       "author": "Embody",
+      "license": "CC-BY-4.0"
+    },
+    {
+      "slug": "converter",
+      "name": "LED Converter",
+      "category": "video",
+      "difficulty": "advanced",
+      "description": "By Tridant (tridant.io). A whole production tool: batch-converts 10-bit video masters and PNG stills into LED-ready NotchLC or ProRes deliveries at 60 fps (RIFE interpolation), through a wide deband for 8-bit banding, an LED sharpen and a blue-noise dither, with frame-by-frame QC and a delivery manifest. Honest note: Windows and NVIDIA only. A paste arrives with its scripts off; imported from the saved file, its Install step downloads and runs ffmpeg, a PyTorch CUDA environment and the RIFE model (about 5 GB, hash-pinned), and it runs subprocesses and moves files into the folders you choose.",
+      "tags": ["video", "led", "notchlc", "prores", "deband", "dither", "rife", "glsl", "pipeline"],
+      "key_ops": ["glslTOP", "moviefileinTOP", "moviefileoutTOP", "executeDAT", "parameterexecuteDAT"],
+      "requires": ["Windows only", "NVIDIA GPU (CUDA)", "Internet connection"],
+      "fallback": "A pasted copy is view-only: its scripts are off, so it shows the network and the chain but converts nothing.",
+      "output_op": "out1",
+      "tdxn_path": "video/converter.tdxn",
+      "thumbnail_path": "video/converter.jpg",
+      "prompt_path": "video/converter.prompt.md",
+      "operator_count": 67,
+      "warmup_frames": 3,
+      "preview": true,
+      "author": "Tridant",
       "license": "CC-BY-4.0"
     }
   ]

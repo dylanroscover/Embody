@@ -261,7 +261,7 @@ FROM (SELECT 1) AS one
 LEFT JOIN specimens AS s ON s.slug = 'mandala'
 LEFT JOIN users_profile AS u ON u.id = s.author_id
 LEFT JOIN specimen_versions AS cv ON cv.id = s.current_version_id;
-SELECT 'thermite-and-freon' AS slug, '1e37cad6c6d93331aa7b75e79238782e3a896bbfae256277a12bfc253b76f97f' AS repo_sha, 129617 AS repo_size,
+SELECT 'thermite-and-freon' AS slug, '457537d1bd4e0e1d866fabcca85d6cc76c1b9f332b827b35ee9bd9f64cdd7f02' AS repo_sha, 129784 AS repo_size,
   s.id AS specimen_id, u.handle AS author_handle,
   CASE WHEN s.id IS NULL THEN 0 ELSE 1 END AS found,
   CASE WHEN u.handle = 'envoy' THEN 1 ELSE 0 END AS first_party,
@@ -269,7 +269,7 @@ SELECT 'thermite-and-freon' AS slug, '1e37cad6c6d93331aa7b75e79238782e3a896bbfae
   s.current_version_id, cv.version_num AS current_version, cv.tdn_sha256 AS live_sha,
   s.thumbnail_key AS live_thumbnail_key, 'thumbnails/bb9d241708e7cdd47f6271cdba51dcb3e7b56a156725147d03076bf0e80f4c99' AS repo_thumbnail_key,
   (SELECT v.id FROM specimen_versions AS v WHERE v.specimen_id = s.id
-     AND v.tdn_sha256 = '1e37cad6c6d93331aa7b75e79238782e3a896bbfae256277a12bfc253b76f97f' ORDER BY v.version_num DESC LIMIT 1) AS repo_version_id,
+     AND v.tdn_sha256 = '457537d1bd4e0e1d866fabcca85d6cc76c1b9f332b827b35ee9bd9f64cdd7f02' ORDER BY v.version_num DESC LIMIT 1) AS repo_version_id,
   CASE WHEN s.id IS NULL THEN NULL WHEN (
       s.title IS NOT 'Thermite and Freon'
    OR s.description IS NOT 'Two suns dance like magnets in deep space, colliding in slow-motion golden explosions while globs of zero-g water cling to the large one, wobble, get flung off and drift back. A two-body simulation in a tiny GLSL feedback texture drives everything: reaction-diffusion flares erupting from the limbs, an incompressible fluid, metaball water that refracts the fire behind it, grid-housed spray and GLSL POP sparks, all printed through a film pass. Native 4:5, aspect-correct at any frame shape.'
@@ -282,7 +282,7 @@ SELECT 'thermite-and-freon' AS slug, '1e37cad6c6d93331aa7b75e79238782e3a896bbfae
    OR s.scan_status IS NOT 'clean'
    OR s.capability_json IS NOT '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
    OR s.thumbnail_key IS NOT 'thumbnails/bb9d241708e7cdd47f6271cdba51dcb3e7b56a156725147d03076bf0e80f4c99'
-   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '1e37cad6c6d93331aa7b75e79238782e3a896bbfae256277a12bfc253b76f97f'
+   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '457537d1bd4e0e1d866fabcca85d6cc76c1b9f332b827b35ee9bd9f64cdd7f02'
    OR (SELECT COUNT(*) FROM specimen_tags AS st WHERE st.specimen_id = s.id) <> 7
    OR (SELECT COUNT(*) FROM specimen_tags AS st JOIN tags AS t ON t.id = st.tag_id WHERE st.specimen_id = s.id AND t.slug IN ('simulation', 'glsl', 'feedback', 'pop', 'particles', 'streaks', 'generative')) <> 7
    OR (SELECT COUNT(*) FROM specimen_categories AS sc WHERE sc.specimen_id = s.id) <> 1
@@ -418,5 +418,36 @@ SELECT 'flow-field' AS slug, '152aacc6a0ae77047a61f9a29959dd4afdb2cf66a71ef8b512
   ) THEN 1 ELSE 0 END AS stale
 FROM (SELECT 1) AS one
 LEFT JOIN specimens AS s ON s.slug = 'flow-field'
+LEFT JOIN users_profile AS u ON u.id = s.author_id
+LEFT JOIN specimen_versions AS cv ON cv.id = s.current_version_id;
+SELECT 'converter' AS slug, '784d50cf3555197667ac81d18152518a60ed375e1403bf395f884062ae7e60b1' AS repo_sha, 464367 AS repo_size,
+  s.id AS specimen_id, u.handle AS author_handle,
+  CASE WHEN s.id IS NULL THEN 0 ELSE 1 END AS found,
+  CASE WHEN u.handle = 'envoy' THEN 1 ELSE 0 END AS first_party,
+  s.created_at, s.updated_at, s.visibility, s.likes_count, s.copies_count,
+  s.current_version_id, cv.version_num AS current_version, cv.tdn_sha256 AS live_sha,
+  s.thumbnail_key AS live_thumbnail_key, 'thumbnails/3c83ff03cad3be6f8078450c016725788c01930b351f0292a3303a7023fc344a' AS repo_thumbnail_key,
+  (SELECT v.id FROM specimen_versions AS v WHERE v.specimen_id = s.id
+     AND v.tdn_sha256 = '784d50cf3555197667ac81d18152518a60ed375e1403bf395f884062ae7e60b1' ORDER BY v.version_num DESC LIMIT 1) AS repo_version_id,
+  CASE WHEN s.id IS NULL THEN NULL WHEN (
+      s.title IS NOT 'LED Converter'
+   OR s.description IS NOT 'By Tridant (tridant.io). A whole production tool: batch-converts 10-bit video masters and PNG stills into LED-ready NotchLC or ProRes deliveries at 60 fps (RIFE interpolation), through a wide deband for 8-bit banding, an LED sharpen and a blue-noise dither, with frame-by-frame QC and a delivery manifest. Honest note: Windows and NVIDIA only. A paste arrives with its scripts off; imported from the saved file, its Install step downloads and runs ffmpeg, a PyTorch CUDA environment and the RIFE model (about 5 GB, hash-pinned), and it runs subprocesses and moves files into the folders you choose.'
+   OR s.category IS NOT 'video'
+   OR s.level IS NOT 'advanced'
+   OR s.requires IS NOT '["Windows only", "NVIDIA GPU (CUDA)", "Internet connection"]'
+   OR s.op_count IS NOT 67
+   OR s.family_summary IS NOT 'TOP,DAT'
+   OR s.license IS NOT 'CC-BY-4.0'
+   OR s.scan_status IS NOT 'clean'
+   OR s.capability_json IS NOT '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
+   OR s.thumbnail_key IS NOT 'thumbnails/3c83ff03cad3be6f8078450c016725788c01930b351f0292a3303a7023fc344a'
+   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT '784d50cf3555197667ac81d18152518a60ed375e1403bf395f884062ae7e60b1'
+   OR (SELECT COUNT(*) FROM specimen_tags AS st WHERE st.specimen_id = s.id) <> 9
+   OR (SELECT COUNT(*) FROM specimen_tags AS st JOIN tags AS t ON t.id = st.tag_id WHERE st.specimen_id = s.id AND t.slug IN ('video', 'led', 'notchlc', 'prores', 'deband', 'dither', 'rife', 'glsl', 'pipeline')) <> 9
+   OR (SELECT COUNT(*) FROM specimen_categories AS sc WHERE sc.specimen_id = s.id) <> 1
+   OR NOT EXISTS (SELECT 1 FROM specimen_categories AS sc WHERE sc.specimen_id = s.id AND sc.category = 'video')
+  ) THEN 1 ELSE 0 END AS stale
+FROM (SELECT 1) AS one
+LEFT JOIN specimens AS s ON s.slug = 'converter'
 LEFT JOIN users_profile AS u ON u.id = s.author_id
 LEFT JOIN specimen_versions AS cv ON cv.id = s.current_version_id;

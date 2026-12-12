@@ -4940,6 +4940,805 @@ export const specimenGraphs: Record<string, Record<string, unknown>> = {
         ]
       }
     ]
+  },
+  "converter": {
+    "format": "tdxn",
+    "version": "2.2",
+    "type": "baseCOMP",
+    "operators": [
+      {
+        "name": "jobs",
+        "type": "tableDAT",
+        "position": [
+          -1000,
+          -200
+        ]
+      },
+      {
+        "name": "luma",
+        "type": "textDAT",
+        "position": [
+          2625,
+          -120
+        ],
+        "color": [
+          0.9,
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "name": "out1",
+        "type": "outTOP",
+        "position": [
+          3600,
+          -400
+        ],
+        "size": [
+          130,
+          90
+        ],
+        "inputs": [
+          "null_out"
+        ]
+      },
+      {
+        "name": "bands",
+        "type": "textDAT",
+        "position": [
+          275,
+          -120
+        ]
+      },
+      {
+        "name": "final",
+        "type": "textDAT",
+        "position": [
+          3425,
+          -120
+        ],
+        "color": [
+          0.9,
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "name": "looks",
+        "type": "baseCOMP",
+        "position": [
+          -1400,
+          -200
+        ],
+        "size": [
+          160,
+          130
+        ],
+        "annotations": [
+          {
+            "name": "annotate1",
+            "title": "Looks",
+            "text": "One baseCOMP per look folder, made by Scan (Lookfolder holds the folder). Each setting follows the Converter's value until set here; resetting it to its default follows it again.",
+            "position": [
+              -70,
+              -470
+            ],
+            "size": [
+              540,
+              570
+            ],
+            "color": [
+              0.45,
+              0.45,
+              0.45
+            ]
+          }
+        ]
+      },
+      {
+        "name": "ratio",
+        "type": "textDAT",
+        "position": [
+          3025,
+          -520
+        ],
+        "color": [
+          0.9,
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "name": "cvt_qc",
+        "type": "textDAT",
+        "position": [
+          -1400,
+          -1200
+        ],
+        "color": [
+          0.9,
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "name": "deband",
+        "type": "textDAT",
+        "position": [
+          2225,
+          -120
+        ],
+        "color": [
+          0.9,
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "name": "rife60",
+        "type": "textDAT",
+        "position": [
+          -1000,
+          -1400
+        ],
+        "color": [
+          0.9,
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "name": "tensor",
+        "type": "textDAT",
+        "position": [
+          3025,
+          -120
+        ],
+        "color": [
+          0.9,
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "name": "bands16",
+        "type": "textDAT",
+        "position": [
+          825,
+          -120
+        ]
+      },
+      {
+        "name": "cvt_log",
+        "type": "textDAT",
+        "position": [
+          -1800,
+          -1400
+        ],
+        "color": [
+          0.9,
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "name": "parexec",
+        "type": "parameterexecuteDAT",
+        "position": [
+          -1800,
+          0
+        ],
+        "size": [
+          130,
+          90
+        ],
+        "color": [
+          0.9,
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "name": "cvt_plan",
+        "type": "textDAT",
+        "position": [
+          -1000,
+          -1000
+        ],
+        "color": [
+          0.9,
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "name": "cvt_scan",
+        "type": "textDAT",
+        "position": [
+          -1800,
+          -1000
+        ],
+        "color": [
+          0.9,
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "name": "null_out",
+        "type": "nullTOP",
+        "position": [
+          3600,
+          0
+        ],
+        "size": [
+          130,
+          90
+        ],
+        "inputs": [
+          "glsl_final"
+        ]
+      },
+      {
+        "name": "cvt_media",
+        "type": "textDAT",
+        "position": [
+          -1800,
+          -1200
+        ],
+        "color": [
+          0.9,
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "name": "glsl_luma",
+        "type": "glslTOP",
+        "position": [
+          2400,
+          0
+        ],
+        "inputs": [
+          "glsl_deband"
+        ]
+      },
+      {
+        "name": "cvt_retime",
+        "type": "textDAT",
+        "position": [
+          -1400,
+          -1400
+        ]
+      },
+      {
+        "name": "frame_exec",
+        "type": "executeDAT",
+        "position": [
+          -1400,
+          0
+        ],
+        "size": [
+          130,
+          90
+        ],
+        "color": [
+          0.9,
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "name": "glsl_final",
+        "type": "glslmultiTOP",
+        "position": [
+          3200,
+          0
+        ],
+        "size": [
+          130,
+          90
+        ],
+        "inputs": [
+          "glsl_deband",
+          "glsl_luma",
+          "glsl_tensor",
+          "glsl_ratio",
+          "moviefilein_bluenoise"
+        ]
+      },
+      {
+        "name": "glsl_ratio",
+        "type": "glslTOP",
+        "position": [
+          2800,
+          -400
+        ],
+        "inputs": [
+          "glsl_luma"
+        ]
+      },
+      {
+        "name": "cvt_install",
+        "type": "textDAT",
+        "position": [
+          -1800,
+          -1600
+        ],
+        "color": [
+          0.9,
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "name": "glsl_bands1",
+        "type": "glslTOP",
+        "position": [
+          1400,
+          0
+        ],
+        "inputs": [
+          "glsl_bands4",
+          "moviefilein_src"
+        ]
+      },
+      {
+        "name": "glsl_bands4",
+        "type": "glslTOP",
+        "position": [
+          1000,
+          0
+        ],
+        "inputs": [
+          "glsl_bands16",
+          "moviefilein_src"
+        ]
+      },
+      {
+        "name": "glsl_deband",
+        "type": "glslTOP",
+        "position": [
+          2000,
+          0
+        ],
+        "inputs": [
+          "glsl_bands1",
+          "moviefilein_bluenoise"
+        ]
+      },
+      {
+        "name": "glsl_tensor",
+        "type": "glslTOP",
+        "position": [
+          2800,
+          0
+        ],
+        "inputs": [
+          "glsl_luma"
+        ]
+      },
+      {
+        "name": "rife_worker",
+        "type": "textDAT",
+        "position": [
+          -1000,
+          -1600
+        ],
+        "color": [
+          0.9,
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "name": "ConverterExt",
+        "type": "textDAT",
+        "position": [
+          -1000,
+          0
+        ],
+        "color": [
+          0.9,
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "name": "cvt_manifest",
+        "type": "textDAT",
+        "position": [
+          -1400,
+          -1000
+        ],
+        "color": [
+          0.9,
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "name": "cvt_settings",
+        "type": "textDAT",
+        "position": [
+          -1000,
+          -1200
+        ],
+        "color": [
+          0.9,
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "name": "destinations",
+        "type": "tableDAT",
+        "position": [
+          -1800,
+          -200
+        ]
+      },
+      {
+        "name": "glsl_bands16",
+        "type": "glslTOP",
+        "position": [
+          600,
+          0
+        ],
+        "inputs": [
+          "glsl_bandsx16",
+          "glsl_bandsx16"
+        ]
+      },
+      {
+        "name": "bluenoise_b64",
+        "type": "textDAT",
+        "position": [
+          0,
+          -400
+        ]
+      },
+      {
+        "name": "glsl_bandsx16",
+        "type": "glslTOP",
+        "position": [
+          200,
+          0
+        ],
+        "inputs": [
+          "moviefilein_src",
+          "moviefilein_src"
+        ]
+      },
+      {
+        "name": "glsl_luma_info",
+        "type": "infoDAT",
+        "position": [
+          2475,
+          -120
+        ]
+      },
+      {
+        "name": "glsl_final_info",
+        "type": "infoDAT",
+        "position": [
+          3275,
+          -120
+        ]
+      },
+      {
+        "name": "glsl_luma_pixel",
+        "type": "textDAT",
+        "position": [
+          2325,
+          -120
+        ]
+      },
+      {
+        "name": "glsl_ratio_info",
+        "type": "infoDAT",
+        "position": [
+          2875,
+          -520
+        ]
+      },
+      {
+        "name": "moviefilein_src",
+        "type": "moviefileinTOP",
+        "position": [
+          -200,
+          0
+        ]
+      },
+      {
+        "name": "glsl_bands1_info",
+        "type": "infoDAT",
+        "position": [
+          1550,
+          -120
+        ]
+      },
+      {
+        "name": "glsl_bands4_info",
+        "type": "infoDAT",
+        "position": [
+          1150,
+          -120
+        ]
+      },
+      {
+        "name": "glsl_deband_info",
+        "type": "infoDAT",
+        "position": [
+          2075,
+          -120
+        ]
+      },
+      {
+        "name": "glsl_final_pixel",
+        "type": "textDAT",
+        "position": [
+          3125,
+          -120
+        ]
+      },
+      {
+        "name": "glsl_ratio_pixel",
+        "type": "textDAT",
+        "position": [
+          2725,
+          -520
+        ]
+      },
+      {
+        "name": "glsl_tensor_info",
+        "type": "infoDAT",
+        "position": [
+          2875,
+          -120
+        ]
+      },
+      {
+        "name": "glsl_bands16_info",
+        "type": "infoDAT",
+        "position": [
+          675,
+          -120
+        ]
+      },
+      {
+        "name": "glsl_bands1_pixel",
+        "type": "textDAT",
+        "position": [
+          1400,
+          -120
+        ]
+      },
+      {
+        "name": "glsl_bands4_pixel",
+        "type": "textDAT",
+        "position": [
+          1000,
+          -120
+        ]
+      },
+      {
+        "name": "glsl_deband_pixel",
+        "type": "textDAT",
+        "position": [
+          1925,
+          -120
+        ]
+      },
+      {
+        "name": "glsl_luma_compute",
+        "type": "textDAT",
+        "position": [
+          2175,
+          -120
+        ]
+      },
+      {
+        "name": "glsl_tensor_pixel",
+        "type": "textDAT",
+        "position": [
+          2725,
+          -120
+        ]
+      },
+      {
+        "name": "glsl_bands16_pixel",
+        "type": "textDAT",
+        "position": [
+          525,
+          -120
+        ]
+      },
+      {
+        "name": "glsl_bandsx16_info",
+        "type": "infoDAT",
+        "position": [
+          125,
+          -120
+        ]
+      },
+      {
+        "name": "glsl_final_compute",
+        "type": "textDAT",
+        "position": [
+          2975,
+          -120
+        ]
+      },
+      {
+        "name": "glsl_ratio_compute",
+        "type": "textDAT",
+        "position": [
+          2575,
+          -520
+        ]
+      },
+      {
+        "name": "moviefileout_still",
+        "type": "moviefileoutTOP",
+        "position": [
+          4400,
+          -200
+        ],
+        "inputs": [
+          "null_out"
+        ]
+      },
+      {
+        "name": "moviefileout_video",
+        "type": "moviefileoutTOP",
+        "position": [
+          4400,
+          0
+        ],
+        "inputs": [
+          "null_out"
+        ]
+      },
+      {
+        "name": "glsl_bands1_compute",
+        "type": "textDAT",
+        "position": [
+          1250,
+          -120
+        ]
+      },
+      {
+        "name": "glsl_bands4_compute",
+        "type": "textDAT",
+        "position": [
+          850,
+          -120
+        ]
+      },
+      {
+        "name": "glsl_bandsx16_pixel",
+        "type": "textDAT",
+        "position": [
+          0,
+          -120
+        ]
+      },
+      {
+        "name": "glsl_deband_compute",
+        "type": "textDAT",
+        "position": [
+          1775,
+          -120
+        ]
+      },
+      {
+        "name": "glsl_tensor_compute",
+        "type": "textDAT",
+        "position": [
+          2575,
+          -120
+        ]
+      },
+      {
+        "name": "glsl_bands16_compute",
+        "type": "textDAT",
+        "position": [
+          375,
+          -120
+        ]
+      },
+      {
+        "name": "glsl_bandsx16_compute",
+        "type": "textDAT",
+        "position": [
+          320,
+          -120
+        ]
+      },
+      {
+        "name": "moviefilein_bluenoise",
+        "type": "moviefileinTOP",
+        "position": [
+          -200,
+          -400
+        ]
+      }
+    ],
+    "annotations": [
+      {
+        "name": "annotate1",
+        "title": "LED chain",
+        "text": "LED Converter by Tridant (tridant.io), CC BY 4.0 (creativecommons.org/licenses/by/4.0): use, change and share it, crediting Tridant. moviefilein_src (NVDEC 16-bit fixed, Specify Index) + blue-noise tile -> wide deband: glsl_bandsx16 (the source's 16x16 box average) -> glsl_bands16 (solve at 1/16 + recentring, bands16) -> glsl_bands4 -> glsl_bands1 (bands, docked under glsl_bandsx16; each level also reads the source) -> deband -> luma -> tensor (1/2 res) and ratio -> final -> null_out -> out1 (the COMP's output; the writers read null_out). bluenoise_b64 holds the dither's blue-noise tile, which the extension decodes into the install folder for moviefilein_bluenoise. Each other shader DAT is docked under its GLSL op; ConverterExt.applyUniforms owns the Vectors-page mapping.",
+        "position": [
+          -270,
+          -590
+        ],
+        "size": [
+          4070,
+          850
+        ],
+        "color": [
+          0.45,
+          0.45,
+          0.45
+        ]
+      },
+      {
+        "name": "annotate2",
+        "title": "Writers",
+        "text": "NotchLC stop-frame .mov (one addframe per frame) and one PNG writer. A PNG's depth follows its input, so stills switch glsl_final between rgba16fixed and rgba8fixed.",
+        "position": [
+          4330,
+          -270
+        ],
+        "size": [
+          270,
+          530
+        ],
+        "color": [
+          0.45,
+          0.45,
+          0.45
+        ]
+      },
+      {
+        "name": "annotate3",
+        "title": "Job system and render path",
+        "text": "ConverterExt: Scan, ProcessNew, Stop, RedeliverLook, RedeliverFile, Install, CheckInstall (promoted), the parameters, and the run()-stepped render path. parexec routes the pulses and Watch to it; frame_exec calls onFrame every frame (worker results, rescans, progress). jobs lists every candidate; looks holds one settings COMP per look.",
+        "position": [
+          -1870,
+          -270
+        ],
+        "size": [
+          1070,
+          530
+        ],
+        "color": [
+          0.45,
+          0.45,
+          0.45
+        ]
+      },
+      {
+        "name": "annotate4",
+        "title": "Modules (pure Python, stdlib)",
+        "text": "cvt_scan, cvt_manifest, cvt_plan, cvt_media, cvt_qc, cvt_settings, cvt_retime, cvt_install: no td names, safe in worker threads. cvt_log: the run log, written on the main thread. ConverterExt imports them on the main thread; tests/ runs them outside TD. rife60: the 60 fps interpolator, run by a worker as its own process in the torch environment (Rifepython), never imported by TD; Install and each 60 fps job write it, cvt_retime and rife_worker into the install folder. cvt_install: Install and Check. rife_worker: runs rife60 on another machine with a bigger GPU, for jobs a converter leaves in its RIFE Share.",
+        "position": [
+          -1870,
+          -1670
+        ],
+        "size": [
+          1070,
+          930
+        ],
+        "color": [
+          0.45,
+          0.45,
+          0.45
+        ]
+      }
+    ]
   }
 };
 

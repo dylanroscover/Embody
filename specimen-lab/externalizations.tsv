@@ -78,11 +78,33 @@ path	type	strategy	rel_file_path	timestamp	dirty	build	touch_build	node_x	node_y
 /specimen_lab/crosspoint_matrix/glsl_bloom_pixel	text	glsl	specimen_lab/crosspoint_matrix/glsl_bloom_pixel.glsl	2026-06-20 20:36:02 UTC				2550	-120	0.9000,0.3000,0.4000
 /specimen_lab/crosspoint_matrix/glsl_bloom_compute	text	glsl	specimen_lab/crosspoint_matrix/glsl_bloom_compute.glsl	2026-06-20 20:36:02 UTC				2400	-120	0.9000,0.3000,0.4000
 /specimen_lab/crosspoint_matrix	base	tdxn	specimen_lab/crosspoint_matrix.tdxn	2026-12-04 05:27:33 UTC		3	099.2025.33230	800	0	0.3000,0.5000,0.9000
-/specimen_lab	base	tdxn	specimen_lab.tdxn	2026-12-12 03:26:52 UTC		14	099.2025.33230	400	-300	0.3000,0.5000,0.9000
+/specimen_lab	base	tdxn	specimen_lab.tdxn	2026-12-12 16:20:12 UTC		16	099.2025.33230	400	-300	0.3000,0.5000,0.9000
 /specimen_lab/prismatic_strata	base	tdxn	specimen_lab/prismatic_strata.tdxn	2026-12-04 06:04:02 UTC		2	099.2025.33230	1600	0	0.3000,0.5000,0.9000
 /specimen_lab/mandala	base	tdxn	specimen_lab/mandala.tdxn	2026-12-04 06:04:01 UTC		6	099.2025.33230	1600	-400	0.3000,0.5000,0.9000
-/specimen_lab/thermite_and_freon	base	tdxn	specimen_lab/thermite_and_freon.tdxn	2026-12-04 05:19:38 UTC		23	099.2025.33230	1600	-800	0.3000,0.5000,0.9000
+/specimen_lab/thermite_and_freon	base	tdxn	specimen_lab/thermite_and_freon.tdxn	2026-12-12 08:24:26 UTC		24	099.2025.33230	1600	-800	0.3000,0.5000,0.9000
 /specimen_lab/tile_zoom_type	base	tdxn	specimen_lab/tile_zoom_type.tdxn	2026-12-03 04:42:38 UTC		5	099.2025.33230	0	-1200	0.3000,0.5000,0.9000
 /specimen_lab/ember_plume	base	tdxn	specimen_lab/ember_plume.tdxn	2026-12-04 05:21:14 UTC		1	099.2025.33230	0	-1800	0.3000,0.5000,0.9000
 /specimen_lab/strange_attractor	base	tdxn	specimen_lab/strange_attractor.tdxn	2026-12-03 04:42:38 UTC		1	099.2025.33230	400	-1800	0.3000,0.5000,0.9000
 /specimen_lab/flow_field	base	tdxn	specimen_lab/flow_field.tdxn	2026-12-04 06:04:00 UTC		3	099.2025.33230	800	-1800	0.3000,0.5000,0.9000
+/specimen_lab/converter/tensor	text	glsl	specimen_lab/converter/tensor.glsl	2026-12-12 07:52:05 UTC				3025	-120	0.9000,0.3000,0.4000
+/specimen_lab/converter/rife_worker	text	py	specimen_lab/converter/rife_worker.py	2026-12-12 07:52:05 UTC				-1000	-1600	0.9000,0.3000,0.4000
+/specimen_lab/converter/rife60	text	py	specimen_lab/converter/rife60.py	2026-12-12 07:52:05 UTC				-1000	-1400	0.9000,0.3000,0.4000
+/specimen_lab/converter/ratio	text	glsl	specimen_lab/converter/ratio.glsl	2026-12-12 07:52:05 UTC				3025	-520	0.9000,0.3000,0.4000
+/specimen_lab/converter/parexec	parexec	py	specimen_lab/converter/parexec.py	2026-12-12 07:52:05 UTC				-1800	0	0.9000,0.3000,0.4000
+/specimen_lab/converter/luma	text	glsl	specimen_lab/converter/luma.glsl	2026-12-12 07:52:05 UTC				2625	-120	0.9000,0.3000,0.4000
+/specimen_lab/converter/frame_exec	execute	py	specimen_lab/converter/frame_exec.py	2026-12-12 07:52:05 UTC				-1400	0	0.9000,0.3000,0.4000
+/specimen_lab/converter/final	text	glsl	specimen_lab/converter/final.glsl	2026-12-12 07:52:05 UTC				3425	-120	0.9000,0.3000,0.4000
+/specimen_lab/converter/deband	text	glsl	specimen_lab/converter/deband.glsl	2026-12-12 07:52:05 UTC				2225	-120	0.9000,0.3000,0.4000
+/specimen_lab/converter/cvt_settings	text	py	specimen_lab/converter/cvt_settings.py	2026-12-12 07:52:05 UTC				-1000	-1200	0.9000,0.3000,0.4000
+/specimen_lab/converter/cvt_scan	text	py	specimen_lab/converter/cvt_scan.py	2026-12-12 07:52:05 UTC				-1800	-1000	0.9000,0.3000,0.4000
+/specimen_lab/converter/cvt_retime	text	py	specimen_lab/converter/cvt_retime.py	2026-12-12 07:52:05 UTC				-1400	-1400	0.6700,0.6700,0.6700
+/specimen_lab/converter/cvt_qc	text	py	specimen_lab/converter/cvt_qc.py	2026-12-12 07:52:05 UTC				-1400	-1200	0.9000,0.3000,0.4000
+/specimen_lab/converter/cvt_plan	text	py	specimen_lab/converter/cvt_plan.py	2026-12-12 07:52:05 UTC				-1000	-1000	0.9000,0.3000,0.4000
+/specimen_lab/converter/cvt_media	text	py	specimen_lab/converter/cvt_media.py	2026-12-12 07:52:06 UTC				-1800	-1200	0.9000,0.3000,0.4000
+/specimen_lab/converter/cvt_manifest	text	py	specimen_lab/converter/cvt_manifest.py	2026-12-12 07:52:06 UTC				-1400	-1000	0.9000,0.3000,0.4000
+/specimen_lab/converter/cvt_log	text	py	specimen_lab/converter/cvt_log.py	2026-12-12 07:52:06 UTC				-1800	-1400	0.9000,0.3000,0.4000
+/specimen_lab/converter/cvt_install	text	py	specimen_lab/converter/cvt_install.py	2026-12-12 07:52:06 UTC				-1800	-1600	0.9000,0.3000,0.4000
+/specimen_lab/converter/bands16	text	glsl	specimen_lab/converter/bands16.glsl	2026-12-12 07:52:06 UTC				825	-120	0.6700,0.6700,0.6700
+/specimen_lab/converter/bands	text	glsl	specimen_lab/converter/bands.glsl	2026-12-12 07:52:06 UTC				275	-120	0.6700,0.6700,0.6700
+/specimen_lab/converter/ConverterExt	text	py	specimen_lab/converter/ConverterExt.py	2026-12-12 07:52:06 UTC				-1000	0	0.9000,0.3000,0.4000
+/specimen_lab/converter	base	tdxn	specimen_lab/converter.tdxn	2026-12-12 16:18:26 UTC		2	099.2025.33230	0	-2200	0.3000,0.5000,0.9000
