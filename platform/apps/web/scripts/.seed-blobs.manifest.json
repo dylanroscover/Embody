@@ -83,9 +83,9 @@
   {
     "slug": "noise-terrain",
     "kind": "tdxn",
-    "key": "f67c2945d50157219c4190a3858943097ef55d0e5c63c55be332808c4fba4885",
-    "sha256": "f67c2945d50157219c4190a3858943097ef55d0e5c63c55be332808c4fba4885",
-    "size": 23732,
+    "key": "abc1049deb63dc27643946ac2dd2dfaec1b06269eaffda6cc5178ee902cea5c0",
+    "sha256": "abc1049deb63dc27643946ac2dd2dfaec1b06269eaffda6cc5178ee902cea5c0",
+    "size": 23377,
     "content_type": "application/json",
     "path": "specimens/3d/noise-terrain.tdxn"
   },
