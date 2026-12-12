@@ -813,7 +813,7 @@ operators:
     flownet_v4.25.pkl and the rife425 package), ffmpeg, pix_fmt, width, height, frames, kept, step [num, den], frames_out.
     prints one json line, the result; an error goes to stderr with exit code 1.
 
-    part of LED Converter by Tridant (tridant.io), CC BY 4.0. the model loading, padding, flow-grid and scene-change
+    part of Video Converter by Tridant (tridant.io), CC BY 4.0. the model loading, padding, flow-grid and scene-change
     lines are adapted from vs-rife (https://github.com/HolyWu/vs-rife), and the model is hzwer's Practical-RIFE
     (https://github.com/hzwer/Practical-RIFE, MIT, Copyright (c) 2021 hzwer). vs-rife's license:
 
@@ -2982,7 +2982,7 @@ operators:
   dat_content: |
     """ConverterExt: the converter's job system on top of its render path.
 
-    LED Converter by Tridant (tridant.io). CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/): use, change and
+    Video Converter by Tridant (tridant.io). CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/): use, change and
     share it, crediting Tridant.
 
 
@@ -5176,7 +5176,7 @@ annotations:
 - name: annotate1
   mode: annotate
   title: LED chain
-  text: 'LED Converter by Tridant (tridant.io), CC BY 4.0 (creativecommons.org/licenses/by/4.0): use, change and share it, crediting Tridant. moviefilein_src (NVDEC 16-bit fixed, Specify Index) + blue-noise tile -> wide deband: glsl_bandsx16 (the source''s 16x16 box average) -> glsl_bands16 (solve at 1/16 + recentring, bands16) -> glsl_bands4 -> glsl_bands1 (bands, docked under glsl_bandsx16; each level also reads the source) -> deband -> luma -> tensor (1/2 res) and ratio -> final -> null_out -> out1 (the COMP''s output; the writers read null_out). bluenoise_b64 holds the dither''s blue-noise tile, which the extension decodes into the install folder for moviefilein_bluenoise. Each other shader DAT is docked under its GLSL op; ConverterExt.applyUniforms owns the Vectors-page mapping.'
+  text: 'Video Converter by Tridant (tridant.io), CC BY 4.0 (creativecommons.org/licenses/by/4.0): use, change and share it, crediting Tridant. moviefilein_src (NVDEC 16-bit fixed, Specify Index) + blue-noise tile -> wide deband: glsl_bandsx16 (the source''s 16x16 box average) -> glsl_bands16 (solve at 1/16 + recentring, bands16) -> glsl_bands4 -> glsl_bands1 (bands, docked under glsl_bandsx16; each level also reads the source) -> deband -> luma -> tensor (1/2 res) and ratio -> final -> null_out -> out1 (the COMP''s output; the writers read null_out). bluenoise_b64 holds the dither''s blue-noise tile, which the extension decodes into the install folder for moviefilein_bluenoise. Each other shader DAT is docked under its GLSL op; ConverterExt.applyUniforms owns the Vectors-page mapping.'
   position: [-270, -590]
   size: [4070, 850]
   color: [0.45, 0.45, 0.45]

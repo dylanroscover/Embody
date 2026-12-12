@@ -1,6 +1,6 @@
-# LED Converter license
+# Video Converter license
 
-LED Converter (`converter.tdxn` beside this folder, and every file in this folder) is by Tridant (tridant.io) and is
+Video Converter (`converter.tdxn` beside this folder, and every file in this folder) is by Tridant (tridant.io) and is
 licensed under Creative Commons Attribution 4.0 International (CC BY 4.0):
 https://creativecommons.org/licenses/by/4.0/
 

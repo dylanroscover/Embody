@@ -7,7 +7,7 @@ usage: python -I rife60.py SPEC.json. the spec, written by ConverterExt: src, ou
 flownet_v4.25.pkl and the rife425 package), ffmpeg, pix_fmt, width, height, frames, kept, step [num, den], frames_out.
 prints one json line, the result; an error goes to stderr with exit code 1.
 
-part of LED Converter by Tridant (tridant.io), CC BY 4.0. the model loading, padding, flow-grid and scene-change
+part of Video Converter by Tridant (tridant.io), CC BY 4.0. the model loading, padding, flow-grid and scene-change
 lines are adapted from vs-rife (https://github.com/HolyWu/vs-rife), and the model is hzwer's Practical-RIFE
 (https://github.com/hzwer/Practical-RIFE, MIT, Copyright (c) 2021 hzwer). vs-rife's license:
 

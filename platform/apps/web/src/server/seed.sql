@@ -398,7 +398,7 @@ INSERT OR REPLACE INTO specimens (
     'sp-converter',
     'converter',
     'dev-user',
-    'LED Converter',
+    'Video Converter',
     'By Tridant (tridant.io). A whole production tool: batch-converts 10-bit video masters and PNG stills into LED-ready NotchLC or ProRes deliveries at 60 fps (RIFE interpolation), through a wide deband for 8-bit banding, an LED sharpen and a blue-noise dither, with frame-by-frame QC and a delivery manifest. Honest note: Windows and NVIDIA only. A paste arrives with its scripts off; imported from the saved file, its Install step downloads and runs ffmpeg, a PyTorch CUDA environment and the RIFE model (about 5 GB, hash-pinned), and it runs subprocesses and moves files into the folders you choose.',
     'video',
     'advanced',
@@ -436,7 +436,7 @@ INSERT OR REPLACE INTO specimen_versions (
   ('ver-ember-plume', 'sp-ember-plume', 1, 'c376df72d55738586cd51da575da8b5438a2296e3f9c33797022a8bc7a978670', 'c376df72d55738586cd51da575da8b5438a2296e3f9c33797022a8bc7a978670', 7807, 16, 'scan-ember-plume', NULL, 'First-party specimen.'),
   ('ver-strange-attractor', 'sp-strange-attractor', 1, '3224e92f0b4618253129a10a2b76becfa3decfacbd9eda9fe37d4727d9b6ed8f', '3224e92f0b4618253129a10a2b76becfa3decfacbd9eda9fe37d4727d9b6ed8f', 11675, 16, 'scan-strange-attractor', NULL, 'First-party specimen.'),
   ('ver-flow-field', 'sp-flow-field', 1, '152aacc6a0ae77047a61f9a29959dd4afdb2cf66a71ef8b5127918026103ec9e', '152aacc6a0ae77047a61f9a29959dd4afdb2cf66a71ef8b5127918026103ec9e', 12548, 25, 'scan-flow-field', NULL, 'First-party specimen.'),
-  ('ver-converter', 'sp-converter', 1, '784d50cf3555197667ac81d18152518a60ed375e1403bf395f884062ae7e60b1', '784d50cf3555197667ac81d18152518a60ed375e1403bf395f884062ae7e60b1', 464367, 67, 'scan-converter', NULL, 'First-party specimen.');
+  ('ver-converter', 'sp-converter', 1, 'fe74f161ffa3b13c7e2777220b072a24d44d4c006421fa5eeffb988a07503290', 'fe74f161ffa3b13c7e2777220b072a24d44d4c006421fa5eeffb988a07503290', 464373, 67, 'scan-converter', NULL, 'First-party specimen.');
 
 -- Scans (clean verdict, empty capability surface).
 INSERT OR REPLACE INTO scans (
@@ -606,7 +606,7 @@ SELECT rowid, 'flow-field', 'Flow Field', 'A quarter of a million particles walk
 FROM specimens WHERE id = 'sp-flow-field';
 
 INSERT OR REPLACE INTO specimens_fts (rowid, slug, title, description, tags, author_handle, dat_text)
-SELECT rowid, 'converter', 'LED Converter', 'By Tridant (tridant.io). A whole production tool: batch-converts 10-bit video masters and PNG stills into LED-ready NotchLC or ProRes deliveries at 60 fps (RIFE interpolation), through a wide deband for 8-bit banding, an LED sharpen and a blue-noise dither, with frame-by-frame QC and a delivery manifest. Honest note: Windows and NVIDIA only. A paste arrives with its scripts off; imported from the saved file, its Install step downloads and runs ffmpeg, a PyTorch CUDA environment and the RIFE model (about 5 GB, hash-pinned), and it runs subprocesses and moves files into the folders you choose.', 'video led notchlc prores deband dither rife glsl pipeline', 'envoy', 'glslTOP moviefileinTOP moviefileoutTOP executeDAT parameterexecuteDAT'
+SELECT rowid, 'converter', 'Video Converter', 'By Tridant (tridant.io). A whole production tool: batch-converts 10-bit video masters and PNG stills into LED-ready NotchLC or ProRes deliveries at 60 fps (RIFE interpolation), through a wide deband for 8-bit banding, an LED sharpen and a blue-noise dither, with frame-by-frame QC and a delivery manifest. Honest note: Windows and NVIDIA only. A paste arrives with its scripts off; imported from the saved file, its Install step downloads and runs ffmpeg, a PyTorch CUDA environment and the RIFE model (about 5 GB, hash-pinned), and it runs subprocesses and moves files into the folders you choose.', 'video led notchlc prores deband dither rife glsl pipeline', 'envoy', 'glslTOP moviefileinTOP moviefileoutTOP executeDAT parameterexecuteDAT'
 FROM specimens WHERE id = 'sp-converter';
 
 -- Category membership (multi). Seed the join table from each specimen's primary
