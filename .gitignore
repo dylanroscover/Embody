@@ -73,6 +73,16 @@ sandbox/
 # TouchDesigner-generated (TDPyEnvManager, 2025.32280+)
 dev/TDPyEnvManagerContext.yaml
 
+# specimen-lab/Specimens.toe: Embody writes its AI config and numbered saves.
+# Its own .embody/config.json is committed: without it Embody falls back to the
+# dev project's config at the git root and runs the lab as gitroot on 9870
+!specimen-lab/.embody/config.json
+specimen-lab/Specimens.[0-9]*.toe
+specimen-lab/TDPyEnvManagerContext.yaml
+specimen-lab/.claude/
+specimen-lab/CLAUDE.md
+specimen-lab/AGENTS.md
+
 # One-off diagnostic dumps from users -- don't commit other people's project data
 tmp/
 

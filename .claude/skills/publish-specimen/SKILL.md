@@ -34,7 +34,8 @@ so every stage is idempotent: re-running never harms production.
 ## 0. Gates before anything is exported
 
 - The COMP lives at `/specimen_lab/<name>` with `name == slug.replace('-', '_')`
-  (the save-time publisher `dev/specimen_publish.py` resolves it that way) and
+  in `specimen-lab/Specimens.toe` (the save-time publisher
+  `specimen-lab/specimen_publish.py` resolves it that way) and
   terminates in an Out TOP named `out1`.
 - It clears the `/specimen-authoring` bar and the user has looked at it and said
   it is good. Publishing is the user's call, every time.
@@ -58,13 +59,13 @@ so every stage is idempotent: re-running never harms production.
 
 `export_network(root_path='/specimen_lab/<name>', include_dat_content=True,
 output_file='<ABSOLUTE repo path>/specimens/<category>/<slug>.tdxn')`.
-A relative `output_file` resolves against the PROJECT folder (`dev/`), not the
+A relative `output_file` resolves against the PROJECT folder (`specimen-lab/`), not the
 repo root; pass the absolute path. The "Failed to track" WARNING is expected.
 `operators` in the result is the manifest's `operator_count` (docked key
 tables count, annotations do not).
 
 Dev bindings: lab DATs are externalized, so an export can carry
-`file: specimen_lab/...` and `syncfile`. `dev/specimen_bindings.py` strips
+`file: specimen_lab/...` and `syncfile`. `specimen-lab/specimen_bindings.py` strips
 them; `dev/embody/unit_tests/test_specimen_bindings.py` guards every committed
 Specimen. Run it (step 5) rather than trusting the export.
 
@@ -143,8 +144,8 @@ that D1 lacks, updates a stale one, and never deletes.
 ## 6. Commit, then the user's go for main
 
 Stage by name (the specimen trio, `manifest.json`, the six generated files,
-`dev/specimen_lab/<name>.tdxn`, `dev/specimen_lab.tdxn`,
-`dev/embody/externalizations.tsv`); never the unrelated dirty lab files.
+`specimen-lab/specimen_lab/<name>.tdxn`, `specimen-lab/specimen_lab.tdxn`,
+`specimen-lab/externalizations.tsv`); never the unrelated dirty lab files.
 Message: `feat: <slug> specimen, <one line on what it is>`. Pulse
 `op.Embody.par.Refresh` after the commit (`refresh-after-commit.md`).
 

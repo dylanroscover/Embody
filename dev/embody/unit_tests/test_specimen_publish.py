@@ -1,7 +1,8 @@
 """
-Test suite: Specimen publish hook (dev/specimen_publish.py) + CatalogManager.
+Test suite: Specimen publish hook (specimen-lab/specimen_publish.py) + CatalogManager.
 
-specimen_publish is a PROJECT-ONLY execute DAT (not shipped in the Embody .tox).
+specimen_publish is an execute DAT in specimen-lab/Specimens.toe, not in this
+project and not shipped in the Embody .tox; the headless tests load its file.
 On Ctrl+S, onProjectPostSave() -> _publish() refreshes each website Specimen
 .tdn from the live /specimen_lab gallery, driven by specimens/manifest.json.
 
@@ -15,7 +16,7 @@ These tests cover:
         /specimen_lab/reaction_diffusion (hyphen -> underscore)   (headless)
       * skip-unchanged: first publish writes, identical second skips,
         post-mutation third writes again                          (LIVE; skips
-        gracefully when /specimen_lab is absent)
+        gracefully when /specimen_lab is absent, as in this project)
   - CatalogManagerExt pure helpers:
       * _findShiftedDefaults: only changed defaults, (old,new) tuples, None
         source ignored                                            (headless)
@@ -130,22 +131,24 @@ class TestSpecimenPublishBuckets(EmbodyTestCase):
 
 	def setUp(self):
 		super().setUp()
-		self.pub_op = op('/specimen_publish')
-		if self.pub_op is None:
-			self.skipTest('/specimen_publish DAT not present in this project')
-		self.mod = self.pub_op.module
+		import importlib.util
+		lab = Path(project.folder).resolve().parent / 'specimen-lab'
+		spec = importlib.util.spec_from_file_location(
+			'specimen_publish', str(lab / 'specimen_publish.py'))
+		self.mod = importlib.util.module_from_spec(spec)
+		spec.loader.exec_module(self.mod)
 		# Snapshot the module globals we override so tearDown restores them.
 		self._saved_globals = {}
 		for name in ('op', 'project'):
 			self._saved_globals[name] = self.mod.__dict__.get(name, _MISSING)
-		# Temp repo root: project.folder will be <root>/dev so that
+		# Temp repo root: project.folder will be <root>/specimen-lab so that
 		# Path(project.folder).resolve().parent == <root>, manifest at
 		# <root>/specimens/manifest.json (mirrors the real layout).
 		self._tmp_root = tempfile.mkdtemp(prefix='specpub_')
-		self._dev = os.path.join(self._tmp_root, 'dev')
+		self._dev = os.path.join(self._tmp_root, 'specimen-lab')
 		os.makedirs(self._dev, exist_ok=True)
 		# _publish strips bindings via specimen_bindings.py beside project.folder
-		shutil.copy(os.path.join(project.folder, 'specimen_bindings.py'), self._dev)
+		shutil.copy(str(lab / 'specimen_bindings.py'), self._dev)
 		self._spec_dir = os.path.join(self._tmp_root, 'specimens')
 
 	def tearDown(self):
@@ -328,9 +331,6 @@ class TestSpecimenPublishLive(EmbodyTestCase):
 
 	def setUp(self):
 		super().setUp()
-		self.pub_op = op('/specimen_publish')
-		if self.pub_op is None:
-			self.skipTest('/specimen_publish DAT not present')
 		lab = op('/specimen_lab')
 		if lab is None or not list(lab.children):
 			self.skipTest('/specimen_lab gallery not present (live-only test)')

@@ -22,7 +22,8 @@ _IN_TD = 'td' in sys.modules
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _REPO = os.path.dirname(os.path.dirname(os.path.dirname(_HERE)))
 _SCHEMA = os.path.join(_REPO, 'docs', 'tdxn.schema.yaml')
-_ROOTS = (os.path.join(_REPO, 'dev'), os.path.join(_REPO, 'specimens'))
+_ROOTS = (os.path.join(_REPO, 'dev'), os.path.join(_REPO, 'specimen-lab'),
+          os.path.join(_REPO, 'specimens'))
 
 
 def _documents():

@@ -38,8 +38,8 @@ on:
       - 'dev/embody/embody_bootstrap.py'
       - 'dev/embody/execute_src_ctrl.py'
       - 'platform/apps/web/public/bootstrap.py'
-      - 'dev/specimen_bindings.py'
-      - 'dev/specimen_publish.py'
+      - 'specimen-lab/specimen_bindings.py'
+      - 'specimen-lab/specimen_publish.py'
       - 'dev/release_preflight.py'
       - 'release/**'
       # The promoted-surface census reads the extension sources and the
@@ -62,6 +62,7 @@ on:
       # C7 schema validation of every committed TDXN document, and the C1
       # canonical-serialization corpus shared with scanner-ts.
       - 'dev/**/*.tdxn'
+      - 'specimen-lab/**/*.tdxn'
       - 'specimens/**'
       - 'platform/packages/contracts/fixtures/**'
       - '.github/workflows/bridge-tests.yml'
@@ -80,8 +81,8 @@ on:
       - 'dev/embody/embody_bootstrap.py'
       - 'dev/embody/execute_src_ctrl.py'
       - 'platform/apps/web/public/bootstrap.py'
-      - 'dev/specimen_bindings.py'
-      - 'dev/specimen_publish.py'
+      - 'specimen-lab/specimen_bindings.py'
+      - 'specimen-lab/specimen_publish.py'
       - 'dev/release_preflight.py'
       - 'release/**'
       # The promoted-surface census reads the extension sources and the
@@ -104,6 +105,7 @@ on:
       # C7 schema validation of every committed TDXN document, and the C1
       # canonical-serialization corpus shared with scanner-ts.
       - 'dev/**/*.tdxn'
+      - 'specimen-lab/**/*.tdxn'
       - 'specimens/**'
       - 'platform/packages/contracts/fixtures/**'
       - '.github/workflows/bridge-tests.yml'
