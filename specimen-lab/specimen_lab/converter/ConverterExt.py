@@ -63,8 +63,10 @@ _UFRAME = f'vec{_VECTORS["glsl_final"].index("uFrame")}valuex'
 _INSTALLED = {name: cvt_install.DEFAULT_ROOT + '\\' + rel for name, rel in cvt_install.PAR_PATHS.items()}
 _ASKED_KEY = 'tridant_converter_install_asked'
 # what an "Embody it" paste shows, its scripts off: Status keeps its default there, and postInit replaces it when live
-_SCRIPTS_OFF = ("scripts are off: download this specimen's .tdxn, then inside an empty Base COMP use Embody's "
-                "Import TDXN (Current Network) to run it and install its tools")
+# a paste from embody.tools always arrives inert; only a file import runs the extension
+_SCRIPTS_OFF = ("scripts are off (a paste is inert): save embody.tools/api/specimens/converter/tdn as converter.tdxn, "
+                "then inside an empty Base COMP use Embody's Import TDXN (Current Network) to run it and install its "
+                "tools")
 _COLUMNS = ('dest_rel', 'look', 'kind', 'action', 'status', 'progress', 'error')
 _ROUTINE = ('desktop.ini', 'dotfile', 'partial', 'lock file', 'not a video file', 'not a still file')  # no jobs row
 _DELIVERED = ('delivered', 'adopted', 'changed')

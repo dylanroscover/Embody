@@ -322,5 +322,23 @@
     "size": 381051,
     "content_type": "video/mp4",
     "path": "specimens/simulation/flow-field.mp4"
+  },
+  {
+    "slug": "converter",
+    "kind": "tdxn",
+    "key": "784d50cf3555197667ac81d18152518a60ed375e1403bf395f884062ae7e60b1",
+    "sha256": "784d50cf3555197667ac81d18152518a60ed375e1403bf395f884062ae7e60b1",
+    "size": 464367,
+    "content_type": "application/json",
+    "path": "specimens/video/converter.tdxn"
+  },
+  {
+    "slug": "converter",
+    "kind": "thumbnail",
+    "key": "thumbnails/3c83ff03cad3be6f8078450c016725788c01930b351f0292a3303a7023fc344a",
+    "sha256": "3c83ff03cad3be6f8078450c016725788c01930b351f0292a3303a7023fc344a",
+    "size": 19002,
+    "content_type": "image/jpeg",
+    "path": "specimens/video/converter.jpg"
   }
 ]

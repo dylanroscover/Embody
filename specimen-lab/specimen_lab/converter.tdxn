@@ -1,6 +1,6 @@
 format: tdxn
 version: '2.2'
-build: 1
+build: 2
 generator: Embody/6.3.17
 td_build: 099.2025.33230
 network_path: /specimen_lab/converter
@@ -19,10 +19,9 @@ type_defaults:
     size: [130, 90]
   moviefileinTOP:
     parameters:
-      index: =me.time.frame
       inputcolorspace: passthrough
       premultrgbbyalpha: 'off'
-      timecodeop: =tdu.Timecode()
+      timecodeop: ''
     size: [130, 90]
   moviefileoutTOP:
     parameters:
@@ -165,7 +164,7 @@ custom_pars:
   - name: Status
     style: Str
     startSection: true
-    default: 'scripts are off: download this specimen''s .tdxn, then inside an empty Base COMP use Embody''s Import TDXN (Current Network) to run it and install its tools'
+    default: 'scripts are off (a paste is inert): save embody.tools/api/specimens/converter/tdn as converter.tdxn, then inside an empty Base COMP use Embody''s Import TDXN (Current Network) to run it and install its tools'
     readOnly: true
     help: 'Read-only: what the converter is doing.'
   Video:
@@ -613,7 +612,7 @@ operators:
     - name: uShadowFade
       valuex: 0.1
     - name: uNoiseSigma
-      valuex: 0.082
+      valuex: 0
     - name: uCoh
       valuex: 0.3
       valuey: 0.7
@@ -631,8 +630,9 @@ operators:
     - name: uDitherMode
     - name: uDitherAmp
     - name: uDitherAnimate
+      valuex: 0
     - name: uFrame
-      valuex: 179
+      valuex: 0
     - name: uDitherOffset
       valuex: 0
   position: [3200, 0]
@@ -859,7 +859,6 @@ operators:
 - name: moviefilein_src
   type: moviefileinTOP
   parameters:
-    file: =app.samplesFolder+'/Map/Banana.tif'
     playmode: specify
     indexunit: indices
     decodepixelformat: best
@@ -1102,6 +1101,8 @@ operators:
   dock: glsl_bandsx16
 - name: moviefilein_bluenoise
   type: moviefileinTOP
+  parameters:
+    index: =me.time.frame
   position: [-200, -400]
   tags:
   - tdxn_exclude:file
