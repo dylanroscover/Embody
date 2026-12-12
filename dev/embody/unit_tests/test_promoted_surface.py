@@ -475,7 +475,7 @@ class TestReceiverReachability(EmbodyTestCase):
             re.MULTILINE)
 
         offenders = []
-        for path in sorted((REPO / "dev").rglob("*.py")):
+        for path in sorted([*(REPO / "dev").rglob("*.py"), *(REPO / "specimen-lab").rglob("*.py")]):
             if ("worktrees" in path.parts or ".venv" in str(path)
                     or path.name == Path(__file__).name):
                 continue  # this file QUOTES the pattern in its own docstring

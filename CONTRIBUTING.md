@@ -34,10 +34,10 @@ Practical consequences:
 |---|---|---|
 | **Open** -- normal PRs, no TD required | `platform/` (embody.tools web app), `docs/` (Zensical site), `.github/` (CI), `README.md` and other root docs | Standard workflow. CI covers these. |
 | **TD-mediated** -- PRs welcome, maintainer verifies in TD | `dev/embody/Embody/*.py` (extension source), `dev/embody/unit_tests/`, `.claude/rules/` and `.claude/skills/` (paired with `dev/embody/Embody/templates/` -- keep both in sync) | Edit the Python/Markdown as text. Do not touch file names, encodings, or whitespace conventions. Your PR is merged after a TD round-trip. |
-| **Discuss first** -- open an issue instead of a PR | `dev/*.toe`, `release/*.tox` (binaries), `dev/specimen_lab/`, `specimens/` (TD-generated networks and shaders), `dev/embody/externalizations.tsv` | These are produced by a live TD session and cannot be meaningfully reviewed or merged as diffs. |
+| **Discuss first** -- open an issue instead of a PR | `dev/*.toe`, `release/*.tox` (binaries), `specimen-lab/`, `specimens/` (TD-generated networks and shaders), `dev/embody/externalizations.tsv` | These are produced by a live TD session and cannot be meaningfully reviewed or merged as diffs. |
 
 If you are unsure which zone a file is in: if it sits under `dev/embody/` or
-`dev/specimen_lab/`, assume TouchDesigner writes it.
+`specimen-lab/`, assume TouchDesigner writes it.
 
 ## The `.toe` files in this repository
 
@@ -47,6 +47,7 @@ Each one has a single job. Only the first is a place to start a project.
 |---|---|---|
 | `starter/Embody-starter.toe` | An empty project that installs the latest Embody release into itself on first open. Built by `starter/build_starter.py`, never saved by hand. | Yes, to start a new project. Copy it out of the repo first. |
 | `dev/Embody-6.toe` and its numbered siblings | Embody's own development project, the ground truth for everything under `dev/embody/`. | Only to work on Embody (see Development setup). |
+| `specimen-lab/Specimens.toe` | The Specimen lab: `/specimen_lab` rebuilt from `specimen-lab/specimen_lab.tdxn` on open, and a save publishes changed Specimens to `specimens/`. It loads the newest `release/` Embody on launch. Envoy on 9880. | Only to build or publish Specimens. |
 | `dev/release_testing/smoke_template.toe` | The release smoke harness. With `smoke_bootstrap.py` beside it, it clears its own folder and installs the release `.tox`. | Never by hand. `smoke_run.py` stages it in a throwaway folder. |
 
 Never use a test or development `.toe` as the base of a project. A unit-test

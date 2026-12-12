@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parents[3]
-_spec = importlib.util.spec_from_file_location("specimen_bindings", _ROOT / "dev" / "specimen_bindings.py")
+_spec = importlib.util.spec_from_file_location("specimen_bindings", _ROOT / "specimen-lab" / "specimen_bindings.py")
 sb = importlib.util.module_from_spec(_spec)
 sys.modules[_spec.name] = sb
 _spec.loader.exec_module(sb)
@@ -134,6 +134,6 @@ def test_committed_specimens_carry_no_dev_bindings():
 
 def test_publisher_strips_before_writing():
     # The publish hook must run the transform on every export (field 2026-09-11).
-    source = (_ROOT / "dev" / "specimen_publish.py").read_text(encoding="utf-8")
+    source = (_ROOT / "specimen-lab" / "specimen_publish.py").read_text(encoding="utf-8")
     assert "_strip_dev_bindings(new)" in source
     assert source.index("_strip_dev_bindings(new)") < source.index("_tdxn_content_equal")

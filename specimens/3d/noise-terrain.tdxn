@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
 build: 4
-generator: Embody/6.3.14
+generator: Embody/6.3.15
 td_build: 099.2025.33230
 network_path: /specimen_lab/noise_terrain
 options:
@@ -40,16 +40,6 @@ type_defaults:
     flags:
     - viewer
     size: [130, 90]
-par_templates:
-  points:
-  - label: Point
-    name: pt
-    style: Sequence
-  - label: Position
-    name: Posx
-    sequence: pt
-    size: 3
-    style: XYZW
 type: baseCOMP
 custom_pars:
   Terrain:
@@ -406,9 +396,6 @@ operators:
       - posx: 0
         posy: 0
         posz: =-parent().par.attenuationend
-    custom_pars:
-      Points:
-        $t: points
     flags:
     - viewer
     position: [0, 230]
@@ -431,9 +418,6 @@ operators:
         posz: =-op('tube_cone1').par.height
       - posy: =mod.math.sin(-mod.math.radians(parent().par.coneangle/2)) - mod.math.sin(mod.math.radians(parent().par.conedelta/2))
         posz: =-op('tube_cone1').par.height
-    custom_pars:
-      Points:
-        $t: points
     flags:
     - viewer
     position: [0, 390]
@@ -503,9 +487,6 @@ operators:
       - posy: 0.2
       - posz: -0.2
       - posz: 0.2
-    custom_pars:
-      Points:
-        $t: points
     flags:
     - display
     - render
@@ -586,9 +567,6 @@ operators:
       - posx: 0.07
         posy: -0.07
         posz: 0.07
-    custom_pars:
-      Points:
-        $t: points
     flags:
     - viewer
     position: [520, 780]

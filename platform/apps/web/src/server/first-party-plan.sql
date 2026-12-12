@@ -103,7 +103,7 @@ FROM (SELECT 1) AS one
 LEFT JOIN specimens AS s ON s.slug = 'kaleidoscope'
 LEFT JOIN users_profile AS u ON u.id = s.author_id
 LEFT JOIN specimen_versions AS cv ON cv.id = s.current_version_id;
-SELECT 'noise-terrain' AS slug, 'f67c2945d50157219c4190a3858943097ef55d0e5c63c55be332808c4fba4885' AS repo_sha, 23732 AS repo_size,
+SELECT 'noise-terrain' AS slug, 'abc1049deb63dc27643946ac2dd2dfaec1b06269eaffda6cc5178ee902cea5c0' AS repo_sha, 23377 AS repo_size,
   s.id AS specimen_id, u.handle AS author_handle,
   CASE WHEN s.id IS NULL THEN 0 ELSE 1 END AS found,
   CASE WHEN u.handle = 'envoy' THEN 1 ELSE 0 END AS first_party,
@@ -111,7 +111,7 @@ SELECT 'noise-terrain' AS slug, 'f67c2945d50157219c4190a3858943097ef55d0e5c63c55
   s.current_version_id, cv.version_num AS current_version, cv.tdn_sha256 AS live_sha,
   s.thumbnail_key AS live_thumbnail_key, 'thumbnails/83d35b87e363c9d7ae5e8c2a6c5b42c7f7f89268cdfbcfa7e48756a8bd1d7e75' AS repo_thumbnail_key,
   (SELECT v.id FROM specimen_versions AS v WHERE v.specimen_id = s.id
-     AND v.tdn_sha256 = 'f67c2945d50157219c4190a3858943097ef55d0e5c63c55be332808c4fba4885' ORDER BY v.version_num DESC LIMIT 1) AS repo_version_id,
+     AND v.tdn_sha256 = 'abc1049deb63dc27643946ac2dd2dfaec1b06269eaffda6cc5178ee902cea5c0' ORDER BY v.version_num DESC LIMIT 1) AS repo_version_id,
   CASE WHEN s.id IS NULL THEN NULL WHEN (
       s.title IS NOT 'Ridged Mountain Terrain'
    OR s.description IS NOT 'A procedural snow-mountain scene. A GLSL POP compute shader displaces a grid into ridged-multifractal peaks that morph in place, shaded by a snow/rock GLSL MAT with elevation-based snow, sun/sky lighting, and atmospheric haze, composited under a procedural sky.'
@@ -125,7 +125,7 @@ SELECT 'noise-terrain' AS slug, 'f67c2945d50157219c4190a3858943097ef55d0e5c63c55
    OR s.capability_json IS NOT '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
    OR s.thumbnail_key IS NOT 'thumbnails/83d35b87e363c9d7ae5e8c2a6c5b42c7f7f89268cdfbcfa7e48756a8bd1d7e75'
    OR s.video_key IS NOT 'videos/9bbfdcfd0ba89f1b662c83726d7a6d0da561a841b9c9a8d1f084781d29856ead'
-   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT 'f67c2945d50157219c4190a3858943097ef55d0e5c63c55be332808c4fba4885'
+   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT 'abc1049deb63dc27643946ac2dd2dfaec1b06269eaffda6cc5178ee902cea5c0'
    OR (SELECT COUNT(*) FROM specimen_tags AS st WHERE st.specimen_id = s.id) <> 5
    OR (SELECT COUNT(*) FROM specimen_tags AS st JOIN tags AS t ON t.id = st.tag_id WHERE st.specimen_id = s.id AND t.slug IN ('3d', 'glsl', 'terrain', 'geometry', 'procedural')) <> 5
    OR (SELECT COUNT(*) FROM specimen_categories AS sc WHERE sc.specimen_id = s.id) <> 1

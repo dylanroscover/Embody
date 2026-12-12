@@ -164,7 +164,7 @@ WHERE s.slug = 'noise-terrain' AND s.author_id IN (SELECT id FROM users_profile 
    OR s.capability_json IS NOT '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
    OR s.thumbnail_key IS NOT 'thumbnails/83d35b87e363c9d7ae5e8c2a6c5b42c7f7f89268cdfbcfa7e48756a8bd1d7e75'
    OR s.video_key IS NOT 'videos/9bbfdcfd0ba89f1b662c83726d7a6d0da561a841b9c9a8d1f084781d29856ead'
-   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT 'f67c2945d50157219c4190a3858943097ef55d0e5c63c55be332808c4fba4885'
+   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT 'abc1049deb63dc27643946ac2dd2dfaec1b06269eaffda6cc5178ee902cea5c0'
    OR (SELECT COUNT(*) FROM specimen_tags AS st WHERE st.specimen_id = s.id) <> 5
    OR (SELECT COUNT(*) FROM specimen_tags AS st JOIN tags AS t ON t.id = st.tag_id WHERE st.specimen_id = s.id AND t.slug IN ('3d', 'glsl', 'terrain', 'geometry', 'procedural')) <> 5
    OR (SELECT COUNT(*) FROM specimen_categories AS sc WHERE sc.specimen_id = s.id) <> 1
@@ -564,23 +564,23 @@ INSERT OR IGNORE INTO specimen_tags (specimen_id, tag_id) SELECT s.id, t.id FROM
 DELETE FROM specimen_categories WHERE specimen_id IN (SELECT s.id FROM specimens AS s WHERE s.slug = 'kaleidoscope' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')) AND category NOT IN ('compositing');
 INSERT OR IGNORE INTO specimen_categories (specimen_id, category) SELECT s.id, 'compositing' FROM specimens AS s WHERE s.slug = 'kaleidoscope' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy');
 
--- noise-terrain: specimens/3d/noise-terrain.tdxn sha256=f67c2945d50157219c4190a3858943097ef55d0e5c63c55be332808c4fba4885 size=23732
+-- noise-terrain: specimens/3d/noise-terrain.tdxn sha256=abc1049deb63dc27643946ac2dd2dfaec1b06269eaffda6cc5178ee902cea5c0 size=23377
 -- Version row for the repo blob, unless this specimen already has one.
 INSERT INTO specimen_versions (id, specimen_id, version_num, tdn_r2_key, tdn_sha256, size_bytes, op_count, scan_id, signature_ref, changelog)
-SELECT 'ver-noise-terrain-f67c2945d5015721', s.id, (SELECT COALESCE(MAX(v.version_num), 0) + 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id), 'f67c2945d50157219c4190a3858943097ef55d0e5c63c55be332808c4fba4885', 'f67c2945d50157219c4190a3858943097ef55d0e5c63c55be332808c4fba4885', 23732, 20, 'scan-noise-terrain-f67c2945d5015721', NULL, 'First-party sync of specimens/3d/noise-terrain.tdxn'
+SELECT 'ver-noise-terrain-abc1049deb63dc27', s.id, (SELECT COALESCE(MAX(v.version_num), 0) + 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id), 'abc1049deb63dc27643946ac2dd2dfaec1b06269eaffda6cc5178ee902cea5c0', 'abc1049deb63dc27643946ac2dd2dfaec1b06269eaffda6cc5178ee902cea5c0', 23377, 20, 'scan-noise-terrain-abc1049deb63dc27', NULL, 'First-party sync of specimens/3d/noise-terrain.tdxn'
 FROM specimens AS s
 WHERE s.slug = 'noise-terrain' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')
-  AND NOT EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'f67c2945d50157219c4190a3858943097ef55d0e5c63c55be332808c4fba4885');
+  AND NOT EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'abc1049deb63dc27643946ac2dd2dfaec1b06269eaffda6cc5178ee902cea5c0');
 INSERT INTO scans (id, version_id, scanner_version, verdict, capability_json, findings_json)
-SELECT 'scan-noise-terrain-f67c2945d5015721', 'ver-noise-terrain-f67c2945d5015721', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]'
-WHERE EXISTS (SELECT 1 FROM specimen_versions WHERE id = 'ver-noise-terrain-f67c2945d5015721') AND NOT EXISTS (SELECT 1 FROM scans WHERE id = 'scan-noise-terrain-f67c2945d5015721');
+SELECT 'scan-noise-terrain-abc1049deb63dc27', 'ver-noise-terrain-abc1049deb63dc27', 'seed', 'clean', '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', '[]'
+WHERE EXISTS (SELECT 1 FROM specimen_versions WHERE id = 'ver-noise-terrain-abc1049deb63dc27') AND NOT EXISTS (SELECT 1 FROM scans WHERE id = 'scan-noise-terrain-abc1049deb63dc27');
 -- Metadata, cover (+ video when the repo has one) + current version. Engagement, visibility, tier untouched.
 UPDATE specimens AS s
 SET title = 'Ridged Mountain Terrain', description = 'A procedural snow-mountain scene. A GLSL POP compute shader displaces a grid into ridged-multifractal peaks that morph in place, shaded by a snow/rock GLSL MAT with elevation-based snow, sun/sky lighting, and atmospheric haze, composited under a procedural sky.', category = '3d', level = 'advanced', requires = '[]', op_count = 20, family_summary = 'POP,MAT,TOP', license = 'CC-BY-4.0', scan_status = 'clean', capability_json = '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}', thumbnail_key = 'thumbnails/83d35b87e363c9d7ae5e8c2a6c5b42c7f7f89268cdfbcfa7e48756a8bd1d7e75', video_key = 'videos/9bbfdcfd0ba89f1b662c83726d7a6d0da561a841b9c9a8d1f084781d29856ead',
-    current_version_id = (SELECT v.id FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'f67c2945d50157219c4190a3858943097ef55d0e5c63c55be332808c4fba4885' ORDER BY v.version_num DESC LIMIT 1),
+    current_version_id = (SELECT v.id FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'abc1049deb63dc27643946ac2dd2dfaec1b06269eaffda6cc5178ee902cea5c0' ORDER BY v.version_num DESC LIMIT 1),
     updated_at = datetime('now')
 WHERE s.slug = 'noise-terrain' AND s.author_id IN (SELECT id FROM users_profile WHERE handle = 'envoy')
-  AND EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'f67c2945d50157219c4190a3858943097ef55d0e5c63c55be332808c4fba4885')
+  AND EXISTS (SELECT 1 FROM specimen_versions AS v WHERE v.specimen_id = s.id AND v.tdn_sha256 = 'abc1049deb63dc27643946ac2dd2dfaec1b06269eaffda6cc5178ee902cea5c0')
   AND (
       s.title IS NOT 'Ridged Mountain Terrain'
    OR s.description IS NOT 'A procedural snow-mountain scene. A GLSL POP compute shader displaces a grid into ridged-multifractal peaks that morph in place, shaded by a snow/rock GLSL MAT with elevation-based snow, sun/sky lighting, and atmospheric haze, composited under a procedural sky.'
@@ -594,7 +594,7 @@ WHERE s.slug = 'noise-terrain' AND s.author_id IN (SELECT id FROM users_profile 
    OR s.capability_json IS NOT '{"scanner_version":"seed","verdict":"clean","counts":{"execute_dats":0,"file_read_exprs":0,"web_ops":0,"extensions":0,"storage_payloads":0,"denylisted_types":0,"traversal_paths":0,"external_refs":0},"findings":[]}'
    OR s.thumbnail_key IS NOT 'thumbnails/83d35b87e363c9d7ae5e8c2a6c5b42c7f7f89268cdfbcfa7e48756a8bd1d7e75'
    OR s.video_key IS NOT 'videos/9bbfdcfd0ba89f1b662c83726d7a6d0da561a841b9c9a8d1f084781d29856ead'
-   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT 'f67c2945d50157219c4190a3858943097ef55d0e5c63c55be332808c4fba4885'
+   OR (SELECT v.tdn_sha256 FROM specimen_versions AS v WHERE v.id = s.current_version_id) IS NOT 'abc1049deb63dc27643946ac2dd2dfaec1b06269eaffda6cc5178ee902cea5c0'
    OR (SELECT COUNT(*) FROM specimen_tags AS st WHERE st.specimen_id = s.id) <> 5
    OR (SELECT COUNT(*) FROM specimen_tags AS st JOIN tags AS t ON t.id = st.tag_id WHERE st.specimen_id = s.id AND t.slug IN ('3d', 'glsl', 'terrain', 'geometry', 'procedural')) <> 5
    OR (SELECT COUNT(*) FROM specimen_categories AS sc WHERE sc.specimen_id = s.id) <> 1

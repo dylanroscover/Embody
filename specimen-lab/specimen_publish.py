@@ -28,7 +28,7 @@ def _publish():
     if not emb:
         return {'error': 'Embody not found'}
     TDN = emb.ext.TDXN
-    repo = Path(project.folder).resolve().parent          # dev/ -> repo root
+    repo = Path(project.folder).resolve().parent          # specimen-lab/ -> repo root
     spec_dir = repo / 'specimens'
     manifest_path = spec_dir / 'manifest.json'
     if not manifest_path.exists():
