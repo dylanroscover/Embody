@@ -1,7 +1,7 @@
 format: tdxn
 version: '2.2'
-build: 23
-generator: Embody/6.3.13
+build: 24
+generator: Embody/6.3.17
 td_build: 099.2025.33230
 network_path: /specimen_lab/thermite_and_freon
 options:
@@ -1360,7 +1360,7 @@ operators:
 
     # event table rows: impacts 0-3, sparks 4-7, moon passes 8-10, water pushes 11-14, water spray 15-17
     _IMPACT, _SPARKS, _MOON, _PUSH, _SPRAY = (0, 4), (4, 8), (8, 11), (11, 15), (15, 18)
-    _state = {'impacts': None, 'last_hit': -1.0, 'moons': {}, 'last_push': -1.0, 'last_spray': -1.0}
+    _state = {'impacts': None, 'last_hit': -1.0, 'moons': {}, 'last_push': -1.0, 'last_spray': -1.0, 'sound': None}
     # offline render: while `capture` is a list the sound is logged there instead of played (the device stays
     # silent), so a non-realtime render can mix a frame-exact soundtrack from the same files:
     # ('beds', seconds, level0, level1, level2) every frame, ('event', seconds, row, volume, pan, delay) per one-shot
@@ -1399,10 +1399,14 @@ operators:
         # published through storage, read by const_bed_levels' expressions: runtime state never lands in the .tdxn
         op('const_bed_levels').store('beds', levels)
         audio_beds = op('audio_beds')
-        # the players run outside TouchDesigner (they keep going when this COMP stops cooking), so Sound off stops them
-        if not on and (audio_beds['state'][0] > 0.5 or op('audio_events')['state'][0] > 0.5):
-            audio_beds.stop()
-            op('audio_events').stop()
+        # the players run outside TouchDesigner (they keep going when this COMP stops cooking), so Sound off stops
+        # them, once: stop() fades out over play()'s fadeSeconds, and calling it every frame restarts that fade, so
+        # the loops never went quiet
+        if on != _state['sound']:
+            _state['sound'] = on
+            if not on:
+                audio_beds.stop()
+                op('audio_events').stop()
         if on and audio_beds['state'][0] < 0.5:
             for i in range(3):
                 audio_beds.play(i, loop=True, fadeSeconds=2.0)

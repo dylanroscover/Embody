@@ -200,9 +200,9 @@
   {
     "slug": "thermite-and-freon",
     "kind": "tdxn",
-    "key": "1e37cad6c6d93331aa7b75e79238782e3a896bbfae256277a12bfc253b76f97f",
-    "sha256": "1e37cad6c6d93331aa7b75e79238782e3a896bbfae256277a12bfc253b76f97f",
-    "size": 129617,
+    "key": "457537d1bd4e0e1d866fabcca85d6cc76c1b9f332b827b35ee9bd9f64cdd7f02",
+    "sha256": "457537d1bd4e0e1d866fabcca85d6cc76c1b9f332b827b35ee9bd9f64cdd7f02",
+    "size": 129784,
     "content_type": "application/json",
     "path": "specimens/simulation/thermite-and-freon.tdxn"
   },
