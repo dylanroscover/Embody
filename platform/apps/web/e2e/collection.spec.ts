@@ -15,6 +15,11 @@ const SPECIMENS = [
   "mandelbulb-march",
 ];
 
+// Every seeded slug, from the generated fixtures.
+const SEEDED: string[] = JSON.parse(
+  readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../src/fixtures/specimens.json"), "utf8")
+).map((s: { slug: string }) => s.slug);
+
 // First-party author handle: AUTHOR_HANDLE in scripts/build-specimen-data.py
 // ('envoy' since 9fb23435; the test still said embody.tools, field 2026-09-11).
 const FIRST_PARTY_HANDLE = "envoy";
@@ -42,7 +47,9 @@ test("homepage renders hero + real featured cards", async ({ page }) => {
   const hrefs = await page.locator('a[href^="/c/"]').evaluateAll((els) =>
     els.map((e) => (e as HTMLAnchorElement).getAttribute("href"))
   );
-  expect(hrefs.some((h) => SPECIMENS.some((s) => h === `/c/${s}`))).toBeTruthy();
+  // the teaser is the 3 newest; seeded rows share one created_at, so the slug tiebreak picks them and any seeded slug
+  // may lead (a new specimen once pushed all of SPECIMENS out, 2026-12-12)
+  expect(hrefs.some((h) => SEEDED.some((s) => h === `/c/${s}`))).toBeTruthy();
   // No abandoned placeholder slugs leaked back in.
   expect(hrefs.some((h) => h?.includes("infinite-zoom-tunnel"))).toBeFalsy();
 });
