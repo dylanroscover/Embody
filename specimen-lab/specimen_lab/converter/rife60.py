@@ -6,6 +6,32 @@ again by decoding the result.
 usage: python -I rife60.py SPEC.json. the spec, written by ConverterExt: src, out, model (the folder with
 flownet_v4.25.pkl and the rife425 package), ffmpeg, pix_fmt, width, height, frames, kept, step [num, den], frames_out.
 prints one json line, the result; an error goes to stderr with exit code 1.
+
+part of LED Converter by Tridant (tridant.io), CC BY 4.0. the model loading, padding, flow-grid and scene-change
+lines are adapted from vs-rife (https://github.com/HolyWu/vs-rife), and the model is hzwer's Practical-RIFE
+(https://github.com/hzwer/Practical-RIFE, MIT, Copyright (c) 2021 hzwer). vs-rife's license:
+
+MIT License
+
+Copyright (c) 2021 HolyWu
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 """
 import hashlib
 import json

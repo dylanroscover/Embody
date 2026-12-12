@@ -1,5 +1,9 @@
 """ConverterExt: the converter's job system on top of its render path.
 
+LED Converter by Tridant (tridant.io). CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/): use, change and
+share it, crediting Tridant.
+
+
 tier 1, promoted: Scan(), ProcessNew(), Stop(), RedeliverLook(look), RedeliverFile(path), Install(), CheckInstall().
 Install sets up the tools (cvt_install) on a worker, and refuses while a run is going, as a run does while it
 installs. a scan cycle scans the
@@ -117,7 +121,8 @@ _PARS = (
     ('Paths', 'Rifeshare', 'Folder', 'RIFE Share', '',
      'Network folder of a rife worker (rife_worker.py) on a machine with a bigger GPU, such as \\\\gpu-box\\rife: '
      'the 60 fps interpolation of walls wider than 3840 px runs there and the 60 fps file comes back here for the LED '
-     'chain. Empty: it runs on this machine with RIFE Python and RIFE Model.', {}),
+     'chain. Empty: it runs on this machine with RIFE Python and RIFE Model. Use a folder only you and the worker '
+     'machine can write: the worker runs the jobs it finds there and its 60 fps files are delivered.', {}),
     ('Run', 'Watch', 'Toggle', 'Watch', False,
      'On: rescan every Watch Interval and process new files once they are stable; while the Destination folder is '
      'missing, each rescan is refused. Stop turns it off.', {}),
@@ -346,20 +351,22 @@ def _analyze(src: str, out: str) -> dict:
             'seconds': round(time.perf_counter() - t0, 2)}
 
 
-def _check(kind: str, src: str, out: str, bits: int, codec: str) -> dict:
-    """qc of a render, or of a foreign file, against its source; a video must be the look's Codec."""
+def _check(kind: str, src: str, out: str, bits: int, codec: str, fps: Optional[int] = None) -> dict:
+    """qc of a render, or of a foreign file, against its source; a video must be the look's Codec, at fps when given
+    (else at its source's rate)."""
     t0 = time.perf_counter()
     spec = cvt_settings.CODECS[codec]
-    qc = (cvt_qc.verify_video(src, out, expect_codec=spec['codec'], expect_color=spec['color'],
+    qc = (cvt_qc.verify_video(src, out, expect_fps=fps, expect_codec=spec['codec'], expect_color=spec['color'],
                               expect_profile=spec['profile']) if kind == 'video'
           else cvt_qc.verify_still(src, out, expect_bits=bits))
     qc['seconds'] = round(time.perf_counter() - t0, 2)
     return qc
 
 
-def _adoptCheck(kind: str, src: str, dest: str, bits: int, codec: str) -> dict:
-    """qc of a foreign destination file, with its stat for the record."""
-    qc = _check(kind, src, dest, bits, codec)
+def _adoptCheck(kind: str, src: str, dest: str, bits: int, codec: str, fps: Optional[int] = None) -> dict:
+    """qc of a foreign destination file against the master, with its stat for the record. a 60 fps delivery is
+    checked at 60 (the master's frames on every other frame); its 60 fps intermediate is gone by now."""
+    qc = _check(kind, src, dest, bits, codec, fps)
     st = os.stat(dest)
     return {'qc': qc, 'output': {'path': dest, 'size': st.st_size, 'mtime': st.st_mtime}}
 
@@ -532,8 +539,8 @@ class ConverterExt:
         the project root's storage (not the comp's, so an exported copy asks again in a new project)."""
         root = op('/')
         asked = root.fetch(_ASKED_KEY, [], search=False)
-        if self._dead or self.ownerComp.path in asked or os.path.isfile(self._settings()['ffmpeg']):
-            return
+        if self._dead or ui.performMode or self.ownerComp.path in asked or os.path.isfile(self._settings()['ffmpeg']):
+            return  # never a modal on a show machine running in perform mode
         root.store(_ASKED_KEY, asked + [self.ownerComp.path])
         choice = ui.messageBox(
             'Converter by Tridant',
@@ -543,7 +550,9 @@ class ConverterExt:
             '  - the RIFE 4.25 model for 60 fps, 24 MB\n\n'
             'Install downloads them into ' + cvt_install.root_folder() + ' and points the Paths page at them. '
             'It needs Windows and an NVIDIA GPU (driver 570 or newer) and takes a few minutes; TouchDesigner keeps '
-            'running meanwhile. You can also do it later with Install on the Install page.',
+            'running meanwhile. You can also do it later with Install on the Install page.\n\n'
+            'Each tool comes under its own license: ffmpeg (gyan.dev full build) GPL v3, PyTorch and numpy BSD, '
+            'RIFE (Practical-RIFE, vs-rife) MIT. The converter itself is CC BY 4.0, by Tridant (tridant.io).',
             buttons=['Later', 'Install'])
         if choice == 1:
             self.Install()
@@ -784,6 +793,9 @@ class ConverterExt:
         missing = [_LABELS[name] for name, needed in need.items() if needed and not s[name]]
         if missing:
             return self._refuse(title, f"set {', '.join(missing)} first (Paths page)", s)
+        if os.path.normcase(os.path.abspath(s['scratch'])) == os.path.normcase(os.path.abspath(s['destination'])):
+            # renders land in scratch under the delivered name: here a redelivery would overwrite a good delivery
+            return self._refuse(title, 'Scratch is the Destination folder: pick another (Paths page)', s)
         tools = [s[name] for name in ('ffmpeg', 'ffprobe') if not os.path.isfile(s[name])]
         if mode != 'scan' and tools:
             return self._refuse(title, f"not found: {', '.join(tools)}: pulse Install on the Install page", s)
@@ -994,9 +1006,13 @@ class ConverterExt:
         a['times'] = {}
         if a['action'] == 'adopt':
             self._stage(a, 'verifying')
-            self._work(_adoptCheck, (it['kind'], it['path'], a['dest'], a['bits'], a['codec']),
+            fps = 60 if it['kind'] == 'video' and a['resolved'].get('Fps', '30') != '30' else None
+            self._work(_adoptCheck, (it['kind'], it['path'], a['dest'], a['bits'], a['codec'], fps),
                        lambda r, e: self._onAdopted(a, r, e))
             return
+        if os.path.normcase(os.path.abspath(a['out'])) == os.path.normcase(os.path.abspath(a['dest'])):
+            # a destinations-table root that is the Scratch folder: the render would overwrite the delivered file
+            return self._fail(a, 'Scratch is this file\'s destination folder: pick another Scratch (Paths page)')
         rec = self._record(a)
         old = rec['source'] or {}
         same = (old.get('size'), old.get('mtime')) == (it['size'], it['mtime'])
@@ -1081,8 +1097,17 @@ class ConverterExt:
                          fps == '60force'))
         if not todo:
             return
-        self._cancelAhead()
-        self._ahead = state = {'stop': False, 'share': share, 'jobs': [], 'errors': [], 'started': set()}
+        prev = self._ahead
+        if self._item and prev['share'] == share:
+            # a later scan cycle mid-run (Watch, Process New): the old thread stops, but its jobs stay queued (one may
+            # be the wall in flight), and the new thread shares its job list and started set, so nothing is cancelled
+            # or sent twice
+            prev['stop'] = True
+            jobs, started = prev['jobs'], prev['started']
+        else:
+            self._cancelAhead()
+            jobs, started = [], set()
+        self._ahead = state = {'stop': False, 'share': share, 'jobs': jobs, 'errors': [], 'started': started}
         threading.Thread(target=_submitAhead, args=(share, todo, state), name='converter rife ahead', daemon=True).start()
         self._logLine(f'  the rife worker at {share} gets the wide walls of {len(todo)} videos ahead, '
                       f'{cvt_retime.AHEAD} at a time')
@@ -1160,7 +1185,11 @@ class ConverterExt:
         """end a running rife60: it would hold the gpu for minutes after a stop."""
         p = self._proc.get('proc')
         if p:
-            p.terminate()
+            try:
+                p.terminate()
+            except OSError as e:  # a remote job's cancel file on a share that went offline: the stop still goes on
+                if self._log:
+                    self._log.line(f'60 fps job not cancelled: {e}')
 
     def _onRendered(self, a: dict, result: dict) -> None:
         if self._dead:

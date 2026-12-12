@@ -20,13 +20,27 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def run_job(root: str, job: str, model: str, ffmpeg: str, runner: str, beat: Callable[[], None] = lambda: None) -> dict:
-    """run one queued job, answer it in done/ and return the answer; beat() marks the worker alive while it runs."""
+    """run one queued job, answer it in done/ and return the answer; beat() marks the worker alive while it runs. a job
+    that cannot run is answered with its error, so one bad file never stops the worker."""
     jid = os.path.splitext(os.path.basename(job))[0]
     work = os.path.join(root, 'taken', jid)
     os.replace(job, work + '.json')  # taken: a rescan never starts it twice
+    try:
+        return _run(root, jid, work, model, ffmpeg, runner, beat)
+    except Exception as e:  # noqa: BLE001 - any failure becomes this job's answer
+        return _answer(root, jid, work, {'error': f'job refused: {type(e).__name__}: {e}'})
+
+
+def _run(root: str, jid: str, work: str, model: str, ffmpeg: str, runner: str, beat: Callable[[], None]) -> dict:
     with open(work + '.json', encoding='utf-8') as f:
         spec = json.load(f)
-    spec.update(src=os.path.join(root, spec['src']), out=os.path.join(root, spec['out']), model=model, ffmpeg=ffmpeg)
+    # paths come from the job id, never from the file: anyone who can write to the share must not choose what this
+    # machine reads or overwrites. the file only names the source's extension.
+    ext = os.path.splitext(str(spec['src']))[1]
+    if not ext[1:].isalnum():
+        raise ValueError(f'bad source extension {ext!r}')
+    spec.update(src=os.path.join(root, 'in', jid + ext), out=os.path.join(root, 'out', jid + '.60fps.mp4'),
+                model=model, ffmpeg=ffmpeg)
     with open(work + '.spec.json', 'w', encoding='utf-8') as f:
         json.dump(spec, f)
     cancel = os.path.join(root, 'jobs', jid + '.cancel')
@@ -50,6 +64,12 @@ def run_job(root: str, job: str, model: str, ffmpeg: str, runner: str, beat: Cal
         answer = json.loads(lines[-1])
     else:
         answer = {'error': why or (_lines(work + '.err') or [f'rife60 exit code {p.returncode}'])[-1]}
+    return _answer(root, jid, work, answer)
+
+
+def _answer(root: str, jid: str, work: str, answer: dict) -> dict:
+    """write the answer to done/ and clear this job's own files."""
+    cancel = os.path.join(root, 'jobs', jid + '.cancel')
     done = os.path.join(root, 'done', jid + '.json')
     with open(done + '.tmp', 'w', encoding='utf-8') as f:
         json.dump(answer, f)

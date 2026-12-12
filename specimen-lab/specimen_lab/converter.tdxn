@@ -86,7 +86,7 @@ custom_pars:
   - name: Rifeshare
     style: Folder
     label: RIFE Share
-    help: 'Network folder of a rife worker (rife_worker.py) on a machine with a bigger GPU, such as \\gpu-box\rife: the 60 fps interpolation of walls wider than 3840 px runs there and the 60 fps file comes back here for the LED chain. Empty: it runs on this machine with RIFE Python and RIFE Model.'
+    help: 'Network folder of a rife worker (rife_worker.py) on a machine with a bigger GPU, such as \\gpu-box\rife: the 60 fps interpolation of walls wider than 3840 px runs there and the 60 fps file comes back here for the LED chain. Empty: it runs on this machine with RIFE Python and RIFE Model. Use a folder only you and the worker machine can write: the worker runs the jobs it finds there and its 60 fps files are delivered.'
   Run:
   - name: Watch
     style: Toggle
@@ -1109,7 +1109,7 @@ annotations:
 - name: annotate1
   mode: annotate
   title: LED chain
-  text: 'moviefilein_src (NVDEC 16-bit fixed, Specify Index) + blue-noise tile -> wide deband: glsl_bandsx16 (the source''s 16x16 box average) -> glsl_bands16 (solve at 1/16 + recentring, bands16) -> glsl_bands4 -> glsl_bands1 (bands, docked under glsl_bandsx16; each level also reads the source) -> deband -> luma -> tensor (1/2 res) and ratio -> final -> null_out -> out1 (the COMP''s output; the writers read null_out). bluenoise_b64 holds the dither''s blue-noise tile, which the extension decodes into the install folder for moviefilein_bluenoise. Each other shader DAT is docked under its GLSL op; ConverterExt.applyUniforms owns the Vectors-page mapping.'
+  text: 'LED Converter by Tridant (tridant.io), CC BY 4.0 (creativecommons.org/licenses/by/4.0): use, change and share it, crediting Tridant. moviefilein_src (NVDEC 16-bit fixed, Specify Index) + blue-noise tile -> wide deband: glsl_bandsx16 (the source''s 16x16 box average) -> glsl_bands16 (solve at 1/16 + recentring, bands16) -> glsl_bands4 -> glsl_bands1 (bands, docked under glsl_bandsx16; each level also reads the source) -> deband -> luma -> tensor (1/2 res) and ratio -> final -> null_out -> out1 (the COMP''s output; the writers read null_out). bluenoise_b64 holds the dither''s blue-noise tile, which the extension decodes into the install folder for moviefilein_bluenoise. Each other shader DAT is docked under its GLSL op; ConverterExt.applyUniforms owns the Vectors-page mapping.'
   position: [-270, -590]
   size: [4070, 850]
   color: [0.45, 0.45, 0.45]

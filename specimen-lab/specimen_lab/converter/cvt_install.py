@@ -36,6 +36,21 @@ FFMPEG_BUILDS = (
 FFMPEG_FILES = ('bin/ffmpeg.exe', 'bin/ffprobe.exe', 'LICENSE', 'README.txt')  # what Install keeps of the zip
 TORCH_INDEX = 'https://download.pytorch.org/whl/cu128'
 TORCH_PINS = {'torch': '2.11.0+cu128', 'numpy': '2.2.6'}
+# every package the environment gets, by version and wheel hash (python 3.11, plus 3.12/3.13 for newer td builds),
+# installed with --require-hashes --only-binary :all: --no-deps: nothing floats and nothing builds from source
+TORCH_LOCK = (
+    ('torch==2.11.0+cu128', ('90ef0c2454e5296a9fb021ddd42252e4ce1abe2c0a4988a173ef90a6cded0bf5', '7c78215c3af4f62e63f2b2e360f1722fc719b0853c7ac22666483d9810613a4c', '6f367e62fd81b75cdf23ca4b75ced834d2db2cf98d1588ac935bde345de9de23',)),
+    ('numpy==2.2.6', ('e8213002e427c69c45a52bbd94163084025f533a55a59d6f9c5b820774ef3303', 'c1f9540be57940698ed329904db803cf7a402f3fc200bfe599334c9bd84a40b2', 'b0544343a702fa80c95ad5d3d608ea3599dd54d4632df855e4c8d24eb6ecfa1c',)),
+    ('filelock==4.5.1', ('45cc800b5371a30a688357e39462584ea36dfacc1409aa6e9fc384de395922aa',)),
+    ('fsspec==2026.9.0', ('8dd6e646e99ea382bd85f97a45e6b526a442d79423a7dc673f1e2756d05fcb5f',)),
+    ('jinja2==3.1.6', ('85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67',)),
+    ('markupsafe==3.0.4', ('fdb4ca07ab75ffadab4a8b135ad59cdbb3156b99310f3d565370da74a15d6bd3', '11935df9bf455ed0c04eb87bcd720f02b1fe5e02128a9430f23aed6f93336fc7', '1f1f9477e174582b0a1b583d60b66e1f2cf5d3fe12cee985e4aedf44766600e5',)),
+    ('mpmath==1.3.0', ('a0b2b9fe80bbcd81a6647ff13108738cfb482d481d826cc0e02f5b35e5c88d2c',)),
+    ('networkx==3.6.1', ('d47fbf302e7d9cbbb9e2555a0d267983d2aa476bac30e90dfbe5669bd57f3762',)),
+    ('sympy==1.14.0', ('e091cc3e99d2141a0ba2847328f5479b05d94a6635cb96148ccb3f34671bd8f5',)),
+    ('setuptools==79.0.1', ('e147c0549f27767ba362f9da434eab9c5dc0045d5304feb602a0af001089fc51',)),  # torch needs it, and a 3.12+ venv comes without
+    ('typing-extensions==4.16.0', ('481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8',)),
+)
 _VSRIFE = 'https://raw.githubusercontent.com/HolyWu/vs-rife/3488617283db7c428a83ba4a19382285da698b6a/'
 RIFE_FILES = (  # path under rife\, url, sha256
     ('flownet_v4.25.pkl', 'https://github.com/HolyWu/vs-rife/releases/download/model/flownet_v4.25.pkl',
@@ -281,9 +296,12 @@ def _do_env(job: dict) -> None:
         r = _run([job['python'], '-I', '-m', 'venv', p['env']], timeout=600)
         if r.returncode:
             raise RuntimeError(f"venv failed: {(r.stderr.strip().splitlines() or ['?'])[-1]}")
+    lock = os.path.join(p['env'], 'requirements.lock')
+    with open(lock, 'w', encoding='utf-8') as f:
+        f.writelines(f"{req} {' '.join('--hash=sha256:' + x for x in hashes)}\n" for req, hashes in TORCH_LOCK)
     args = [p['python'], '-I', '-m', 'pip', 'install', '--disable-pip-version-check', '--no-input', '--no-cache-dir',
             '--progress-bar', 'off', '--index-url', TORCH_INDEX, '--extra-index-url', 'https://pypi.org/simple',
-            *(f'{k}=={v}' for k, v in TORCH_PINS.items())]
+            '--require-hashes', '--only-binary', ':all:', '--no-deps', '-r', lock]
     proc = state['proc'] = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                             stderr=subprocess.STDOUT, encoding='utf-8', errors='replace',
                                             creationflags=_NO_WINDOW)

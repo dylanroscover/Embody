@@ -180,7 +180,7 @@ def run_remote(share: str, spec: dict, holder: dict, poll: float = 2.0, stale: f
     done, queued = on('done', jid + '.json'), on('jobs', jid + '.json')
     holder['proc'] = job_ref = RemoteJob(on('jobs', jid + '.cancel'))
     limit = 300 + 2 * spec['frames_out']  # the worker's own limit (a frame a second) plus the copy back
-    beat, beat_at, taken_at = _heartbeat(share), t0, None
+    beat, beat_at, taken_at = _heartbeat(share), time.perf_counter(), None  # after the copy: it can take minutes
     try:
         while not os.path.exists(done):
             now = time.perf_counter()
