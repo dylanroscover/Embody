@@ -1,5 +1,12 @@
 # Changelog
 
+## v6.3.19
+
+Envoy stays off your frames.
+
+- **The watchdog no longer costs a frame.** Envoy's liveness check connected to its own socket on TouchDesigner's main thread every four seconds, which could hold a frame for 10 ms or more. It now runs on a worker thread, and a dead server is still revived within about ten seconds.
+- **Envoy starts without a freeze.** Starting or restarting Envoy listed the whole system temp folder, which froze TouchDesigner for a second or two on a machine with a large one. It now looks only at its own files. +9 tests.
+
 ## v6.3.16
 
 A fifth pass on issue #209, and a round-trip check on every release.
