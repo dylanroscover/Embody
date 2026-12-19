@@ -567,7 +567,8 @@ def _envoy_settled(embody):
         embody_status = str(embody.par.Status.eval())
     except Exception:
         embody_status = ''
-    if embody_status and embody_status != 'Enabled':
+    if (embody_status and embody_status != 'Enabled'
+            and not _baseline_scanning(embody_status)):
         return False, status
     lowered = status.lower()
     pending = ('starting', 'installing', 'warming', 'restarting', 'reviving')
@@ -583,6 +584,22 @@ def _envoy_settled(embody):
     if lowered.startswith('disabled') and not _envoy_decided():
         return False, status
     return True, status
+
+
+def _baseline_scanning(status) -> bool:
+    """Is this the previous release, still scanning the palette?
+
+    The upgrade leg boots the release before the one under test. That one
+    ships no palette catalog for a TouchDesigner newer than itself and
+    scans the palette in the background first: nine minutes on one run, a
+    third done after thirty on the next (v6.3.19 in 2025.33550,
+    2026-12-19). Its Envoy answers meanwhile and the leg replaces it, so
+    that scan is not waited for. The build under test gets no such pass:
+    it must ship the catalog.
+    """
+    cfg = _read_run_config(project.folder) or {}
+    return (cfg.get('baseline') == 'yes'
+            and str(status).startswith('Scanning palette'))
 
 
 def _envoy_decided() -> bool:
@@ -666,7 +683,7 @@ def _write_ready_flag(attempt=0):
         problems = []
         if embody is None:
             problems.append('Embody COMP not found')
-        if status != 'Enabled':
+        if status != 'Enabled' and not _baseline_scanning(status):
             problems.append(f'Status={status!r} (want Enabled)')
         if 'running' not in envoy_status.lower():
             problems.append(f'Envoy not running: {envoy_status!r}')
@@ -877,11 +894,11 @@ def _exercise_features(attempt=0):
     ext = embody.ext.Embody
 
     def core():
-        assert str(embody.par.Status.eval()) == 'Enabled', \
-            str(embody.par.Status.eval())
+        status = str(embody.par.Status.eval())
+        assert status == 'Enabled' or _baseline_scanning(status), status
         table = ext.Externalizations
         assert table is not None and table.numRows >= 1
-        return 'Status Enabled, table %d rows' % table.numRows
+        return 'Status %s, table %d rows' % (status, table.numRows)
 
     def tdn():
         home = op('/')

@@ -1324,7 +1324,7 @@ The same ownership principle applies when a child COMP is externalized as `.tox`
 
 **Resolution**: On import, the importer creates the COMP shell (name, type, position, parameters, flags) but does not populate its children. `externaltox` is **not** present in the parent `.tdxn`'s parameter dict (on a tracked COMP it is Embody's, and excluded from TDXN export). Instead, the importer stores the `tox_ref` path on the new shell as `_pending_tox_restore` storage, then a post-import phase (`_restoreTOXShells`) sets `externaltox` from that marker and calls `_reloadTox` to load the `.tox` content immediately. This means the `.tox` content is fully restored after import — both for runtime imports (e.g. `import_network` via MCP) and for project-open reconstruction. `ext.Embody.restoreTOXComps` (frame 45) still handles the case where the parent `.tdxn` is not re-imported and the table is the only source.
 
-**No `custom_pars`**: like a `tdn_ref` entry, a `tox_ref` entry records only placement. Reloading a `.tox` with Reload Custom Parameters on (the default, and TDXN never exports it, so a rebuilt shell always has it) replaces the COMP's custom parameters and their values with the file's own (verified on TouchDesigner 2025.33230), so a copy in the parent was overwritten.
+**No `custom_pars`**: like a `tdn_ref` entry, a `tox_ref` entry records only placement. Reloading a `.tox` with Reload Custom Parameters on (the default, and TDXN never exports it, so a rebuilt shell always has it) replaces the COMP's custom parameters and their values with the file's own (verified on build 2025.33230), so a copy in the parent was overwritten.
 
 **TOX vs TDXN, when to use which**:
 

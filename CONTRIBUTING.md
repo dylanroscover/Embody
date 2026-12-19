@@ -58,7 +58,7 @@ bootstrap's own test runs against the starter.
 
 ## Requirements
 
-- **TouchDesigner 2025.33230 or later** (Windows / macOS). Pre-2025 builds
+- **TouchDesigner 2025.33550 or later** (Windows / macOS). Pre-2025 builds
   are not supported and not a goal.
 - **Python**: TouchDesigner's bundled Python. There is no `pyproject.toml`
   or pip package -- Embody ships as a `.tox`, not a Python distribution.

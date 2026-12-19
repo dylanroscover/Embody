@@ -274,6 +274,22 @@ class TestH1StartupStatusTruth(EnvoyLifecycleContractBase):
                          'Start() must be a no-op while a start is in progress')
 
 
+class TestThreadManagerFull(EmbodyTestCase):
+    """Embody holds three standalone threads for good (Envoy's server,
+    Convoy's worker and wake listener) beside the Thread Manager's four pool
+    workers. TouchDesigner 2025.33550 caps the manager at 8 threads, so one
+    more standalone task filled it and the next was refused: a second async
+    export, or an Envoy restart during one."""
+
+    def test_a_standalone_task_gets_a_thread_when_the_manager_is_full(self):
+        tm = op.TDResources.ThreadManager
+        # EnqueueTask counts by this parameter and syncs it again on return
+        tm.par.Runningthreads.val = tm.par.Maxnumberofthreads.eval()
+        thread = tm.EnqueueTask(
+            tm.TDTask(target=lambda: None), standalone=True)
+        self.assertIsNotNone(thread)
+
+
 class TestRepoRootSentinel(EmbodyTestCase):
     """The cached repo root must never hold a non-absolute value.
 

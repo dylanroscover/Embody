@@ -289,6 +289,10 @@ def stage_run(repo, build, out, platform=None, now=None, install_tox=None,
         # A string: the bootstrap's sidecar reader keeps non-empty
         # strings only, so the flag must not be a bool.
         sidecar['convoy_isolated'] = 'yes'
+    if install_tox:
+        # the previous release may still be scanning the palette when it
+        # is replaced (smoke_bootstrap._baseline_scanning)
+        sidecar['baseline'] = 'yes'
     with open(os.path.join(run_dir, 'smoke_run.json'), 'w',
               encoding='utf-8') as f:
         json.dump(sidecar, f, indent=2)

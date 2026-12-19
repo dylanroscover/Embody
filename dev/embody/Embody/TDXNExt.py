@@ -733,12 +733,7 @@ class TDXNExt:
 		# run()-loop, re-armed on every reinit (stale loops self-terminate).
 		self._clip_last_sig = None
 		try:
-			_clip_gen = self.ownerComp.fetch('_clip_watch_gen', 0) + 1
-			self.ownerComp.store('_clip_watch_gen', _clip_gen)
-			# Pending run() calls can outlive COMP replacement during upgrades.
-			run("o = op(%r)\nif o and o.valid: o.ext.TDXN._clipboardWatchTick(%d)" %
-				(self.ownerComp.path, _clip_gen),
-				fromOP=self.ownerComp, delayMilliSeconds=2500)
+			self._armClipboardWatch()
 		except Exception:
 			pass
 
@@ -4398,11 +4393,19 @@ class TDXNExt:
 
 				if value is not None:
 					if p.name in fresh:
-						default = fresh[p.name]
+						differs = self._valuesDiffer(value, fresh[p.name])
+					elif fresh:
+						# a par no fresh operator has: other state added it
+						# (a Line POP's colour attribute adds colour pars to
+						# its points). Nothing says what a rebuild leaves it
+						# at, and par.default did not: the palette histogram's
+						# white line came back black (2025.33550).
+						differs = True
 					else:
-						default = self._serializeValue(
-							self._getCreationDefault(target.opType, p.name, p))
-					if self._valuesDiffer(value, default):
+						differs = self._valuesDiffer(
+							value, self._serializeValue(self._getCreationDefault(
+								target.opType, p.name, p)))
+					if differs:
 						block_data[base_name] = value
 						has_any_nondefault = True
 
@@ -10840,6 +10843,17 @@ class TDXNExt:
 			return unwrap_clipboard(ui.clipboard or '') is not None
 		except Exception:
 			return False
+
+	def _armClipboardWatch(self) -> None:
+		"""Arm the clipboard watcher under a new generation: the clock, not a
+		count, so a COMP swapped in by an update never shares one with the COMP
+		it replaced (EnvoyExt._armWatchdog has the incident)."""
+		gen = max(self.ownerComp.fetch('_clip_watch_gen', 0) + 1, time.time_ns())
+		self.ownerComp.store('_clip_watch_gen', gen)
+		# Pending run() calls can outlive COMP replacement during upgrades.
+		run("o = op(%r)\nif o and o.valid: o.ext.TDXN._clipboardWatchTick(%d)" %
+			(self.ownerComp.path, gen),
+			fromOP=self.ownerComp, delayMilliSeconds=2500)
 
 	def _clipboardWatchTick(self, gen: int = 0) -> None:
 		"""Self-rescheduling clipboard watcher (the no-shortcut paste trigger).

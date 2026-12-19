@@ -7,7 +7,7 @@ Envoy uses a two-thread architecture to bridge the MCP protocol with TouchDesign
 - **Worker thread**: Runs the MCP server (MCP SDK 2.x `MCPServer` with Streamable HTTP transport via uvicorn) — no TouchDesigner imports allowed
 - **Main thread**: Executes all TD operations via `EnvoyExt._onRefresh()` callback
 - **Communication**: `threading.Event` + `Queue` for request/response between threads
-- **Thread management**: Uses `op.TDResources.ThreadManager` (TDTask pattern)
+- **Thread management**: Uses `op.TDResources.ThreadManager` (TDTask pattern). Embody sets its **Strategy on max threads reached** to **Create**, so a full manager still starts Envoy's threads
 
 ```
 ┌──────────────┐  STDIO   ┌──────────────┐  HTTP   ┌──────────────┐  Event+Queue  ┌──────────────┐

@@ -5594,15 +5594,7 @@ class EnvoyExt:
         # fixes). The cooldown now lives in self._last_revive_time (monotonic,
         # instance-only); this unstore just scrubs the obsolete key from old .toes.
         self.ownerComp.unstore('_last_revive_frame')
-        # Tag this armed chain with a monotonic generation (stored on the COMP
-        # so it survives the reinit storm). Only the newest generation's tick
-        # proceeds; the rest exit as stale -- one live loop per save, not ~N.
-        _wd_gen = self.ownerComp.fetch('_watchdog_gen', 0) + 1
-        self.ownerComp.store('_watchdog_gen', _wd_gen)
-        # Pending run() calls can outlive COMP replacement during upgrades.
-        run("o = op(%r)\nif o and o.valid: o.ext.Envoy._watchdogTick(%d)" %
-            (self.ownerComp.path, _wd_gen),
-            delayMilliSeconds=4000)
+        self._armWatchdog()
 
         # If a deferred test run was in progress, unblock the old worker
         # thread so the old server can shut down cleanly (release the port).
@@ -6783,6 +6775,25 @@ class EnvoyExt:
         except Exception as e:
             self._log(f'Convoy loop check skipped: {e}', 'DEBUG')
 
+    def _armWatchdog(self) -> None:
+        """Arm this instance's watchdog loop under a new generation.
+
+        The generation is stored on the COMP so it survives the reinit storm
+        a save produces: only the newest generation's tick proceeds, the
+        rest exit as stale -- one live loop per save, not ~N. It is the
+        clock, not a count: a COMP swapped in by an update counted from 1
+        again, so the old COMP's pending tick carried the same number and
+        kept ticking beside the new loop (4 loops after the smoke's upgrade
+        leg, 2026-12-19). The +1 keeps two reinits apart inside one clock
+        reading.
+        """
+        gen = max(self.ownerComp.fetch('_watchdog_gen', 0) + 1, time.time_ns())
+        self.ownerComp.store('_watchdog_gen', gen)
+        # Pending run() calls can outlive COMP replacement during upgrades.
+        run("o = op(%r)\nif o and o.valid: o.ext.Envoy._watchdogTick(%d)" %
+            (self.ownerComp.path, gen),
+            delayMilliSeconds=4000)
+
     def _watchdogTick(self, gen: int = 0) -> None:
         """Self-healing liveness loop, one per extension instance.
 
@@ -6907,9 +6918,9 @@ class EnvoyExt:
         server yet. A verdict is bound to the (port, server gen) it probed,
         so a restart between two ticks never inherits its predecessor's.
         A tick that lands while a probe is in flight waits for it. An update
-        in place leaves the old COMP's loop ticking too (4 loops after the
-        smoke's upgrade leg, 2026-12-19); replacing the probe on each tick
-        meant no verdict was ever read and a dead server stayed dead.
+        in place left the old COMP's loop ticking too (see _armWatchdog), and
+        replacing the probe on each tick meant no verdict was ever read and
+        a dead server stayed dead (release smoke, 2026-12-19).
         """
         port = getattr(self, '_runtime_port', None)
         if not port:

@@ -53,6 +53,7 @@ def _load(name, relpath):
 _CONVOY = _load("thread_guard_convoy", "convoy/ConvoyExt.py")
 _ENVOY = _load("thread_guard_envoy", "EnvoyExt.py")
 _SETUP = _load("thread_guard_envoy_setup", "envoy_setup.py")
+_TDXN = _load("thread_guard_tdxn", "TDXNExt.py")
 
 _SENTINEL = object()
 
@@ -271,10 +272,10 @@ def test_watchdog_revives_on_the_second_dead_verdict(monkeypatch):
 
 
 def test_ticks_faster_than_the_probe_still_revive(monkeypatch):
-    """An update in place leaves the old COMP's watchdog loop ticking, so a
-    tick can land while a probe is in flight. It must wait for that probe:
-    replacing it starved the verdict and a dead server was never revived
-    (4 loops after the release smoke's upgrade leg, 2026-12-19)."""
+    """An update in place left the old COMP's watchdog loop ticking, so a
+    tick could land while a probe was in flight. It must wait for that
+    probe: replacing it starved the verdict and a dead server was never
+    revived (4 loops after the release smoke's upgrade leg, 2026-12-19)."""
     _listener, port = _port(listening=False)
     fake = _watchdog(port, monkeypatch)
     fake._PROBE_DELAY_S = 0.3
@@ -283,6 +284,87 @@ def test_ticks_faster_than_the_probe_still_revive(monkeypatch):
         fake.tick()
         threading.Event().wait(0.05)
     assert fake.revives == [True]
+
+
+# (module, class, arming method, tick method, storage key) of each run()
+# loop an extension arms from __init__ under a generation stored on the COMP.
+_LOOPS = (
+    (_ENVOY, 'EnvoyExt', '_armWatchdog', '_watchdogTick', '_watchdog_gen'),
+    (_TDXN, 'TDXNExt', '_armClipboardWatch', '_clipboardWatchTick',
+     '_clip_watch_gen'),
+)
+
+
+def _arm(loop, clock, monkeypatch, storage=None):
+    """Arm one loop on a COMP at clock reading `clock`. Returns the fake
+    extension, the COMP's storage and the run() strings it scheduled."""
+    module, cls, arm, _tick, _key = loop
+    storage = {} if storage is None else storage
+    runs = []
+    fake = SimpleNamespace(ownerComp=SimpleNamespace(
+        path='/embody/Embody', store=storage.__setitem__,
+        fetch=lambda key, default=None: storage.get(key, default)))
+    monkeypatch.setattr(module, 'run',
+                        lambda *a, **k: runs.append(a[0]), raising=False)
+    monkeypatch.setattr(time, 'time_ns', lambda: clock)
+    getattr(getattr(module, cls), arm)(fake)
+    return fake, storage, runs
+
+
+def test_a_replaced_comps_loop_is_stale_on_the_new_comp(monkeypatch):
+    """An update in place swaps the COMP, and the old one's pending tick
+    fires on the new one. Both counted their generation from 1, so that
+    tick passed the guard and ran beside the new loop: 4 watchdog and 4
+    clipboard loops after the release smoke's upgrade leg (2026-12-19)."""
+    for loop in _LOOPS:
+        module, cls, _arm_name, tick, key = loop
+        _old, replaced, _ = _arm(loop, 1_000, monkeypatch)
+        new, current, runs = _arm(loop, 2_000, monkeypatch)
+        assert runs[-1].endswith('(%d)' % current[key]), key
+        assert current[key] != replaced[key], key
+        del runs[:]
+        getattr(getattr(module, cls), tick)(new, replaced[key])
+        assert runs == [], key
+
+
+def test_a_reinit_inside_one_clock_reading_still_moves_the_generation(
+        monkeypatch):
+    """A save reinitialises the extension several times within one reading
+    of the clock (~15ms steps on Windows); two of them sharing a
+    generation would be two live loops."""
+    for loop in _LOOPS:
+        key = loop[-1]
+        _fake, storage, _ = _arm(loop, 1_000, monkeypatch)
+        first = storage[key]
+        _arm(loop, 1_000, monkeypatch, storage)
+        assert storage[key] > first, key
+
+
+def test_convoys_generation_is_the_clock_too(monkeypatch):
+    """Convoy's tick counted on from the number its tox stored, as the
+    COMP it replaced had: 3 loops on one generation after the release
+    smoke's upgrade leg (2026-12-19). A kick takes the next one the same
+    way."""
+    stored = {'_convoy_gen': 923}
+    fake = SimpleNamespace(ownerComp=SimpleNamespace(
+        fetch=lambda key, default=None: stored.get(key, default)))
+    monkeypatch.setattr(time, 'time_ns', lambda: 2_000)
+    assert _CONVOY.ConvoyExt._nextGen(fake) == 2_000
+    stored['_convoy_gen'] = 2_000
+    assert _CONVOY.ConvoyExt._nextGen(fake) == 2_001
+
+
+def test_every_scan_step_is_one_a_new_instance_stops():
+    """CatalogManagerExt._stopReplacedScans cancels by run() string, so a
+    scan step missing from _SCAN_RUNS outlives the instance that queued
+    it."""
+    import re
+    src = (_EMBODY / 'CatalogManagerExt.py').read_text(encoding='utf-8')
+    block = re.search(r'_SCAN_RUNS = frozenset\(\((.*?)\)\)', src, re.S)
+    assert block, 'CatalogManagerExt._SCAN_RUNS is gone'
+    listed = set(re.findall(r"'([^']+)'", block.group(1)))
+    queued = set(re.findall(r"\brun\('(args\[0\]\.[^']+)', self", src))
+    assert queued and queued <= listed, sorted(queued - listed)
 
 
 def test_a_verdict_on_a_replaced_server_is_dropped(monkeypatch):

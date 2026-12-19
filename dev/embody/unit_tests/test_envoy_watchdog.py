@@ -205,8 +205,8 @@ class TestWatchdogArming(EnvoyWatchdogBase):
                 f'EnvoyExt must expose a callable {name}')
 
     def test_init_armed_watchdog_generation(self):
-        # __init__ does fetch('_watchdog_gen', 0) + 1, store(...). Whatever the
-        # live count, it must be a positive int -- proof the loop was armed.
+        # __init__ stores a new generation on the COMP. Whatever its value, it
+        # must be a positive int -- proof the loop was armed.
         gen = self.embody.fetch('_watchdog_gen', 0)
         self.assertIsInstance(gen, int)
         self.assertGreater(gen, 0,

@@ -1511,6 +1511,21 @@ class TestTDXNRoundtripFidelity(EmbodyTestCase):
             [0.5, 0, 0, 0])
         self._assert_same_network(src, dst)
 
+    def test_a_block_par_another_sequence_adds_is_always_written(self):
+        """A Line POP's colour attribute, an 'attr' block, adds colour pars
+        to its 'pt' blocks. No fresh operator has them to compare with, and
+        par.default is not what a rebuild leaves: the palette histogram's
+        line, loaded white with a white default, was left out and came back
+        black (2025.33550, 2026-12-19)."""
+        src = self.sandbox.create(baseCOMP, 'attr_src')
+        src.create(linePOP, 'line1').par.attr0name = 'color'
+        exported = self.embody.ext.TDXN.ExportNetwork(
+            root_path=src.path, output_file=None,
+            interactive=False)['tdn']['operators'][0]
+        self.assertEqual(sorted(exported['sequences']['pt'][0]),
+                         ['colora', 'colorb', 'colorg', 'colorr'])
+        self._assert_same_network(src, self._roundtrip(src))
+
     def test_a_companion_keeps_the_viewer_flag_its_author_set(self):
         """TD makes a GLSL TOP's docked DATs with their viewer on, a text
         DAT with it off: judged as a text DAT, 'off' was never written."""

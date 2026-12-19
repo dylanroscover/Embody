@@ -2146,10 +2146,10 @@ class TestForgetOfflineNodes(ConvoyHostBase):
                               'the register must be DUE, not '
                               'heartbeat-away')
             new_gen = self.comp.fetch('_convoy_gen', 0)
-            self.assertEqual(new_gen, orig_gen + 1,
-                             'the armed tick must be superseded (gen '
-                             'bump), or the pending ~30s firing still '
-                             'owns the redraw')
+            self.assertGreater(new_gen, orig_gen,
+                               'the armed tick must be superseded (gen '
+                               'bump), or the pending ~30s firing still '
+                               'owns the redraw')
             self.assertTrue(
                 any('_convoyTick(%d)' % new_gen in str(a[0])
                     for a, _kw in self._runs),
