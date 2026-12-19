@@ -30,6 +30,9 @@ Coverage:
     revive.
   - _probeAlive against a real stdlib socket listener: open -> True, closed ->
     False, None port -> True.
+  - The tick reads _probeVerdict (the off-thread probe's last result) and
+    never calls _probeAlive itself; that contract is pinned off-TD in
+    test_thread_safety_guards.py.
   - _findAvailablePort fast path + force-free branch with monkeypatched helpers;
     bind-probe vs zombie-held ports (bound but dead -- connects refused, bind
     blocked) and the recent-bind-failure blacklist (record on pre-bind death,
@@ -117,6 +120,7 @@ class EnvoyWatchdogBase(EmbodyTestCase):
             '_startingTicks': getattr(self.envoy, '_startingTicks', 0),
             '_starting': getattr(self.envoy, '_starting', False),
             '_runtime_port': getattr(self.envoy, '_runtime_port', None),
+            '_probe': getattr(self.envoy, '_probe', None),
             '_last_revive_time': getattr(self.envoy, '_last_revive_time', 0.0),
         }
         self._saved_enable = comp.par.Envoyenable.eval()
@@ -193,7 +197,8 @@ class TestWatchdogArming(EnvoyWatchdogBase):
     """The watchdog methods exist and __init__ armed a positive generation."""
 
     def test_watchdog_methods_exist(self):
-        for name in ('_watchdogTick', '_probeAlive', '_reviveDeadServer',
+        for name in ('_watchdogTick', '_probeAlive', '_probeVerdict',
+                     '_reviveDeadServer',
                      '_findAvailablePort'):
             self.assertTrue(
                 callable(getattr(self.envoy, name, None)),
@@ -375,7 +380,7 @@ class TestWatchdogReviveWhenDown(EnvoyWatchdogBase):
         self.embody.store('envoy_running', True)
         self.envoy._starting = False
         self.envoy._deadTicks = 1            # one short of the >=2 threshold
-        self._patch(self.envoy, '_probeAlive', lambda: False)
+        self._patch(self.envoy, '_probeVerdict', lambda: False)
 
         self.envoy._watchdogTick(live_gen)
 
@@ -393,7 +398,7 @@ class TestWatchdogReviveWhenDown(EnvoyWatchdogBase):
         self.embody.store('envoy_running', True)
         self.envoy._starting = False
         self.envoy._deadTicks = 0            # first dead tick: increments to 1
-        self._patch(self.envoy, '_probeAlive', lambda: False)
+        self._patch(self.envoy, '_probeVerdict', lambda: False)
 
         self.envoy._watchdogTick(live_gen)
 
@@ -411,7 +416,7 @@ class TestWatchdogReviveWhenDown(EnvoyWatchdogBase):
         self.embody.store('envoy_running', True)
         self.envoy._starting = False
         self.envoy._deadTicks = 1
-        self._patch(self.envoy, '_probeAlive', lambda: True)
+        self._patch(self.envoy, '_probeVerdict', lambda: True)
 
         self.envoy._watchdogTick(live_gen)
 
@@ -429,7 +434,7 @@ class TestWatchdogReviveWhenDown(EnvoyWatchdogBase):
         self.envoy._deadTicks = 5
         self.envoy._startingTicks = 3
         # Probe must NOT even be consulted on the disabled branch.
-        self._patch(self.envoy, '_probeAlive',
+        self._patch(self.envoy, '_probeVerdict',
                     lambda: (_ for _ in ()).throw(
                         AssertionError('probe must not run while disabled')))
 
@@ -454,7 +459,7 @@ class TestWatchdogReviveWhenDown(EnvoyWatchdogBase):
         self.embody.par.Envoystatus = 'Installing deps... (one-time)'
         self.envoy._deadTicks = 4
         self.envoy._startingTicks = 2
-        self._patch(self.envoy, '_probeAlive',
+        self._patch(self.envoy, '_probeVerdict',
                     lambda: (_ for _ in ()).throw(
                         AssertionError('probe must not run while installing')))
 
@@ -481,7 +486,7 @@ class TestWatchdogReviveWhenDown(EnvoyWatchdogBase):
         self.embody.store('envoy_running', True)
         self.envoy._starting = False
         self.envoy._deadTicks = 1                              # one short of >=2
-        self._patch(self.envoy, '_probeAlive', lambda: False)  # socket dead
+        self._patch(self.envoy, '_probeVerdict', lambda: False)  # socket dead
 
         self.envoy._watchdogTick(live_gen)
 
@@ -504,7 +509,7 @@ class TestWatchdogReviveWhenDown(EnvoyWatchdogBase):
         self.envoy._starting = False
         self.envoy._deadTicks = 1            # would revive on the next dead tick
         self.envoy._startingTicks = 0
-        self._patch(self.envoy, '_probeAlive',
+        self._patch(self.envoy, '_probeVerdict',
                     lambda: (_ for _ in ()).throw(
                         AssertionError('probe must not run while preparing')))
 
@@ -579,7 +584,7 @@ class TestWatchdogPerformMode(EnvoyWatchdogBase):
         self.envoy._starting = False
         self.envoy._deadTicks = 1                # one short of the >=2 threshold
         self.envoy._startingTicks = 3
-        self._patch(self.envoy, '_probeAlive',
+        self._patch(self.envoy, '_probeVerdict',
                     lambda: (_ for _ in ()).throw(
                         AssertionError('probe must not run during Perform Mode')))
 
@@ -635,7 +640,7 @@ class TestWatchdogPerformMode(EnvoyWatchdogBase):
         self.embody.store('envoy_running', True)
         self.envoy._starting = False
         self.envoy._deadTicks = 1                # one short of the >=2 threshold
-        self._patch(self.envoy, '_probeAlive', lambda: False)
+        self._patch(self.envoy, '_probeVerdict', lambda: False)
 
         self.envoy._watchdogTick(live_gen)
 
@@ -693,7 +698,7 @@ class TestWatchdogPerformMode(EnvoyWatchdogBase):
         self.embody.store('envoy_running', True)
         self.envoy._starting = False
         self.envoy._deadTicks = 0
-        self._patch(self.envoy, '_probeAlive', lambda: False)
+        self._patch(self.envoy, '_probeVerdict', lambda: False)
 
         self.envoy._watchdogTick(live_gen)       # performing -> idle
         self.assertEqual(len(self._revives), 0)
@@ -920,6 +925,22 @@ class TestProbeAlive(EnvoyWatchdogBase):
         self.assertTrue(
             self.envoy._probeAlive(),
             'A None _runtime_port must probe True (never restart on missing info)')
+
+    def test_probe_verdict_lands_from_the_worker(self):
+        # The real off-thread path the tick reads, on the live instance.
+        self.envoy._runtime_port = self._open_listener()
+        self.envoy._probe = None
+        self.assertIsNone(
+            self.envoy._probeVerdict(),
+            'The first call has no verdict yet; it only starts the probe')
+        deadline = time.monotonic() + 10
+        while self.envoy._probe['alive'] is None:
+            self.assertLess(time.monotonic(), deadline,
+                            'The probe worker never published')
+            time.sleep(0.01)
+        self.assertTrue(
+            self.envoy._probeVerdict(),
+            'The next call must return what the worker found')
 
 
 class TestFindAvailablePort(EnvoyWatchdogBase):

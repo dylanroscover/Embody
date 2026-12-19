@@ -31,7 +31,7 @@ from . import _probe as P
 
 _UP_S = 120.0        # ceiling for "Envoy is listening again"
 _DOWN_S = 60.0       # ceiling for "the old socket is gone"
-_REVIVE_S = 180.0    # watchdog: ~8s of dead ticks + an 18-frame Start
+_REVIVE_S = 180.0    # watchdog: ~8-12s of dead ticks + an 18-frame Start
 _MIN_S = 300.0       # under this much run budget, break nothing
 
 _GARBAGE = '{"instances": not-json,,, ]]] corrupted by the smoke faults leg\n'

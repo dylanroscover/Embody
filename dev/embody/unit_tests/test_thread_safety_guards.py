@@ -1,6 +1,6 @@
 """Runtime thread-safety guards from the 2026-08-17 Derivative advisory.
 
-Two guards, both TD-import-free by construction and therefore testable on
+Three guards, all TD-import-free by construction and therefore testable on
 the same windows+macos matrix as the other pure suites:
 
 - ConvoyExt._submitSiblingApi refuses off-main callers. The sibling API
@@ -11,6 +11,10 @@ the same windows+macos matrix as the other pure suites:
 - EnvoyExt's worker-log buffer (_queueWorkerLog / _WORKER_LOG_LINES):
   worker threads buffer diagnostics instead of print()ing into TD's
   Textport-backed stdout; the buffer is bounded and drained main-thread.
+- EnvoyExt's liveness watchdog never connects on the thread that ticks it.
+  The tick runs on TD's main thread every 4s and its socket probe stalled
+  a frame there (reported 2026-12-18), so a worker probes and a later tick
+  reads the verdict.
 
 The guard does `import td` explicitly (the bare name is not reliably
 bound in an extension namespace); under pytest that import fails, and the
@@ -23,7 +27,10 @@ inside TD.
 from __future__ import annotations
 
 import importlib.util
+import socket
 import sys
+import threading
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -139,3 +146,108 @@ def test_worker_log_buffer_is_bounded():
     # Oldest lines fall off the front; the newest survive.
     assert _ENVOY._WORKER_LOG_LINES[-1] == ('WARNING', 'line 499')
     _ENVOY._WORKER_LOG_LINES.clear()
+
+
+# --- EnvoyExt watchdog socket probe ----------------------------------------
+
+def _port(listening):
+    """(listener, port) on loopback; the listener is closed when not wanted."""
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener.bind(('127.0.0.1', 0))
+    listener.listen(1)
+    port = listener.getsockname()[1]
+    if not listening:
+        listener.close()
+    return listener, port
+
+
+def _record_connects(monkeypatch):
+    """Thread ident of every socket.connect from here on."""
+    connects = []
+
+    class Recording(socket.socket):
+        def connect(self, address):
+            connects.append(threading.get_ident())
+            return super().connect(address)
+
+    monkeypatch.setattr(socket, 'socket', Recording)
+    return connects
+
+
+def _watchdog(port, monkeypatch):
+    """EnvoyExt's watchdog on a fake self: enabled, settled on a 'Running'
+    status, armed with generation 0. tick() is one _watchdogTick."""
+    envoy = _ENVOY.EnvoyExt
+    fake = SimpleNamespace(
+        _server_gen=1, _runtime_port=port, _probe=None,
+        _deadTicks=0, _startingTicks=0, revives=[],
+        _checkConvoyLoop=lambda: None,
+        _healStrandedTestStatus=lambda: None,
+        _performModeActive=lambda: False,
+        _log=lambda message, level='INFO': None)
+    fake._reviveDeadServer = fake.revives.append
+    fake._probeAlive = lambda port=None: envoy._probeAlive(fake, port)
+    fake._probeVerdict = lambda: envoy._probeVerdict(fake)
+    fake.tick = lambda: envoy._watchdogTick(fake)
+    fake.ownerComp = SimpleNamespace(
+        path='/embody/Embody',
+        ext=SimpleNamespace(Envoy=fake),
+        par=SimpleNamespace(
+            Envoyenable=SimpleNamespace(eval=lambda: True),
+            Envoystatus=SimpleNamespace(
+                eval=lambda: f'Running on port {port}')),
+        fetch=lambda key, default=None: (
+            True if key == 'envoy_running' else default))
+    monkeypatch.setattr(_ENVOY, 'run', lambda *a, **k: None, raising=False)
+    return fake
+
+
+def _land(fake):
+    """Wait for the probe the last tick started to publish its verdict."""
+    deadline = time.monotonic() + 10
+    while fake._probe['alive'] is None:
+        assert time.monotonic() < deadline, 'the probe never published'
+        time.sleep(0.01)
+
+
+def test_watchdog_tick_never_connects_on_its_own_thread(monkeypatch):
+    listener, port = _port(listening=True)
+    connects = _record_connects(monkeypatch)
+    fake = _watchdog(port, monkeypatch)
+    try:
+        fake.tick()
+        assert threading.get_ident() not in connects
+        _land(fake)
+        fake.tick()
+        _land(fake)
+    finally:
+        listener.close()
+    assert len(connects) == 2
+    assert threading.get_ident() not in connects
+    assert fake._deadTicks == 0 and fake.revives == []
+
+
+def test_watchdog_revives_on_the_second_dead_verdict(monkeypatch):
+    _listener, port = _port(listening=False)
+    fake = _watchdog(port, monkeypatch)
+    fake.tick()
+    assert fake._deadTicks == 0, 'no verdict yet is not a dead tick'
+    _land(fake)
+    fake.tick()
+    assert fake._deadTicks == 1 and fake.revives == []
+    _land(fake)
+    fake.tick()
+    assert fake.revives == [True]
+    assert fake._deadTicks == 0
+
+
+def test_a_verdict_on_a_replaced_server_is_dropped(monkeypatch):
+    """A restart that completes between two ticks must not inherit the dead
+    verdict probed against the server it replaced."""
+    _listener, port = _port(listening=False)
+    fake = _watchdog(port, monkeypatch)
+    fake.tick()
+    _land(fake)
+    fake._server_gen += 1
+    fake.tick()
+    assert fake._deadTicks == 0
