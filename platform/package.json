@@ -14,5 +14,8 @@
     "build": "npm run --workspaces --if-present build",
     "test": "npm run --workspaces --if-present test",
     "typecheck": "npm run --workspaces --if-present typecheck"
+  },
+  "overrides": {
+    "css-what": "^8.1.0"
   }
 }
