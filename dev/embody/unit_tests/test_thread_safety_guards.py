@@ -1,6 +1,6 @@
 """Runtime thread-safety guards from the 2026-08-17 Derivative advisory.
 
-Three guards, all TD-import-free by construction and therefore testable on
+Four guards, all TD-import-free by construction and therefore testable on
 the same windows+macos matrix as the other pure suites:
 
 - ConvoyExt._submitSiblingApi refuses off-main callers. The sibling API
@@ -15,6 +15,10 @@ the same windows+macos matrix as the other pure suites:
   The tick runs on TD's main thread every 4s and its socket probe stalled
   a frame there (reported 2026-12-18), so a worker probes and a later tick
   reads the verdict.
+- envoy_setup.cleanup_temp_files never lists the whole temp folder on
+  Windows. It runs on TD's main thread at every Envoy start, and listing
+  a temp folder of 87k entries froze one frame for ~2s (measured
+  2026-12-18).
 
 The guard does `import td` explicitly (the bare name is not reliably
 bound in an extension namespace); under pytest that import fails, and the
@@ -27,6 +31,7 @@ inside TD.
 from __future__ import annotations
 
 import importlib.util
+import os
 import socket
 import sys
 import threading
@@ -47,6 +52,7 @@ def _load(name, relpath):
 
 _CONVOY = _load("thread_guard_convoy", "convoy/ConvoyExt.py")
 _ENVOY = _load("thread_guard_envoy", "EnvoyExt.py")
+_SETUP = _load("thread_guard_envoy_setup", "envoy_setup.py")
 
 _SENTINEL = object()
 
@@ -180,7 +186,7 @@ def _watchdog(port, monkeypatch):
     envoy = _ENVOY.EnvoyExt
     fake = SimpleNamespace(
         _server_gen=1, _runtime_port=port, _probe=None,
-        _deadTicks=0, _startingTicks=0, revives=[],
+        _deadTicks=0, _startingTicks=0, revives=[], _PROBE_DELAY_S=0,
         _checkConvoyLoop=lambda: None,
         _healStrandedTestStatus=lambda: None,
         _performModeActive=lambda: False,
@@ -207,7 +213,7 @@ def _land(fake):
     deadline = time.monotonic() + 10
     while fake._probe['alive'] is None:
         assert time.monotonic() < deadline, 'the probe never published'
-        time.sleep(0.01)
+        threading.Event().wait(0.01)
 
 
 def test_watchdog_tick_never_connects_on_its_own_thread(monkeypatch):
@@ -225,6 +231,29 @@ def test_watchdog_tick_never_connects_on_its_own_thread(monkeypatch):
     assert len(connects) == 2
     assert threading.get_ident() not in connects
     assert fake._deadTicks == 0 and fake.revives == []
+
+
+def test_watchdog_probe_waits_out_the_tick_before_it_connects(monkeypatch):
+    """The verdict a tick reads must be fresh, not a tick old: the worker
+    sleeps until just before the next tick, then probes."""
+    listener, port = _port(listening=True)
+    fake = _watchdog(port, monkeypatch)
+    fake._PROBE_DELAY_S = _ENVOY.EnvoyExt._PROBE_DELAY_S
+    order = []
+    probe = fake._probeAlive
+    fake._probeAlive = lambda port=None: (
+        order.append('probe'), probe(port))[1]
+    # an earlier test's worker may still be on its zero-length sleep
+    monkeypatch.setattr(_ENVOY.time, 'sleep',
+                        lambda seconds: seconds and order.append(seconds))
+    try:
+        fake.tick()
+        _land(fake)
+    finally:
+        listener.close()
+    assert order == [_ENVOY.EnvoyExt._PROBE_DELAY_S, 'probe']
+    # one tick is 4s and a probe gives up after 0.25s
+    assert 3.0 <= _ENVOY.EnvoyExt._PROBE_DELAY_S <= 3.7
 
 
 def test_watchdog_revives_on_the_second_dead_verdict(monkeypatch):
@@ -251,3 +280,61 @@ def test_a_verdict_on_a_replaced_server_is_dropped(monkeypatch):
     fake._server_gen += 1
     fake.tick()
     assert fake._deadTicks == 0
+
+
+# --- envoy_setup temp-file cleanup -----------------------------------------
+
+def _stale_temp(tmp_path, monkeypatch):
+    """A temp folder holding stale and fresh files, and a fake ext that
+    records its log lines."""
+    day = 86400
+    now = time.time()
+    ages = {
+        'envoy_capture_stale.png': 2 * day,
+        'envoy_query_network_stale.json': 2 * day,
+        'envoy_capture_fresh.png': 60,
+        'envoy_bridge_stale.log': 2 * day,      # not an offload label
+        'unrelated_stale.txt': 2 * day,
+    }
+    for name, age in ages.items():
+        path = tmp_path / name
+        path.write_text('x', encoding='utf-8')
+        os.utime(path, (now - age, now - age))
+    monkeypatch.setattr(_SETUP.tempfile, 'gettempdir', lambda: str(tmp_path))
+    logged = []
+    fake = SimpleNamespace(
+        _log=lambda message, level='INFO': logged.append((level, message)))
+    return fake, logged
+
+
+def test_temp_cleanup_removes_only_stale_envoy_files(tmp_path, monkeypatch):
+    fake, logged = _stale_temp(tmp_path, monkeypatch)
+    _SETUP.cleanup_temp_files(fake)
+    assert sorted(p.name for p in tmp_path.iterdir()) == [
+        'envoy_bridge_stale.log', 'envoy_capture_fresh.png',
+        'unrelated_stale.txt']
+    assert logged == [('DEBUG', 'Cleaned up 2 stale Envoy temp file(s)')]
+
+
+def test_temp_cleanup_never_lists_the_whole_folder_on_windows(
+        tmp_path, monkeypatch):
+    if sys.platform != 'win32':
+        return      # the prefix query is the Windows path
+    fake, _logged = _stale_temp(tmp_path, monkeypatch)
+
+    def listed(*_args, **_kwargs):
+        raise AssertionError('listed the whole temp folder')
+
+    monkeypatch.setattr(os, 'scandir', listed)
+    monkeypatch.setattr(os, 'listdir', listed)
+    _SETUP.cleanup_temp_files(fake)
+    assert not (tmp_path / 'envoy_capture_stale.png').exists()
+    assert (tmp_path / 'envoy_capture_fresh.png').exists()
+
+
+def test_temp_names_returns_only_the_prefix(tmp_path):
+    for name in ('envoy_a', 'envoy_b.json', 'other_envoy_c', 'x'):
+        (tmp_path / name).write_text('x', encoding='utf-8')
+    assert sorted(_SETUP._temp_names(str(tmp_path), 'envoy_')) == [
+        'envoy_a', 'envoy_b.json']
+    assert _SETUP._temp_names(str(tmp_path / 'missing'), 'envoy_') == []

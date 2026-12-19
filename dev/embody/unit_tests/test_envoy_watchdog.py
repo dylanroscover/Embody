@@ -930,6 +930,7 @@ class TestProbeAlive(EnvoyWatchdogBase):
         # The real off-thread path the tick reads, on the live instance.
         self.envoy._runtime_port = self._open_listener()
         self.envoy._probe = None
+        self._patch(self.envoy, '_PROBE_DELAY_S', 0)
         self.assertIsNone(
             self.envoy._probeVerdict(),
             'The first call has no verdict yet; it only starts the probe')

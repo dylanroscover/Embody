@@ -29,6 +29,7 @@ its first argument (except the two former @staticmethods, which stay pure).
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -2202,25 +2203,64 @@ def retire_tdxn_diff_driver(ext, target_dir):
 
 def cleanup_temp_files(ext):
     """Remove stale Envoy temp files (captures, offloaded responses) from /tmp.
-    Deletes files older than 24 hours matching envoy_* patterns."""
-    import glob
-    import os
-
+    Deletes files older than 24 hours under the offload labels."""
     tmp = tempfile.gettempdir()
     # one per label EnvoyExt._maybe_offload_to_file is called with, plus
     # captures; explicit names, never envoy_* (other tools share /tmp).
-    patterns = [os.path.join(tmp, 'envoy_%s_*' % label) for label in (
+    prefixes = tuple('envoy_%s_' % label for label in (
         'capture', 'query_network', 'get_op', 'get_chop_data',
-        'get_pop_data', 'get_network_layout')]
+        'get_pop_data', 'get_network_layout'))
     cutoff = time.time() - 86400  # 24 hours ago
     removed = 0
-    for pattern in patterns:
-        for path in glob.glob(pattern):
-            try:
-                if os.path.getmtime(path) < cutoff:
-                    os.remove(path)
-                    removed += 1
-            except OSError:
-                pass
+    for name in _temp_names(tmp, 'envoy_'):
+        if not name.startswith(prefixes):
+            continue
+        path = os.path.join(tmp, name)
+        try:
+            if os.path.getmtime(path) < cutoff:
+                os.remove(path)
+                removed += 1
+        except OSError:
+            pass
     if removed:
         ext._log(f'Cleaned up {removed} stale Envoy temp file(s)', 'DEBUG')
+
+
+def _temp_names(folder, prefix):
+    """Names in folder that start with prefix. On Windows the filesystem
+    filters them: this runs on TD's main thread at every Envoy start, and
+    listing a temp folder of 87k entries from Python froze that frame for
+    ~2s (1.5ms this way, measured 2026-12-18). A worker is no way out: the
+    same listing ran 45s+ on one in a live TD."""
+    if sys.platform != 'win32':
+        try:
+            return [name for name in os.listdir(folder)
+                    if name.startswith(prefix)]
+        except OSError:
+            return []
+    import ctypes
+    from ctypes import wintypes
+    # a private kernel32 instance, for the reason given in is_pid_alive
+    kernel32 = ctypes.WinDLL('kernel32')
+    kernel32.FindFirstFileW.restype = wintypes.HANDLE
+    kernel32.FindFirstFileW.argtypes = [
+        wintypes.LPCWSTR, ctypes.POINTER(wintypes.WIN32_FIND_DATAW)]
+    kernel32.FindNextFileW.argtypes = [
+        wintypes.HANDLE, ctypes.POINTER(wintypes.WIN32_FIND_DATAW)]
+    kernel32.FindClose.argtypes = [wintypes.HANDLE]
+    found = wintypes.WIN32_FIND_DATAW()
+    handle = kernel32.FindFirstFileW(
+        os.path.join(folder, prefix + '*'), ctypes.byref(found))
+    if handle == wintypes.HANDLE(-1).value:
+        return []
+    names = []
+    try:
+        while True:
+            # the pattern also matches 8.3 short names
+            if found.cFileName.startswith(prefix):
+                names.append(found.cFileName)
+            if not kernel32.FindNextFileW(handle, ctypes.byref(found)):
+                break
+    finally:
+        kernel32.FindClose(handle)
+    return names

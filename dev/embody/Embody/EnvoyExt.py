@@ -6864,10 +6864,8 @@ class EnvoyExt:
             else:
                 # Settled + enabled, INCLUDING a stale 'Running on port N' left
                 # after a save killed the worker without updating the status (the
-                # exact 6.36/6.37 wedge): probe the real socket. Two dead
-                # verdicts in a row -> revive, ~8-12s after the socket died (a
-                # verdict is read one tick after its probe starts).
-                # _init_complete is intentionally NOT consulted here.
+                # exact 6.36/6.37 wedge): probe the real socket. Dead for ~8s ->
+                # revive. _init_complete is intentionally NOT consulted here.
                 self._startingTicks = 0
                 running = self.ownerComp.fetch('envoy_running', False)
                 alive = self._probeVerdict() if running else False
@@ -6877,7 +6875,7 @@ class EnvoyExt:
                     self._deadTicks = 0
                 else:
                     self._deadTicks += 1
-                    if self._deadTicks >= 2:     # enabled-but-down -> revive
+                    if self._deadTicks >= 2:     # ~8s enabled-but-down -> revive
                         self._deadTicks = 0
                         self._log(
                             f'Watchdog: enabled but socket dead (status '
@@ -6896,12 +6894,16 @@ class EnvoyExt:
             (self.ownerComp.path, gen),
             fromOP=self.ownerComp, delayMilliSeconds=4000)
 
+    # The probe worker sleeps this long, so its verdict is ~0.5s old when the
+    # next tick reads it. Must stay under the 4s tick less the 0.25s timeout.
+    _PROBE_DELAY_S = 3.5
+
     def _probeVerdict(self) -> Optional[bool]:
         """The watchdog's socket verdict, without blocking the main thread.
 
-        Returns what the probe started by the previous tick found, then starts
-        the next on a worker. The connect itself stalled a frame (10ms+ on a
-        healthy listener, reported 2026-12-18). None = no verdict for this
+        Returns what the worker started by the previous tick found, then
+        starts the next. The connect itself stalled a frame (10.8ms on a
+        healthy listener, measured 2026-12-18). None = no verdict for this
         server yet. A verdict is bound to the (port, server gen) it probed,
         so a restart between two ticks never inherits its predecessor's.
         """
@@ -6911,9 +6913,11 @@ class EnvoyExt:
         key = (port, self._server_gen)
         last, self._probe = self._probe, None
         probe = {'key': key, 'alive': None}
+        delay = self._PROBE_DELAY_S
 
         def worker():
             # Atomic publish; touches no TD object.
+            time.sleep(delay)
             probe['alive'] = self._probeAlive(port)
 
         Thread(target=worker, daemon=True).start()
