@@ -1532,8 +1532,8 @@ class TestTickHygiene(ConvoyExtBase):
         self.comp.store('_convoy_gen', 42)
         self.convoy._last_tick_at = time.monotonic() - 10000
         self.assertTrue(self.convoy.ensureTickAlive())
-        self.assertEqual(self.comp.fetch('_convoy_gen', 0), 43,
-                         'a revive is a kick: a fresh generation is armed')
+        self.assertGreater(self.comp.fetch('_convoy_gen', 0), 42,
+                           'a revive is a kick: a fresh generation is armed')
         self.assertLen(self._tickReschedules(), 1)
         # the stamp is reset by the revive, so the next check is quiet
         self.assertFalse(self.convoy.ensureTickAlive())

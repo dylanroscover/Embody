@@ -573,13 +573,22 @@ class _Upgrade:
                            f'indistinguishable from inside; the swap is '
                            f'pinned by the op id and the sentinel instead')
 
-    def _health(self, step, state):
+    @staticmethod
+    def _old_build_ok(status):
+        """The previous release may still be scanning the palette: it ships
+        no catalog for a TouchDesigner newer than itself
+        (smoke_bootstrap._baseline_scanning has the incident)."""
+        return (status == 'Enabled'
+                or str(status).startswith('Scanning palette'))
+
+    def _health(self, step, state, old=False):
         """Envoy and Status settle a beat after the probe answers -- EnvoyExt
         writes 'Running on port N' only once the bind is confirmed, and a
         watchdog revive can land after a swap -- so the predicate polls like
         every other read instead of hard-failing one sample."""
         def healthy(s):
-            return (s['status'] == 'Enabled'
+            return ((self._old_build_ok(s['status']) if old
+                     else s['status'] == 'Enabled')
                     and s['envoy'] == f'Running on port {self.port}')
 
         if not healthy(state):
@@ -686,7 +695,7 @@ class _Upgrade:
         self._check('rollback_identity', rolled['fingerprint'] == self.fp_old,
                     f"extension sources {rolled['fingerprint'][:12]}... == the "
                     f"pre-update {self.fp_old[:12]}...")
-        self._health('rollback_health', rolled)
+        self._health('rollback_health', rolled, old=True)
         return rolled
 
     # ---- the leg ---------------------------------------------------------
@@ -709,7 +718,7 @@ class _Upgrade:
         ext_before = self._tool('get_externalizations', {}, 'count')
         self._check('installed_version',
                     state['version'] == self.old
-                    and state['status'] == 'Enabled',
+                    and self._old_build_ok(state['status']),
                     f"Version={state['version']} (want {self.old}) "
                     f"Status={state['status']} "
                     f"Updatestatus={state['update_status']!r} "

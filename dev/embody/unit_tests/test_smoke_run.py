@@ -340,6 +340,13 @@ class TestStaging(_Case):
         self.assertEqual(cfg['flags_dir'], run['dir'])
         self.assertEndsWith(cfg['tox_path'], 'Embody-v6.2.56.tox')
         self.assertStartsWith(cfg['run_id'], 'win32-')
+        self.assertNotIn('baseline', cfg)
+
+    def test_an_upgrade_run_marks_the_tox_it_boots_as_the_baseline(self):
+        _repo, run = self._stage(install_tox='older.tox')
+        with open(os.path.join(run['dir'], 'smoke_run.json'),
+                  encoding='utf-8') as f:
+            self.assertEqual(json.load(f).get('baseline'), 'yes')
 
     def test_two_runs_never_share_a_directory(self):
         """Same out root, same second: the second run gets a -2 suffix and

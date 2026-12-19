@@ -387,6 +387,14 @@ class EmbodyExt:
         # fires on every standalone EnqueueTask call (used by Envoy and TDXN).
         import logging
         logging.getLogger('TDAppLogger.threadManager_logger').setLevel(logging.ERROR)
+        # A full Thread Manager queues a standalone task for its pool and
+        # hands back no thread, which every caller here reads as refused.
+        # Embody holds 7 of its threads for good (4 pool workers, Envoy's
+        # server, Convoy's worker and wake listener) and 2025.33550 caps it
+        # at 8, at the CPU count on smaller machines: a second async export
+        # was refused, and an Envoy restart would be. 'Create' is the
+        # manager's own setting for starting the thread anyway.
+        op.TDResources.ThreadManager.par.Strategyonmaxthreadsreached = 'Create'
 
         self.lister = self.my.op('list/list1')
         self.tagging_menu_window = self.my.op('window_tagging_menu')

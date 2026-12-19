@@ -719,6 +719,20 @@ class TestFailureModes(_Case):
         self.assertIn('outside the run directory', res['error'])
         self.assertFalse(os.path.exists(os.path.join(self.root, 'evil.tox')))
 
+    def test_a_previous_release_still_scanning_the_palette_is_upgraded(self):
+        """It ships no palette catalog for a newer TouchDesigner and scans
+        it in the background, before the update and again after the
+        rollback; the leg failed at installed_version on 'Scanning palette
+        (31/249)' (2026-12-19). The new build gets no such pass."""
+        scanning = 'Scanning palette (31/249)'
+        self.td.state['status'] = scanning
+        self.td.update_changes['status'] = 'Enabled'
+        self.td.rollback_changes['status'] = scanning
+        res = self._run()
+        self.assertEqual([s for s in res['steps'] if not s['ok']], [],
+                         res['error'])
+        self.assertTrue(res['ok'])
+
     def test_a_component_on_another_version_fails_the_precondition(self):
         """The leg must start on the PREVIOUS release, not whatever booted."""
         self.td.state['version'] = '6.2.40'

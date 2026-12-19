@@ -58,8 +58,14 @@ _PALETTE_SCAN_BLOCKLIST_PREFIXES = ('ableton',)
 
 class CatalogManagerExt:
 
+	# every run() a scan queues to keep itself going
+	_SCAN_RUNS = frozenset((
+		'args[0]._resumePaletteScan()', 'args[0]._processChunk()',
+		'args[0]._pollToeexpandScan()', 'args[0]._processPaletteChunk()'))
+
 	def __init__(self, ownerComp):
 		self.ownerComp = ownerComp
+		self._stopReplacedScans()
 		self._scan_queue = []
 		self._scan_results = {}   # {op_type: {par_name: val}}
 		self._scan_total = 0
@@ -102,6 +108,21 @@ class CatalogManagerExt:
 		# fighting user changes made between chunks (issue #60).
 		self._time_snapshot = None
 
+	def _stopReplacedScans(self):
+		"""Cancel the scan steps a replaced instance left queued.
+
+		Each step is a run() that holds its own instance, so an instance
+		swapped out mid-scan by an update or a reinit kept scanning and
+		kept writing Status: 'Scanning palette (35/249)' sat over the new
+		build's Enabled after v6.3.19 was updated in place (release smoke,
+		2026-12-19). A new instance has queued none of its own yet, so
+		every one found is stale. That build's toeexpand worker has no
+		handle here and runs out unread; onDestroyTD stops ours.
+		"""
+		for r in list(runs):
+			if r.isString and r.source in self._SCAN_RUNS:
+				r.kill()
+
 	def onDestroyTD(self):
 		"""Clean up workspace if a scan was interrupted.
 
@@ -111,6 +132,8 @@ class CatalogManagerExt:
 		instance's live sentinel. A hard kill still leaves it behind.
 		"""
 		self._cleanupWorkspace()
+		if self._tox_scan_stop is not None:
+			self._tox_scan_stop.set()
 		if self._sentinel_written:
 			self._clearInflightSentinel()
 

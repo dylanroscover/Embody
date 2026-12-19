@@ -1330,3 +1330,18 @@ class TestDisabledIsNotAVerdictTooEarly(TestHeadlessSetupWaitsForInit):
     def test_a_running_envoy_still_settles_immediately(self):
         settled, _ = self._settled('Running on port 9871', False, False)
         self.assertTrue(settled)
+
+    def test_a_previous_release_scanning_the_palette_is_settled(self):
+        """The upgrade leg boots the previous release, which has no
+        palette catalog for a newer TouchDesigner and scans it first: the
+        smoke failed at 'Scanning palette (101/249)' after four minutes
+        and at (68/249) after fifteen (2026-12-19)."""
+        emb = self._driveToSetup()
+        emb.par._vals['Envoystatus'] = 'Running on port 9871'
+        emb.par._vals['Status'] = 'Scanning palette (68/249)'
+        self.assertFalse(self.boot._envoy_settled(emb)[0],
+                         'the build under test must ship the catalog')
+        self._sidecar(baseline='yes')
+        self.assertTrue(self.boot._envoy_settled(emb)[0])
+        emb.par._vals['Status'] = 'Scanning defaults (40/688)'
+        self.assertFalse(self.boot._envoy_settled(emb)[0])

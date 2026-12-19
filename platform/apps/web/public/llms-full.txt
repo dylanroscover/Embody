@@ -5,7 +5,7 @@
 > externalizes the network to version-control-friendly text on disk; TDXN is the diffable
 > YAML network format that makes both possible; Convoy relays the work to other computers
 > on a trusted LAN. Free, MIT, runs entirely on the user's machine. Requires
-> TouchDesigner 2025.33230+ (Windows/macOS).
+> TouchDesigner 2025.33550+ (Windows/macOS).
 
 This file inlines the essential documentation in one place so an agent can read it in a
 single fetch. Curated index: https://embody.tools/llms.txt  -  For agents: https://embody.tools/for-ai
@@ -41,7 +41,7 @@ Embody itself is free, open source (MIT), and runs entirely on your own machine 
 
 You need two things installed before you start:
 
-- **TouchDesigner 2025.33230 or later** - Windows or macOS. [Download from Derivative](https://derivative.ca/download).
+- **TouchDesigner 2025.33550 or later** - Windows or macOS. [Download from Derivative](https://derivative.ca/download).
 - **An AI assistant that speaks [MCP](https://modelcontextprotocol.io/)** (the open standard that lets AI tools drive other apps) - [Claude Code](https://docs.anthropic.com/en/docs/claude-code) (recommended), [OpenCode](https://opencode.ai/), [Codex](https://github.com/openai/codex), [Gemini](https://github.com/google-gemini/gemini-cli), [Cursor](https://www.cursor.com/), [Windsurf](https://windsurf.com/), or GitHub Copilot via VS Code.
 
 !!! note "Never used an AI coding tool?"
@@ -177,7 +177,7 @@ The tool keeps up with you, instead of the other way around. That's the whole id
 
 You'll need:
 
-- **TouchDesigner 2025.33230** or later
+- **TouchDesigner 2025.33550** or later
 - An MCP-compatible client such as [Claude Code](https://docs.anthropic.com/en/docs/claude-code), [OpenCode](https://opencode.ai/), [Codex](https://github.com/openai/codex), [Gemini CLI](https://github.com/google-gemini/gemini-cli), [Cursor](https://www.cursor.com/), [Windsurf](https://windsurf.com/), or GitHub Copilot via VS Code
 
 Embody automatically installs all server-side dependencies (`mcp`, `uvicorn`, etc.) when Envoy is first enabled - no manual Python setup required. This first install (and any later dependency upgrade) runs **in a background thread** so TouchDesigner stays responsive; the Embody COMP shows `Installing deps... (one-time)` while it works and switches to `Running on port ...` once MCP is ready. After that, every startup takes the fast path and skips the install entirely. Envoy validates the virtual environment on each startup and falls back to the system Python if the venv is broken (see [Broken Virtual Environment](troubleshooting.md#broken-virtual-environment)). The environment is shared with your own code too - any DAT or extension in the project can import from it, and your own packages can live in it: see [Python Environment](../embody/python-environment.md).
@@ -1317,6 +1317,7 @@ Each entry in the `operators` array (and in nested `children` arrays) is an oper
 | `custom_pars` | object | No | Only if the operator has [custom parameters](#custom-parameters). Dict keyed by page name. |
 | `flags` | array | No | Only if any [flags](#flags) differ from their defaults. |
 | `storage` | object | No | Only if the operator has non-transient [storage entries](#operator-storage). Dict of key-value pairs. |
+| `panel` | object | No | A Field COMP's text, `{field: <text>}`, only where its `string` table does not carry it: a field with no table, or one whose first cook rewrites the text (a float field turns `0.00` into `0.0`). A `.tox` keeps that text in the panel and no parameter holds it. Set in phase 6c. *Embody v6.3.16.* |
 | `startup_storage` | object | No | **Import-only.** Restored via `storeStartupValue()` on import; TouchDesigner exposes no read-back accessor for the startup dictionary, so the exporter never writes this field. |
 | `inputs` | array | No | Only if the operator has [operator-level connections](#operator-connections). |
 | `comp_inputs` | array | No | Only if the operator has [COMP-level connections](#comp-connections). COMPs only. |
@@ -2125,7 +2126,7 @@ The `lock` flag applies to **all** operator families - DATs, TOPs, CHOPs, SOPs, 
 | Family | Flag persisted? | Frozen data persisted? | Notes |
 |--------|:-:|:-:|---|
 | **DAT** | Yes | Yes (via `dat_content`) | Full round-trip: both the lock state and text/table content are preserved. |
-| **TOP** | Yes | **No** | Pixel data is not stored. On import, the lock flag is set but no texture data exists. The operator will appear black. |
+| **TOP** | Yes | **No** | Pixel data is not stored. On import, the lock flag is set but no texture data exists. The operator will appear black. A locked OP Viewer TOP is locked as it is created, so it never renders what it views: a render would set a Size from Window panel's width and height to the viewer's resolution (measured on TD 2025.33230). Unlocking it renders, as it would in the `.tox`. |
 | **CHOP** | Yes | **No** | Channel data is not stored. On import, the lock flag is set but no sample data exists. |
 | **SOP** | Yes | **No** | Geometry data is not stored. On import, the lock flag is set but no mesh data exists. |
 | **POP** | Yes | **No** | Point data is not stored. On import, the lock flag is set but no points exist. |
@@ -2336,7 +2337,7 @@ Every TouchDesigner operator has a `.storage` dictionary for persistent Python d
 A TDStoreTools container (the `DependDict` a `StorageManager` keeps its values in, a `DependList`, a `DependSet`) is written under the reserved storage key `$depend`, one entry per container: `{<key>: {$type: DependDict, $value: {...}}}`. Its contents follow [Value Serialization](#value-serialization); an item of a `DependDict` that no file can carry costs that item only. See [Import Behavior](#import-behavior) for how it comes back.
 
 !!! warning "Reserved keys"
-    A two-key mapping of exactly `$type` and `$value` is the wrapper the format uses for tuples, sets, bytes, a `tdu.Dependency` and a `tdu.Matrix` (see [Value Serialization](#value-serialization)); a user dictionary of that exact shape is reconstructed as the wrapped type on import. Any other dictionary containing `$type` is a plain dictionary. The storage key `$depend` belongs to the format: a key of that name in an operator's own storage is not exported.
+    A two-key mapping of exactly `$type` and `$value` is the wrapper the format uses for tuples, sets, bytes, a `tdu.Dependency`, a `tdu.Matrix` and the `tdu` vector types (see [Value Serialization](#value-serialization)); a user dictionary of that exact shape is reconstructed as the wrapped type on import. Any other dictionary containing `$type` is a plain dictionary. The storage key `$depend` belongs to the format: a key of that name in an operator's own storage is not exported.
 
 ### Per-COMP Storage Toggle
 
@@ -2373,8 +2374,12 @@ Python types that map directly to JSON are stored as-is. Non-JSON types use a `$
 | `bytes` | `{"$type": "bytes", "$value": "<base64>"}` |
 | `tdu.Dependency` | `{"$type": "Dependency", "$value": <its value>}` (read with `peekVal`; comes back as a new `tdu.Dependency`). *Embody v6.3.15.* |
 | `tdu.Matrix` | `{"$type": "Matrix", "$value": [16 numbers]}` (its `vals`). *Embody v6.3.15.* |
+| `tdu.Vector`, `tdu.Position` | `{"$type": "Vector", "$value": [x, y, z]}` (`Position` likewise). *Embody v6.3.16.* |
+| `tdu.Quaternion` | `{"$type": "Quaternion", "$value": [x, y, z, w]}`. *Embody v6.3.16.* |
+| `tdu.Color` | `{"$type": "Color", "$value": [r, g, b, a]}`. *Embody v6.3.16.* |
+| operator | `{"$type": "OP", "$value": "<path>"}`: its path from the operator whose storage holds it (`.` itself, `./child`, `../sibling`), so it names the rebuilt operator, as TouchDesigner remaps one when it copies a COMP. One that is not there on import comes back `None`, with a WARNING. *Embody v6.3.16.* |
 
-Values that cannot be serialized to JSON (threading objects, operator references, NumPy arrays, a `tdu.Position` or `tdu.Vector`, custom class instances) are left out of the file. The export says so once per session for each key and type, at WARNING: `Storage "<key>" on <path> holds a <type> a .tdxn cannot carry`; repeats log at DEBUG.
+Values that cannot be serialized to JSON (threading objects, NumPy arrays, custom class instances) are left out of the file. The export says so once per session for each key and type, at WARNING: `Storage "<key>" on <path> holds a <type> a .tdxn cannot carry`; repeats log at DEBUG.
 
 ### Skipped Keys
 
@@ -2522,7 +2527,7 @@ The same ownership principle applies when a child COMP is externalized as `.tox`
 
 **Resolution**: On import, the importer creates the COMP shell (name, type, position, parameters, flags) but does not populate its children. `externaltox` is **not** present in the parent `.tdxn`'s parameter dict (on a tracked COMP it is Embody's, and excluded from TDXN export). Instead, the importer stores the `tox_ref` path on the new shell as `_pending_tox_restore` storage, then a post-import phase (`_restoreTOXShells`) sets `externaltox` from that marker and calls `_reloadTox` to load the `.tox` content immediately. This means the `.tox` content is fully restored after import - both for runtime imports (e.g. `import_network` via MCP) and for project-open reconstruction. `ext.Embody.restoreTOXComps` (frame 45) still handles the case where the parent `.tdxn` is not re-imported and the table is the only source.
 
-**No `custom_pars`**: like a `tdn_ref` entry, a `tox_ref` entry records only placement. Reloading a `.tox` with Reload Custom Parameters on (the default, and TDXN never exports it, so a rebuilt shell always has it) replaces the COMP's custom parameters and their values with the file's own (verified on TouchDesigner 2025.33230), so a copy in the parent was overwritten.
+**No `custom_pars`**: like a `tdn_ref` entry, a `tox_ref` entry records only placement. Reloading a `.tox` with Reload Custom Parameters on (the default, and TDXN never exports it, so a rebuilt shell always has it) replaces the COMP's custom parameters and their values with the file's own (verified on build 2025.33230), so a copy in the parent was overwritten.
 
 **TOX vs TDXN, when to use which**:
 
@@ -2620,6 +2625,7 @@ For nested COMPs, `annotations` appears alongside `children`:
 | `bodyFontSize` | number | No | Only if different from `10`. Body text size. |
 | `utility` | boolean | No | `false` for an annotation that is not a utility operator. Absent means utility, as TouchDesigner creates them. |
 | `parameters` | object | No | Every other parameter on the annotation's own pages that differs from a new annotation's (the OP Viewer page, title alignment, word wrap), and any parameter above that holds an expression or bind instead of a constant. Pulse, Momentary and read-only parameters are not written, nor are the parameters every COMP has (Extensions, Common). Same value format as operator [`parameters`](#built-in-parameters). Applied after the keys above; a name that is not one of the annotation's own parameters is ignored. A custom parameter you add to an annotation is not written: the export logs a WARNING that names it. |
+| `read_only` | array of strings | No | Built-in parameters whose lock differs from a new annotation's: a name is locked, `-name` unlocked. Same entries as operator [`read_only`](#read-only-parameters); applied after `parameters`. *Embody v6.3.16.* |
 | `tags` | array of strings | No | Only if non-empty. |
 | `comment` | string | No | Only if non-empty. |
 | `storage` | object | No | The annotation's storage where it differs from a new annotation's (its Enclose OPs switch lives there). Same format as [operator storage](#operator-storage); left out when the export carries no storage. *Embody v6.3.15.* |
@@ -2678,16 +2684,17 @@ When `clear_first` is set, existing children are destroyed before import - **exc
 |-------|--------|---------|
 | Pre | **Resolve templates and defaults** | If `par_templates` is present, `$t` references in `custom_pars` are expanded to full definitions with value overrides. If `type_defaults` is present, shared properties are merged into each operator (`parameters` via dict merge, `flags`/`size`/`color`/`tags` via whole-value injection; operator-specific values take precedence). Stale entries matching a preserved excluded COMP, and children of nested TDXN/TOX-externalized COMPs, are dropped so their own files stay authoritative. |
 | 0 | **Create target custom parameters** | The target COMP's own root-level `custom_pars` that it does not have yet (all of them on a bare shell created from a `tdn_ref`, new ones on a reload) are created and their values set before any child exists, so an extension or expression inside the COMP finds them mid-build. Parameters it already has are left to Phase 9, and Phase 9 does not re-create the ones Phase 0 made. A COMP nested inline in the same file still gets its parameters in Phase 2. |
-| 1 | **Create operators** | All operators are created depth-first. COMPs are created first so their children can be placed inside them. A DAT docked to a Script operator gets its text here, ahead of phase 6: reading a Script operator's data cooks it, even in a COMP that is not cooking, and a cook under TouchDesigner's template callbacks adds the template's `Valuea` and `Valueb`. |
+| 1 | **Create operators** | All operators are created depth-first. COMPs are created first so their children can be placed inside them. A DAT docked to a Script operator gets its text here, ahead of phase 6: reading a Script operator's data cooks it, even in a COMP that is not cooking, and a cook under TouchDesigner's template callbacks adds the template's `Valuea` and `Valueb`. A locked OP Viewer TOP is locked as it is created, before phase 3 points it at anything: locked later, TouchDesigner renders what it views to capture it, and a Size from Window panel takes the viewer's size (*Embody v6.3.16*). |
 | 2 | **Create custom parameters** | Custom parameter definitions are created on COMPs and on Script operators (pages, types, ranges, menu entries, defaults). An operator whose entry turns its Python flag off has it turned off first: turned off afterwards, TouchDesigner changes every custom Menu's default mode to expression. A Script operator's callbacks build its pages only on a cook that finds none, so with the file's pages in place no setup runs over them and the file's values hold. |
 | 2.5 | **Expand sequences** | Built-in/custom parameter sequences (`sequences` key) have their block counts and sequence parameters created before any values are set. *Added in v1.3.* |
 | 3 | **Set parameter values** | Both built-in and custom parameter values are applied. `=` prefix sets expression mode, `~` prefix sets bind mode, all other values set constant mode. A custom parameter whose `value`/`values` was omitted (it equalled its default) is seeded from `default` on every component, the first block of a custom sequence included. An absolute OP-reference value inside the document's `network_path` (a sequence block or custom parameter, from an Embody 6.2.56-or-earlier export) is remapped relative to its owner in the destination -- see [OP-Reference Values](#op-reference-values). `enablecloning: false` is applied before `clone`, so a COMP whose cloning is off is never re-synced from its master. A constant on a Pulse or Momentary parameter is ignored. A custom menu value that its `menuSource` does not list yet (the source is a table filled in phase 6, or an operator not created yet) is set once more at the end of the import, after the source is asked again and every parameter the file bound has been read (a menu can list what a parameter bound to it lists, and knows of that parameter only once it was read). A value the menu still does not list is reported in `unapplied_parameters`. |
 | 3.5 | **Drop removed companions** | A DAT TouchDesigner docked to a just-created operator is destroyed when the file has no entry for it and shows its author removed it: no host parameter that named it at creation names it now, or the file lists every child (Embody v6.3.13 or later) and the host's entry writes every parameter that names a companion. See [Children and Hierarchy](#children-and-hierarchy). |
 | 4 | **Set flags** | Operator flags are applied. Array entries without `-` prefix set the flag to `true`; entries with `-` prefix set to `false`. A CHOP's `export` flag is not turned on here but in phase 9.45: turning it on cooks the CHOP, and a Script CHOP then ran the setup of TouchDesigner's template callbacks before phase 6 had written its own. |
-| 5 | **Wire connections** | Operator and COMP connections are established. Source references are resolved (sibling name first, then full path). Array position equals input index. A wire whose source has no output yet (a clone that reads its master's name off a table phase 6 fills) is made at the end of the import. |
+| 5 | **Wire connections** | Operator and COMP connections are established. Source references are resolved (sibling name first, then full path). Array position equals input index. A wire whose source has no output yet (a clone that reads its master's name off a table phase 6 fills) is made at the end of the import. One still without an output, such as an Engine COMP whose engine has not loaded (about 10 seconds), is tried again every 30 frames for about a minute, then logged as a **WARNING** (*Embody v6.3.16*). A retry leaves an input that has been wired in the meantime alone. |
 | 6 | **Set DAT content** | Text or table data is loaded into DAT operators. A Set Size table keeps its Rows and Cols, expressions included: TouchDesigner zeroes them and drops their expressions to constants when the cells are written, so an empty sized table (0 rows, 3 columns) once came back 0 by 0. |
-| 6a | **Restore storage** | Storage key-value pairs are restored via `op.store()`. `$type` wrappers are deserialized to Python types (tuple, set, bytes, `tdu.Dependency`, `tdu.Matrix`); `$depend` entries come back as TDStoreTools containers. |
+| 6a | **Restore storage** | Storage key-value pairs are restored via `op.store()`. `$type` wrappers are deserialized to Python types (tuple, set, bytes, `tdu.Dependency`, `tdu.Matrix`, `tdu.Vector`, `tdu.Position`, `tdu.Quaternion`, `tdu.Color`, an operator); `$depend` entries come back as TDStoreTools containers. |
 | 6b | **Lock parameters** | Each entry's [`read_only`](#read-only-parameters) is applied, after every value and sequence block is in. |
+| 6c | **Sync legacy fields** | With the Panel Execute DATs this import created turned off, every Text TOP that renders a legacy Field COMP is cooked once: a field takes its text (its `string` table's, written in phase 6) from that TOP on its first cook, which a `.tox` load skips. Then each operator's `panel` text is set; a field that cooked disabled is enabled for that one cook and its Enable parameter put back. A `.tox` load runs no Panel Execute callback, so neither does the import; before, the first cook after a rebuild ran them as if the text had been typed. A Slider or Button COMP needs nothing here: its value is its Value parameters, and its `u`, `v` and `state` panel values only mirror the last click. *Embody v6.3.16.* |
 | 7 | **Set positions** | Node positions, sizes, colors, and comments are applied (later phases still follow). Missing position defaults to `[0, 0]`. |
 | 7b | **Set docking** | Docking relationships between operators are restored; in a file from Embody v5.0.203 or later an entry with no `dock` is undocked. See [Docking](#docking). |
 | 7a | **Create annotations** | Annotations are created from the `annotations` array (top-level and per-COMP). Each annotation is created as an `annotateCOMP`, a utility operator unless its entry says otherwise, then its mode, title, body text, position, size, color, opacity, remaining `parameters`, tags, comment and `storage` are set. |
@@ -2833,7 +2840,7 @@ The following are never exported and are not considered a loss:
 - **Header style, and constants on Pulse / Momentary parameters** - no persistent state (an expression or bind on a Pulse / Momentary is exported)
 - **COMP externalization parameters** (`reloadtox`, and `externaltox` on a COMP Embody tracks) - COMP `.tox` externalization is managed separately by Embody
 - **Transient storage keys** - runtime state used by Embody (`envoy_running`, `_git_root`, etc.)
-- **Non-serializable storage values** - threading objects, operator references, custom class instances
+- **Non-serializable storage values** - threading objects, NumPy arrays, custom class instances
 
 ---
 
@@ -3094,15 +3101,16 @@ The import process runs in a pre-phase plus the ordered phases below. This order
 |-------|--------|---------|
 | Pre | **Resolve templates and defaults** | Expand `$t` references and merge `type_defaults` into operators. With `clear_first`, excluded COMPs (the `tdxn_exclude` tag) are preserved, not destroyed. |
 | 0 | **Create target custom parameters** | The target COMP's own custom parameters it does not have yet (all of them on a bare `tdn_ref` shell, new ones on a reload), created before any child so an extension or expression inside finds them. |
-| 1 | **Create operators** | Depth-first creation. COMPs first so children can be placed inside. A docked DAT TouchDesigner spawned as another type than its entry names is replaced by the entry's type. A DAT docked to a Script operator gets its text here, so a cook before phase 6 runs the file's callbacks and not TouchDesigner's template. |
+| 1 | **Create operators** | Depth-first creation. COMPs first so children can be placed inside. A docked DAT TouchDesigner spawned as another type than its entry names is replaced by the entry's type. A DAT docked to a Script operator gets its text here, so a cook before phase 6 runs the file's callbacks and not TouchDesigner's template. A locked OP Viewer TOP is locked as it is created, so it never renders the panel it views and a Size from Window panel keeps its size (*Embody v6.3.16*). |
 | 2 | **Create custom parameters** | Pages, types, ranges, menu entries, defaults, on COMPs and Script operators. An operator whose entry turns its Python flag off has it turned off first. A definition TouchDesigner refuses to create is reported in `unapplied_parameters`. |
 | 2.5 | **Expand sequences** | Resizable parameter blocks (sequences on ops like `mathmixPOP`, `glslPOP`, `constantCHOP`) have their sequence parameters created before any values are set. |
 | 3 | **Set parameter values** | Both built-in and custom. `=` prefix -> expression, `~` prefix -> bind. Absolute OP references inside the document's `network_path` (sequence blocks and custom parameters written by Embody 6.2.56 or earlier) are remapped onto the destination -- see the specification's [OP-Reference Values](specification.md#op-reference-values). `enablecloning: false` is applied before `clone`, so a COMP whose cloning is off is never re-synced from its master. A constant on a Pulse or Momentary parameter is ignored. A custom menu value its `menuSource` does not list yet is set once more at the end of the import; one it never lists is reported in `unapplied_parameters`. |
 | 3.5 | **Drop removed companions** | A DAT TouchDesigner docked to a new operator is removed when the file has no entry for it and shows its author removed it (see the [specification](specification.md#children-and-hierarchy)). |
 | 4 | **Set flags** | Array entries without `-` -> `true`; with `-` -> `false`. A CHOP's `export` flag waits for phase 9.45. |
-| 5 | **Wire connections** | Resolve sources (sibling name first, then full path). A wire whose source has no output yet (a clone filled later) is made at the end of the import. |
+| 5 | **Wire connections** | Resolve sources (sibling name first, then full path). A wire whose source has no output yet (a clone filled later) is made at the end of the import; one still without an output (an Engine COMP before its engine loads) is tried again every 30 frames for about a minute (*Embody v6.3.16*), unless you wire that input yourself first. |
 | 6 | **Set DAT content** | Text or table data loaded into DATs. |
-| 6a | **Restore storage** | Storage key-value pairs restored via `op.store()`; `$type` wrappers deserialized (tuple, set, bytes, `tdu.Dependency`, `tdu.Matrix`). |
+| 6a | **Restore storage** | Storage key-value pairs restored via `op.store()`; `$type` wrappers deserialized (tuple, set, bytes, `tdu.Dependency`, `tdu.Matrix`, `tdu.Vector`, `tdu.Position`, `tdu.Quaternion`, `tdu.Color`, an operator). |
+| 6c | **Sync legacy fields** | With the Panel Execute DATs this import created off, each legacy Field COMP's Text TOP is cooked once, so the field takes its text from its `string` table with no callback, as on a `.tox` load; a field whose text its table does not carry gets its `panel` text back (*Embody v6.3.16*). |
 | 7 | **Set positions** | Positions, sizes, colors, comments applied (later phases still follow). |
 | 7b | **Set docking** | Docking relationships restored between operators. |
 | 7a | **Create annotations** | Annotations created as utility operators, unless an entry says `utility: false`. An entry without a `title` gets an empty one; an entry's `storage` is restored. |

@@ -4393,11 +4393,19 @@ class TDXNExt:
 
 				if value is not None:
 					if p.name in fresh:
-						default = fresh[p.name]
+						differs = self._valuesDiffer(value, fresh[p.name])
+					elif fresh:
+						# a par no fresh operator has: other state added it
+						# (a Line POP's colour attribute adds colour pars to
+						# its points). Nothing says what a rebuild leaves it
+						# at, and par.default did not: the palette histogram's
+						# white line came back black (2025.33550).
+						differs = True
 					else:
-						default = self._serializeValue(
-							self._getCreationDefault(target.opType, p.name, p))
-					if self._valuesDiffer(value, default):
+						differs = self._valuesDiffer(
+							value, self._serializeValue(self._getCreationDefault(
+								target.opType, p.name, p)))
+					if differs:
 						block_data[base_name] = value
 						has_any_nondefault = True
 

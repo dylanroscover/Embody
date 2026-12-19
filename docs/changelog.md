@@ -1,5 +1,14 @@
 # Changelog
 
+## v6.3.23
+
+Embody moves to TouchDesigner 2025.33550.
+
+- **TouchDesigner 2025.33550 is the minimum build.** Embody is built and tested in it and ships its palette catalog, so a first open skips the palette scan.
+- **Exports and Envoy restarts are not refused on 2025.33550.** Its Thread Manager allows 8 threads and Embody holds 7, so a second export in a row found it full. Embody now sets the manager's Strategy on max threads reached to Create.
+- **Nothing of the old copy runs on after an update.** The old watchdog, clipboard watcher and Convoy tick kept running beside the new ones, and an old palette scan kept writing its progress over Status.
+- **A Line POP's point colours survive a round trip.** Colours from a colour attribute were left out of the .tdxn when TouchDesigner reported them as defaults, so the palette's histogram came back with a black line. +9 tests.
+
 ## v6.3.19
 
 Envoy stays off your frames.

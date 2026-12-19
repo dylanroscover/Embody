@@ -991,3 +991,24 @@ class TestCatalogToeexpandScan(EmbodyTestCase):
 
 		self.assertLen(fallback, 1,
 			'zero results + failures must fall back to the in-TD scan')
+
+	def test_a_new_instance_stops_the_scan_it_replaces(self):
+		"""Each scan step is a run() that holds its own instance. The
+		v6.3.19 instance an update replaced mid-scan kept polling, and its
+		'Scanning palette (35/249)' sat over the new build's Enabled
+		(release smoke, 2026-12-19)."""
+		stale = run('args[0]._pollToeexpandScan()', None,
+					delayFrames=600000)
+		try:
+			type(self.cat)(self.embody)
+			self.assertFalse(stale.active)
+		finally:
+			stale.kill()
+
+	def test_destroy_stops_the_toeexpand_worker(self):
+		"""The worker swept the rest of the palette for a poller that
+		was gone."""
+		import threading
+		self.cat._tox_scan_stop = threading.Event()
+		self.cat.onDestroyTD()
+		self.assertTrue(self.cat._tox_scan_stop.is_set())

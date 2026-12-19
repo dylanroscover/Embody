@@ -340,6 +340,33 @@ def test_a_reinit_inside_one_clock_reading_still_moves_the_generation(
         assert storage[key] > first, key
 
 
+def test_convoys_generation_is_the_clock_too(monkeypatch):
+    """Convoy's tick counted on from the number its tox stored, as the
+    COMP it replaced had: 3 loops on one generation after the release
+    smoke's upgrade leg (2026-12-19). A kick takes the next one the same
+    way."""
+    stored = {'_convoy_gen': 923}
+    fake = SimpleNamespace(ownerComp=SimpleNamespace(
+        fetch=lambda key, default=None: stored.get(key, default)))
+    monkeypatch.setattr(time, 'time_ns', lambda: 2_000)
+    assert _CONVOY.ConvoyExt._nextGen(fake) == 2_000
+    stored['_convoy_gen'] = 2_000
+    assert _CONVOY.ConvoyExt._nextGen(fake) == 2_001
+
+
+def test_every_scan_step_is_one_a_new_instance_stops():
+    """CatalogManagerExt._stopReplacedScans cancels by run() string, so a
+    scan step missing from _SCAN_RUNS outlives the instance that queued
+    it."""
+    import re
+    src = (_EMBODY / 'CatalogManagerExt.py').read_text(encoding='utf-8')
+    block = re.search(r'_SCAN_RUNS = frozenset\(\((.*?)\)\)', src, re.S)
+    assert block, 'CatalogManagerExt._SCAN_RUNS is gone'
+    listed = set(re.findall(r"'([^']+)'", block.group(1)))
+    queued = set(re.findall(r"\brun\('(args\[0\]\.[^']+)', self", src))
+    assert queued and queued <= listed, sorted(queued - listed)
+
+
 def test_a_verdict_on_a_replaced_server_is_dropped(monkeypatch):
     """A restart that completes between two ticks must not inherit the dead
     verdict probed against the server it replaced."""

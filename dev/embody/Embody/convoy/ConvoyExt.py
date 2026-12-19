@@ -245,7 +245,7 @@ class ConvoyExt:
         # save produces. Only the newest generation's tick proceeds; the rest
         # exit as stale without rescheduling. Same shape, and the same
         # reasoning, as EnvoyExt's watchdog arming.
-        gen = ownerComp.fetch('_convoy_gen', 0) + 1
+        gen = self._nextGen()
         ownerComp.store('_convoy_gen', gen)
         self._initWorker(gen)
         self._initSiblingApi(gen)
@@ -1547,6 +1547,18 @@ class ConvoyExt:
     # The reconciler
     # ==================================================================
 
+    def _nextGen(self) -> int:
+        """A generation no armed tick carries: the clock, not a count.
+
+        A COMP swapped in by an update counts on from the number its tox
+        stored, the same number the COMP it replaced counted on from, so the
+        old COMP's pending tick passed both guards in _convoyTick and ran
+        beside the new loop (3 loops after the smoke's upgrade leg,
+        2026-12-19; EnvoyExt._armWatchdog has the first sighting). The +1
+        keeps two calls apart inside one clock reading.
+        """
+        return max(self.ownerComp.fetch('_convoy_gen', 0) + 1, time.time_ns())
+
     def _convoyTick(self, gen=0):
         """One reconcile pass, then reschedule. MAIN THREAD ONLY.
 
@@ -1602,7 +1614,7 @@ class ConvoyExt:
         # reschedules, nothing re-arms until reinit). This order leaves
         # the OLD generation authoritative if run() fails.
         try:
-            gen = self.ownerComp.fetch('_convoy_gen', 0) + 1
+            gen = self._nextGen()
             run("o = op(%r)\nif o and o.valid: o.ext.ConvoyExt._convoyTick(%d)"
                 % (self.ownerComp.path, gen),
                 fromOP=self.ownerComp, delayFrames=2)
