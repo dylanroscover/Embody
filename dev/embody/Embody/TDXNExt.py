@@ -733,12 +733,7 @@ class TDXNExt:
 		# run()-loop, re-armed on every reinit (stale loops self-terminate).
 		self._clip_last_sig = None
 		try:
-			_clip_gen = self.ownerComp.fetch('_clip_watch_gen', 0) + 1
-			self.ownerComp.store('_clip_watch_gen', _clip_gen)
-			# Pending run() calls can outlive COMP replacement during upgrades.
-			run("o = op(%r)\nif o and o.valid: o.ext.TDXN._clipboardWatchTick(%d)" %
-				(self.ownerComp.path, _clip_gen),
-				fromOP=self.ownerComp, delayMilliSeconds=2500)
+			self._armClipboardWatch()
 		except Exception:
 			pass
 
@@ -10840,6 +10835,17 @@ class TDXNExt:
 			return unwrap_clipboard(ui.clipboard or '') is not None
 		except Exception:
 			return False
+
+	def _armClipboardWatch(self) -> None:
+		"""Arm the clipboard watcher under a new generation: the clock, not a
+		count, so a COMP swapped in by an update never shares one with the COMP
+		it replaced (EnvoyExt._armWatchdog has the incident)."""
+		gen = max(self.ownerComp.fetch('_clip_watch_gen', 0) + 1, time.time_ns())
+		self.ownerComp.store('_clip_watch_gen', gen)
+		# Pending run() calls can outlive COMP replacement during upgrades.
+		run("o = op(%r)\nif o and o.valid: o.ext.TDXN._clipboardWatchTick(%d)" %
+			(self.ownerComp.path, gen),
+			fromOP=self.ownerComp, delayMilliSeconds=2500)
 
 	def _clipboardWatchTick(self, gen: int = 0) -> None:
 		"""Self-rescheduling clipboard watcher (the no-shortcut paste trigger).
