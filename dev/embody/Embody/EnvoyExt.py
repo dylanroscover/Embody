@@ -6906,12 +6906,18 @@ class EnvoyExt:
         healthy listener, measured 2026-12-18). None = no verdict for this
         server yet. A verdict is bound to the (port, server gen) it probed,
         so a restart between two ticks never inherits its predecessor's.
+        A tick that lands while a probe is in flight waits for it. An update
+        in place leaves the old COMP's loop ticking too (4 loops after the
+        smoke's upgrade leg, 2026-12-19); replacing the probe on each tick
+        meant no verdict was ever read and a dead server stayed dead.
         """
         port = getattr(self, '_runtime_port', None)
         if not port:
             return True
         key = (port, self._server_gen)
-        last, self._probe = self._probe, None
+        last = self._probe
+        if last and last['key'] == key and last['alive'] is None:
+            return None
         probe = {'key': key, 'alive': None}
         delay = self._PROBE_DELAY_S
 

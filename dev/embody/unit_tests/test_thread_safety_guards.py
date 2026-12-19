@@ -270,6 +270,21 @@ def test_watchdog_revives_on_the_second_dead_verdict(monkeypatch):
     assert fake._deadTicks == 0
 
 
+def test_ticks_faster_than_the_probe_still_revive(monkeypatch):
+    """An update in place leaves the old COMP's watchdog loop ticking, so a
+    tick can land while a probe is in flight. It must wait for that probe:
+    replacing it starved the verdict and a dead server was never revived
+    (4 loops after the release smoke's upgrade leg, 2026-12-19)."""
+    _listener, port = _port(listening=False)
+    fake = _watchdog(port, monkeypatch)
+    fake._PROBE_DELAY_S = 0.3
+    deadline = time.monotonic() + 10
+    while not fake.revives and time.monotonic() < deadline:
+        fake.tick()
+        threading.Event().wait(0.05)
+    assert fake.revives == [True]
+
+
 def test_a_verdict_on_a_replaced_server_is_dropped(monkeypatch):
     """A restart that completes between two ticks must not inherit the dead
     verdict probed against the server it replaced."""

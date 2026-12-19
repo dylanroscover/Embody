@@ -202,8 +202,11 @@ def _watchdog_kill(port, gen, run_dir='') -> str:
             "try:\n"
             "    import json as _j\n"
             "    with open(%r, 'a') as _f:\n"
+            "        _p = getattr(e, '_probe', None)\n"
             "        _j.dump({'at': %%d, 'gen': g, 'saw': st,\n"
-            "                 'wedged': took, 'back': back}, _f)\n"
+            "                 'wedged': took, 'back': back,\n"
+            "                 'dead': getattr(e, '_deadTicks', None),\n"
+            "                 'probe': _p and str(_p['alive'])}, _f)\n"
             "        _f.write('\\n')\n"
             "except Exception:\n"
             "    pass" % (int(gen), int(port), crumb))
@@ -248,8 +251,10 @@ def _why_no_revive(run_dir, gen) -> str:
         return 'the wedge never ran (no breadcrumb)'
     held = [c for c in crumbs if c.get('wedged')]
     saw = ', '.join('%ss saw %r' % (c.get('at'), c.get('saw')) for c in crumbs)
-    return '%d/%d re-assertions held the wedge; %s' % (len(held), len(crumbs),
-                                                       saw)
+    return ('%d/%d re-assertions held the wedge; at the last one the watchdog '
+            'had %s dead tick(s) and its probe said %s; %s'
+            % (len(held), len(crumbs), crumbs[-1].get('dead'),
+               crumbs[-1].get('probe'), saw))
 
 
 def _restore(st) -> None:
