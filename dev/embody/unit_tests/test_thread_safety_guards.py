@@ -1,6 +1,6 @@
 """Runtime thread-safety guards from the 2026-08-17 Derivative advisory.
 
-Two guards, both TD-import-free by construction and therefore testable on
+Four guards, all TD-import-free by construction and therefore testable on
 the same windows+macos matrix as the other pure suites:
 
 - ConvoyExt._submitSiblingApi refuses off-main callers. The sibling API
@@ -11,6 +11,14 @@ the same windows+macos matrix as the other pure suites:
 - EnvoyExt's worker-log buffer (_queueWorkerLog / _WORKER_LOG_LINES):
   worker threads buffer diagnostics instead of print()ing into TD's
   Textport-backed stdout; the buffer is bounded and drained main-thread.
+- EnvoyExt's liveness watchdog never connects on the thread that ticks it.
+  The tick runs on TD's main thread every 4s and its socket probe stalled
+  a frame there (reported 2026-12-18), so a worker probes and a later tick
+  reads the verdict.
+- envoy_setup.cleanup_temp_files never lists the whole temp folder on
+  Windows. It runs on TD's main thread at every Envoy start, and listing
+  a temp folder of 87k entries froze one frame for ~2s (measured
+  2026-12-18).
 
 The guard does `import td` explicitly (the bare name is not reliably
 bound in an extension namespace); under pytest that import fails, and the
@@ -23,7 +31,11 @@ inside TD.
 from __future__ import annotations
 
 import importlib.util
+import os
+import socket
 import sys
+import threading
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -40,6 +52,7 @@ def _load(name, relpath):
 
 _CONVOY = _load("thread_guard_convoy", "convoy/ConvoyExt.py")
 _ENVOY = _load("thread_guard_envoy", "EnvoyExt.py")
+_SETUP = _load("thread_guard_envoy_setup", "envoy_setup.py")
 
 _SENTINEL = object()
 
@@ -139,3 +152,189 @@ def test_worker_log_buffer_is_bounded():
     # Oldest lines fall off the front; the newest survive.
     assert _ENVOY._WORKER_LOG_LINES[-1] == ('WARNING', 'line 499')
     _ENVOY._WORKER_LOG_LINES.clear()
+
+
+# --- EnvoyExt watchdog socket probe ----------------------------------------
+
+def _port(listening):
+    """(listener, port) on loopback; the listener is closed when not wanted."""
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener.bind(('127.0.0.1', 0))
+    listener.listen(1)
+    port = listener.getsockname()[1]
+    if not listening:
+        listener.close()
+    return listener, port
+
+
+def _record_connects(monkeypatch):
+    """Thread ident of every socket.connect from here on."""
+    connects = []
+
+    class Recording(socket.socket):
+        def connect(self, address):
+            connects.append(threading.get_ident())
+            return super().connect(address)
+
+    monkeypatch.setattr(socket, 'socket', Recording)
+    return connects
+
+
+def _watchdog(port, monkeypatch):
+    """EnvoyExt's watchdog on a fake self: enabled, settled on a 'Running'
+    status, armed with generation 0. tick() is one _watchdogTick."""
+    envoy = _ENVOY.EnvoyExt
+    fake = SimpleNamespace(
+        _server_gen=1, _runtime_port=port, _probe=None,
+        _deadTicks=0, _startingTicks=0, revives=[], _PROBE_DELAY_S=0,
+        _checkConvoyLoop=lambda: None,
+        _healStrandedTestStatus=lambda: None,
+        _performModeActive=lambda: False,
+        _log=lambda message, level='INFO': None)
+    fake._reviveDeadServer = fake.revives.append
+    fake._probeAlive = lambda port=None: envoy._probeAlive(fake, port)
+    fake._probeVerdict = lambda: envoy._probeVerdict(fake)
+    fake.tick = lambda: envoy._watchdogTick(fake)
+    fake.ownerComp = SimpleNamespace(
+        path='/embody/Embody',
+        ext=SimpleNamespace(Envoy=fake),
+        par=SimpleNamespace(
+            Envoyenable=SimpleNamespace(eval=lambda: True),
+            Envoystatus=SimpleNamespace(
+                eval=lambda: f'Running on port {port}')),
+        fetch=lambda key, default=None: (
+            True if key == 'envoy_running' else default))
+    monkeypatch.setattr(_ENVOY, 'run', lambda *a, **k: None, raising=False)
+    return fake
+
+
+def _land(fake):
+    """Wait for the probe the last tick started to publish its verdict."""
+    deadline = time.monotonic() + 10
+    while fake._probe['alive'] is None:
+        assert time.monotonic() < deadline, 'the probe never published'
+        threading.Event().wait(0.01)
+
+
+def test_watchdog_tick_never_connects_on_its_own_thread(monkeypatch):
+    listener, port = _port(listening=True)
+    connects = _record_connects(monkeypatch)
+    fake = _watchdog(port, monkeypatch)
+    try:
+        fake.tick()
+        assert threading.get_ident() not in connects
+        _land(fake)
+        fake.tick()
+        _land(fake)
+    finally:
+        listener.close()
+    assert len(connects) == 2
+    assert threading.get_ident() not in connects
+    assert fake._deadTicks == 0 and fake.revives == []
+
+
+def test_watchdog_probe_waits_out_the_tick_before_it_connects(monkeypatch):
+    """The verdict a tick reads must be fresh, not a tick old: the worker
+    sleeps until just before the next tick, then probes."""
+    listener, port = _port(listening=True)
+    fake = _watchdog(port, monkeypatch)
+    fake._PROBE_DELAY_S = _ENVOY.EnvoyExt._PROBE_DELAY_S
+    order = []
+    probe = fake._probeAlive
+    fake._probeAlive = lambda port=None: (
+        order.append('probe'), probe(port))[1]
+    # an earlier test's worker may still be on its zero-length sleep
+    monkeypatch.setattr(_ENVOY.time, 'sleep',
+                        lambda seconds: seconds and order.append(seconds))
+    try:
+        fake.tick()
+        _land(fake)
+    finally:
+        listener.close()
+    assert order == [_ENVOY.EnvoyExt._PROBE_DELAY_S, 'probe']
+    # one tick is 4s and a probe gives up after 0.25s
+    assert 3.0 <= _ENVOY.EnvoyExt._PROBE_DELAY_S <= 3.7
+
+
+def test_watchdog_revives_on_the_second_dead_verdict(monkeypatch):
+    _listener, port = _port(listening=False)
+    fake = _watchdog(port, monkeypatch)
+    fake.tick()
+    assert fake._deadTicks == 0, 'no verdict yet is not a dead tick'
+    _land(fake)
+    fake.tick()
+    assert fake._deadTicks == 1 and fake.revives == []
+    _land(fake)
+    fake.tick()
+    assert fake.revives == [True]
+    assert fake._deadTicks == 0
+
+
+def test_a_verdict_on_a_replaced_server_is_dropped(monkeypatch):
+    """A restart that completes between two ticks must not inherit the dead
+    verdict probed against the server it replaced."""
+    _listener, port = _port(listening=False)
+    fake = _watchdog(port, monkeypatch)
+    fake.tick()
+    _land(fake)
+    fake._server_gen += 1
+    fake.tick()
+    assert fake._deadTicks == 0
+
+
+# --- envoy_setup temp-file cleanup -----------------------------------------
+
+def _stale_temp(tmp_path, monkeypatch):
+    """A temp folder holding stale and fresh files, and a fake ext that
+    records its log lines."""
+    day = 86400
+    now = time.time()
+    ages = {
+        'envoy_capture_stale.png': 2 * day,
+        'envoy_query_network_stale.json': 2 * day,
+        'envoy_capture_fresh.png': 60,
+        'envoy_bridge_stale.log': 2 * day,      # not an offload label
+        'unrelated_stale.txt': 2 * day,
+    }
+    for name, age in ages.items():
+        path = tmp_path / name
+        path.write_text('x', encoding='utf-8')
+        os.utime(path, (now - age, now - age))
+    monkeypatch.setattr(_SETUP.tempfile, 'gettempdir', lambda: str(tmp_path))
+    logged = []
+    fake = SimpleNamespace(
+        _log=lambda message, level='INFO': logged.append((level, message)))
+    return fake, logged
+
+
+def test_temp_cleanup_removes_only_stale_envoy_files(tmp_path, monkeypatch):
+    fake, logged = _stale_temp(tmp_path, monkeypatch)
+    _SETUP.cleanup_temp_files(fake)
+    assert sorted(p.name for p in tmp_path.iterdir()) == [
+        'envoy_bridge_stale.log', 'envoy_capture_fresh.png',
+        'unrelated_stale.txt']
+    assert logged == [('DEBUG', 'Cleaned up 2 stale Envoy temp file(s)')]
+
+
+def test_temp_cleanup_never_lists_the_whole_folder_on_windows(
+        tmp_path, monkeypatch):
+    if sys.platform != 'win32':
+        return      # the prefix query is the Windows path
+    fake, _logged = _stale_temp(tmp_path, monkeypatch)
+
+    def listed(*_args, **_kwargs):
+        raise AssertionError('listed the whole temp folder')
+
+    monkeypatch.setattr(os, 'scandir', listed)
+    monkeypatch.setattr(os, 'listdir', listed)
+    _SETUP.cleanup_temp_files(fake)
+    assert not (tmp_path / 'envoy_capture_stale.png').exists()
+    assert (tmp_path / 'envoy_capture_fresh.png').exists()
+
+
+def test_temp_names_returns_only_the_prefix(tmp_path):
+    for name in ('envoy_a', 'envoy_b.json', 'other_envoy_c', 'x'):
+        (tmp_path / name).write_text('x', encoding='utf-8')
+    assert sorted(_SETUP._temp_names(str(tmp_path), 'envoy_')) == [
+        'envoy_a', 'envoy_b.json']
+    assert _SETUP._temp_names(str(tmp_path / 'missing'), 'envoy_') == []

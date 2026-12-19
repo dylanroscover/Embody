@@ -5417,6 +5417,7 @@ class EnvoyExt:
         self._effects_error_scan_ok: bool = True
         self._restart_count: int = 0
         self._deadTicks: int = 0  # consecutive watchdog ticks seeing a dead/refused socket
+        self._probe: Optional[dict] = None  # the watchdog's last socket probe, see _probeVerdict
         self._last_start_time: float = 0.0  # time.time() when Start() was called
         # Watchdog revive cooldown, kept as time.monotonic() on an INSTANCE
         # attribute -- never absTime.frame, never COMP storage. absTime.frame
@@ -6843,6 +6844,7 @@ class EnvoyExt:
             if not enabled or performing or installing or status.startswith('Error'):
                 self._deadTicks = 0
                 self._startingTicks = 0
+                self._probe = None
             elif transitional:
                 # Startup grace: a transitional status must resolve quickly. Force
                 # a restart if it sticks ~24s (stale poll generation, raced reinit
@@ -6850,6 +6852,7 @@ class EnvoyExt:
                 # the socket answers. Status-par driven, so it fires even after a
                 # save reset _starting / _init_complete.
                 self._deadTicks = 0
+                self._probe = None
                 self._startingTicks = getattr(self, '_startingTicks', 0) + 1
                 if self._startingTicks >= 6:     # 6 * 4s = ~24s stuck -> restart
                     self._startingTicks = 0
@@ -6865,7 +6868,10 @@ class EnvoyExt:
                 # revive. _init_complete is intentionally NOT consulted here.
                 self._startingTicks = 0
                 running = self.ownerComp.fetch('envoy_running', False)
-                if running and self._probeAlive():
+                alive = self._probeVerdict() if running else False
+                if alive is None:
+                    pass                         # no verdict yet: not a dead tick
+                elif alive:
                     self._deadTicks = 0
                 else:
                     self._deadTicks += 1
@@ -6888,20 +6894,52 @@ class EnvoyExt:
             (self.ownerComp.path, gen),
             fromOP=self.ownerComp, delayMilliSeconds=4000)
 
-    def _probeAlive(self) -> bool:
-        """Fast 127.0.0.1 connect to the runtime port. True iff a listener answers.
+    # The probe worker sleeps this long, so its verdict is ~0.5s old when the
+    # next tick reads it. Must stay under the 4s tick less the 0.25s timeout.
+    _PROBE_DELAY_S = 3.5
+
+    def _probeVerdict(self) -> Optional[bool]:
+        """The watchdog's socket verdict, without blocking the main thread.
+
+        Returns what the worker started by the previous tick found, then
+        starts the next. The connect itself stalled a frame (10.8ms on a
+        healthy listener, measured 2026-12-18). None = no verdict for this
+        server yet. A verdict is bound to the (port, server gen) it probed,
+        so a restart between two ticks never inherits its predecessor's.
+        """
+        port = getattr(self, '_runtime_port', None)
+        if not port:
+            return True
+        key = (port, self._server_gen)
+        last, self._probe = self._probe, None
+        probe = {'key': key, 'alive': None}
+        delay = self._PROBE_DELAY_S
+
+        def worker():
+            # Atomic publish; touches no TD object.
+            time.sleep(delay)
+            probe['alive'] = self._probeAlive(port)
+
+        Thread(target=worker, daemon=True).start()
+        self._probe = probe
+        return last['alive'] if last and last['key'] == key else None
+
+    def _probeAlive(self, port: Optional[int] = None) -> bool:
+        """Blocking 127.0.0.1 connect to the runtime port. True iff a listener
+        answers. The watchdog never calls it on the main thread: it reads
+        _probeVerdict.
 
         Connection refused / timeout -> dead. A LIVE listener completes the
-        TCP handshake at kernel level in ~1ms regardless of app load, so the
-        0.25s timeout never false-negatives a healthy server. Do NOT assume a
+        TCP handshake at kernel level regardless of app load, so the 0.25s
+        timeout never false-negatives a healthy server. Do NOT assume a
         DEAD port refuses instantly: on some Windows hosts a firewall/WFP
         layer stealth-drops loopback SYNs to closed ports and the refusal
-        takes ~2s (issue #57 environment) -- the 0.25s timeout is what CAPS
-        the main-thread stall in that case, so keep it short. Unknown port
+        takes ~2s (issue #57 environment) -- the 0.25s timeout is what lands
+        every verdict before the next tick, so keep it short. Unknown port
         -> True, so we never restart on missing info.
         """
         import socket
-        port = getattr(self, '_runtime_port', None)
+        port = port or getattr(self, '_runtime_port', None)
         if not port:
             return True
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
